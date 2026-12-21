@@ -44,9 +44,10 @@ class AiAdvisor(private val context: Context) {
     fun isConfigured(): Boolean = provider != PROVIDER_NONE && apiKey.isNotBlank()
 
     fun defaultModel(p: String): String = when (p) {
-        PROVIDER_GEMINI -> "gemini-2.0-flash"
-        PROVIDER_GROQ -> "llama-3.1-8b-instant"
-        PROVIDER_OPENROUTER -> "meta-llama/llama-3.3-70b-instruct:free"
+        // 모델 이름은 자주 바뀝니다. 설정 화면에서 직접 바꿀 수 있습니다. (2026-12 기준 무료 한도 모델)
+        PROVIDER_GEMINI -> "gemini-3.5-flash-lite"
+        PROVIDER_GROQ -> "openai/gpt-oss-20b"
+        PROVIDER_OPENROUTER -> "openrouter/free"
         else -> ""
     }
 

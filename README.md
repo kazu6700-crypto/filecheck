@@ -37,6 +37,20 @@
 - 무료 한도 API 키만 사용한다(유료 가입 없음). 키는 기기 내부 SharedPreferences에만 저장한다. 키가 없거나 호출이 실패해도 검사는 1·3단계 판정으로 끝까지 동작한다.
 - 같은 메타데이터는 로컬 `ai_cache.json`에 결과를 저장해 다시 호출하지 않는다.
 - 지원 제공자(무료 한도): Google Gemini API, Groq API, OpenRouter 무료 모델.
+- 기본 모델(2026-12 기준, 설정에서 변경 가능): Gemini `gemini-3.5-flash-lite`, Groq `openai/gpt-oss-20b`, OpenRouter `openrouter/free`.
+
+#### 무료 AI 경로 조사 메모 (2026-12-21 확인)
+
+| 경로 | 비용 | 한도(확인된 값) | 비고 |
+| --- | --- | --- | --- |
+| Google Gemini API 무료 티어 | 무료(카드 불필요) | 모델별 RPM/TPM/RPD, AI Studio에서 프로젝트별 확인. 2026-10 사용자 보고로 Flash 모델당 **20 RPD** 수준. `gemini-2.0-flash`는 2026-06-01 종료, `gemini-2.5-flash`는 2026-12-01부터 3.5 Flash-Lite로 라우팅 | 무료 티어 입력은 제품 개선에 사용됨. 무료 모델 예: `gemini-3.5-flash-lite`, `gemini-3.1-flash-lite`, `gemini-3.8-flash` |
+| Groq API 무료 티어 | 무료(카드 불필요) | `openai/gpt-oss-20b`·`gpt-oss-120b`·`qwen/qwen3.8-27b`: 약 30 RPM · 8,000 TPM · 200,000 TPD, RPD는 100~1,000(문서 변동). `llama-3.1-8b-instant` 등 Llama 계열은 2026-08-16 종료 | 가장 넉넉한 토큰 한도 |
+| OpenRouter 무료 모델(`:free`, `openrouter/free`) | 무료 | 20 RPM · **50 RPD** (누적 $10 충전 시 1,000 RPD) | 제공자 풀에서 429가 잦음 |
+| Gemini Nano (ML Kit `genai-prompt`, AICore) | 무료(온디바이스) | 지원 기기 한정(Pixel 9+/Galaxy S25·S26 일부 등), 포그라운드 전용, 앱별 추론 쿼터, 컨텍스트 약 4K 토큰, Kotlin 2.0+ 필요 | 네트워크·키·비용 0. V1에는 미탑재 |
+| LiteRT-LM (Google AI Edge, Apache-2.0) | 무료(온디바이스) | 모델(수백 MB~GB)을 같이 배포하거나 내려받음, 중급기에서 1B급 모델이 수 토큰/초 | V1에는 미탑재 |
+| llama.cpp (MIT, GGUF) | 무료(온디바이스) | NDK/JNI 직접 빌드, 수백 MB 모델, 메모리·발열 부담 | V1에는 미탑재 |
+
+한도 때문에 AI 호출이 실패해도 검사는 1·3단계 판정과 화면이 정상 동작한다(요약 탭에 실패 사유 표시). 같은 메타데이터는 `ai_cache.json`에 저장해 다시 호출하지 않는다.
 
 ### 판정 3단계
 1. **확인된 위협** — 시그니처 해시 목록 일치.
