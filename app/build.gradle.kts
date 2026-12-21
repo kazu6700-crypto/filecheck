@@ -11,8 +11,8 @@ android {
         applicationId = "com.brinworks.filecheck"
         minSdk = 26
         targetSdk = 34
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "2.0.0"
     }
 
     signingConfigs {
@@ -45,6 +45,11 @@ android {
     packaging {
         resources.excludes += "/META-INF/{AL2.0,LGPL2.1}"
     }
+}
+
+tasks.withType<Test>().configureEach {
+    maxParallelForks = 1
+    jvmArgs("-Xmx512m", "-XX:ActiveProcessorCount=1", "-XX:ParallelGCThreads=1", "-XX:ConcGCThreads=1")
 }
 
 dependencies {

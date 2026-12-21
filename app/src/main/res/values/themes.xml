@@ -1,11 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.FileCheck" parent="Theme.Material3.Light.NoActionBar">
+    <style name="Theme.FileCheck" parent="Theme.Material3.DayNight.NoActionBar">
         <item name="colorPrimary">@color/navy</item>
-        <item name="colorOnPrimary">@color/surface</item>
-        <item name="colorPrimaryContainer">#DDE3EE</item>
+        <item name="colorOnPrimary">@color/on_navy</item>
+        <item name="colorPrimaryContainer">@color/accent_soft</item>
         <item name="colorOnPrimaryContainer">@color/navy_dark</item>
-        <item name="colorSecondary">@color/navy</item>
+        <item name="colorSecondary">@color/accent_deep</item>
+        <item name="colorOnSecondary">@color/surface</item>
         <item name="colorSurface">@color/surface</item>
         <item name="colorOnSurface">@color/text_primary</item>
         <item name="colorOnSurfaceVariant">@color/muted</item>

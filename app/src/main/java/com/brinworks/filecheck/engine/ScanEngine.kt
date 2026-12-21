@@ -25,6 +25,7 @@ object ScanEngine {
         cancel: ScanCancellation = NoCancellation,
         signatures: SignatureSet? = null,
         onProgress: (ScanProgress) -> Unit = {},
+        onFileResult: (FileResult) -> Unit = {},
         clock: () -> Long = System::currentTimeMillis
     ): ScanReport {
         val startedAt = clock()
@@ -300,6 +301,10 @@ object ScanEngine {
                         processFile(child, childPath)
                     }
                     files.add(result)
+                    try {
+                        onFileResult(result)
+                    } catch (_: Exception) {
+                    }
                     when (result.state) {
                         FileState.CHECKED -> checked++
                         FileState.NOT_CHECKED -> notChecked++

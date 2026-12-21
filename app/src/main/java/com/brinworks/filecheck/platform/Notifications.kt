@@ -1,0 +1,164 @@
+package com.brinworks.filecheck.platform
+
+import android.Manifest
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.ContextCompat
+import com.brinworks.filecheck.MainActivity
+import com.brinworks.filecheck.R
+
+/** 백신온 알림(실시간 감시 상태 1줄, 새 앱 확인, 문자 링크 확인). */
+object Notifications {
+    const val CHANNEL_STATUS = "watch_status"
+    const val CHANNEL_APP_ALERT = "watch_alert"
+    const val CHANNEL_LINK_ALERT = "link_alert"
+
+    const val NOTIF_ID_STATUS = 1001
+    const val NOTIF_ID_APP_ALERT = 2001
+    const val NOTIF_ID_LINK_ALERT = 3001
+
+    const val EXTRA_OPEN_LINK_VERDICT = "open_link_verdict"
+    const val EXTRA_LINK_HOST = "link_host"
+    const val EXTRA_LINK_PATH = "link_path"
+    const val EXTRA_LINK_TYPE = "link_type"
+    const val EXTRA_LINK_BASIS = "link_basis"
+    const val EXTRA_LINK_REASON = "link_reason"
+
+    fun ensureChannels(context: Context) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+        val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
+        val status = NotificationChannel(
+            CHANNEL_STATUS, "실시간 감시 상태", NotificationManager.IMPORTANCE_LOW
+        ).apply {
+            description = "실시간 감시가 켜져 있는 동안 알림창에 한 줄로 표시합니다."
+            setShowBadge(false)
+            setSound(null, null)
+            enableVibration(false)
+        }
+        val appAlert = NotificationChannel(
+            CHANNEL_APP_ALERT, "새 앱 확인", NotificationManager.IMPORTANCE_DEFAULT
+        ).apply {
+            description = "새로 설치되거나 업데이트된 앱에서 확인할 항목이 있을 때 알립니다."
+        }
+        val linkAlert = NotificationChannel(
+            CHANNEL_LINK_ALERT, "문자 링크 확인", NotificationManager.IMPORTANCE_HIGH
+        ).apply {
+            description = "문자에 있는 링크가 위험할 수 있을 때 알립니다."
+        }
+        nm.createNotificationChannel(status)
+        nm.createNotificationChannel(appAlert)
+        nm.createNotificationChannel(linkAlert)
+    }
+
+    fun canPost(context: Context): Boolean {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            return ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
+                PackageManager.PERMISSION_GRANTED
+        }
+        return true
+    }
+
+    private fun openAppIntent(context: Context, extraLink: Intent? = null): PendingIntent {
+        val i = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            if (extraLink != null) {
+                putExtras(extraLink)
+            }
+        }
+        return PendingIntent.getActivity(
+            context, 10, i,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+    }
+
+    /** 포그라운드 서비스 상시 알림: 작은 줄 하나. 탭하면 앱이 열리고, '끄기'로 바로 끌 수 있다. */
+    fun statusNotification(context: Context): Notification {
+        val stop = Intent(context, RealtimeWatchService::class.java).apply {
+            action = RealtimeWatchService.ACTION_STOP
+        }
+        val stopPi = PendingIntent.getService(
+            context, 11, stop,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val offAction = NotificationCompat.Action.Builder(0, "끄기", stopPi).build()
+        return NotificationCompat.Builder(context, CHANNEL_STATUS)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle("백신온")
+            .setContentText("실시간 감시 중")
+            .setContentIntent(openAppIntent(context))
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .setPriority(NotificationCompat.PRIORITY_LOW)
+            .setCategory(NotificationCompat.CATEGORY_SERVICE)
+            .setShowWhen(false)
+            .addAction(offAction)
+            .build()
+    }
+
+    /** 새 앱·업데이트에서 확인할 항목이 있을 때 담백한 한 줄. */
+    fun postAppAlert(context: Context, appLabel: String, line: String) {
+        if (!canPost(context)) return
+        ensureChannels(context)
+        val n = NotificationCompat.Builder(context, CHANNEL_APP_ALERT)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle("백신온 · 새 앱 확인")
+            .setContentText("$appLabel — $line")
+            .setStyle(NotificationCompat.BigTextStyle().bigText("$appLabel — $line"))
+            .setContentIntent(openAppIntent(context))
+            .setAutoCancel(true)
+            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+            .build()
+        try {
+            NotificationManagerCompat.from(context).notify(NOTIF_ID_APP_ALERT, n)
+        } catch (_: SecurityException) {
+        }
+    }
+
+    /** 문자 속 링크가 위험할 수 있을 때. 탭하면 앱에서 그 링크의 판정 근거를 보여 준다. */
+    fun postLinkAlert(
+        context: Context,
+        host: String,
+        path: String,
+        verdictType: String,
+        basis: String,
+        reason: String
+    ) {
+        if (!canPost(context)) return
+        ensureChannels(context)
+        val display = if (path.isEmpty()) host else "$host$path"
+        val title = "이 문자에 있는 링크는 위험할 수 있습니다. 열지 마세요."
+        val evidence = "근거: $basis — $reason"
+        val extras = Intent().apply {
+            putExtra(EXTRA_OPEN_LINK_VERDICT, true)
+            putExtra(EXTRA_LINK_HOST, host)
+            putExtra(EXTRA_LINK_PATH, path)
+            putExtra(EXTRA_LINK_TYPE, verdictType)
+            putExtra(EXTRA_LINK_BASIS, basis)
+            putExtra(EXTRA_LINK_REASON, reason)
+        }
+        val n = NotificationCompat.Builder(context, CHANNEL_LINK_ALERT)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(title)
+            .setContentText(evidence)
+            .setStyle(
+                NotificationCompat.BigTextStyle()
+                    .bigText("$title\n$evidence\n주소: $display")
+            )
+            .setContentIntent(openAppIntent(context, extras))
+            .setAutoCancel(true)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .build()
+        try {
+            NotificationManagerCompat.from(context).notify(NOTIF_ID_LINK_ALERT, n)
+        } catch (_: SecurityException) {
+        }
+    }
+}

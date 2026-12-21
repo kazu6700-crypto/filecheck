@@ -110,6 +110,10 @@ class AiAdvisor(private val context: Context) {
             append("4) 모든 id에 대해 하나씩 답한다.\n\n항목:\n")
             append(lines)
         }
+        return callPrompt(prompt)
+    }
+
+    private fun callPrompt(prompt: String): String {
         val key = apiKey
         val p = provider
         val m = model
@@ -144,6 +148,42 @@ class AiAdvisor(private val context: Context) {
         }
     }
 
+    sealed class LinkResult {
+        data class Ok(val cautious: Boolean, val reason: String) : LinkResult()
+        data class Failed(val message: String) : LinkResult()
+        object NotConfigured : LinkResult()
+    }
+
+    /**
+     * 문자 링크의 호스트와 경로만 보내 피싱 여부를 '추정'한다.
+     * 쿼리스트링·발신번호·문자 본문은 절대 보내지 않는다.
+     */
+    fun evaluateLink(host: String, path: String): LinkResult {
+        if (!isConfigured()) return LinkResult.NotConfigured
+        val cleanPath = if (path.startsWith("/")) path else if (path.isEmpty()) "" else "/$path"
+        val target = "https://$host$cleanPath"
+        val prompt = buildString {
+            append("너는 문자에 포함된 링크의 호스트와 경로만 보고 피싱 여부를 '추정'하는 보조 판단자다.\n")
+            append("규칙:\n")
+            append("1) '위험', '악성', '안전'이라고 단정하지 않는다. '주의' 여부만 추정한다.\n")
+            append("2) 호스트가 최근 생성된 유사 도메인·낯선 도메인·금융 사칭·단축 링크 등 의심 단서가 있으면 cautious=true와 한국어 한 줄 이유(40자 이내), 아니면 cautious=false, reason=\"\".\n")
+            append("3) 반드시 JSON 객체만 출력한다. 예: {\"cautious\":true,\"reason\":\"은행을 사칭하는 낯선 도메인입니다\"}\n\n")
+            append("주소(호스트+경로만): ").append(target)
+        }
+        return try {
+            val text = callPrompt(prompt)
+            val start = text.indexOf('{')
+            val end = text.lastIndexOf('}')
+            if (start < 0 || end <= start) return LinkResult.Failed("AI 응답 해석 실패")
+            val o = JSONObject(text.substring(start, end + 1))
+            val cautious = o.optBoolean("cautious", false)
+            val reason = o.optString("reason", "").trim().take(80)
+            LinkResult.Ok(cautious && reason.isNotBlank(), reason)
+        } catch (e: Exception) {
+            LinkResult.Failed(e.message ?: "AI 호출 실패")
+        }
+    }
+
     private fun postJson(url: String, body: String, headers: Map<String, String>): String {
         val conn = URL(url).openConnection() as HttpURLConnection
         try {
@@ -154,7 +194,7 @@ class AiAdvisor(private val context: Context) {
             conn.setRequestProperty("Content-Type", "application/json; charset=utf-8")
             conn.setRequestProperty("Accept", "application/json")
             conn.setRequestProperty("Accept-Encoding", "gzip")
-            conn.setRequestProperty("User-Agent", "brinworks-filecheck/1.0")
+            conn.setRequestProperty("User-Agent", "brinworks-filecheck/2.0")
             for ((k, v) in headers) conn.setRequestProperty(k, v)
             conn.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
             val code = conn.responseCode

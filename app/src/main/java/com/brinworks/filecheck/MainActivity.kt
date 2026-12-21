@@ -1,134 +1,225 @@
 package com.brinworks.filecheck
 
 import android.Manifest
+import android.animation.ValueAnimator
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.res.ColorStateList
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
-import android.os.Environment
 import android.os.SystemClock
 import android.provider.Settings
+import android.provider.Telephony
 import android.text.InputType
+import android.text.TextUtils
+import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.view.animation.DecelerateInterpolator
 import android.widget.ArrayAdapter
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ProgressBar
-import android.widget.ScrollView
 import android.widget.Spinner
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.brinworks.filecheck.engine.AiCandidate
 import com.brinworks.filecheck.engine.AppFinding
 import com.brinworks.filecheck.engine.AppJudge
+import com.brinworks.filecheck.engine.AppRecord
 import com.brinworks.filecheck.engine.AppReport
+import com.brinworks.filecheck.engine.ApkJudgement
 import com.brinworks.filecheck.engine.AtomicCancellation
 import com.brinworks.filecheck.engine.Ev
+import com.brinworks.filecheck.engine.ExtractedLink
 import com.brinworks.filecheck.engine.FileResult
 import com.brinworks.filecheck.engine.FileState
-import com.brinworks.filecheck.engine.FormatDetector
 import com.brinworks.filecheck.engine.Issue
 import com.brinworks.filecheck.engine.Limits
+import com.brinworks.filecheck.engine.LinkGuard
+import com.brinworks.filecheck.engine.LinkVerdictType
+import com.brinworks.filecheck.engine.PermissionIncrease
+import com.brinworks.filecheck.engine.PermissionLabels
+import com.brinworks.filecheck.engine.PermissionWatch
+import com.brinworks.filecheck.engine.ReasonText
+import com.brinworks.filecheck.engine.ResultCategory
+import com.brinworks.filecheck.engine.ResultItem
+import com.brinworks.filecheck.engine.ResultLine
+import com.brinworks.filecheck.engine.ResultSummary
+import com.brinworks.filecheck.engine.ReportExporter
+import com.brinworks.filecheck.engine.ScanEngine
 import com.brinworks.filecheck.engine.ScanProgress
 import com.brinworks.filecheck.engine.ScanReport
-import com.brinworks.filecheck.engine.ScanEngine
+import com.brinworks.filecheck.engine.ScanSource
 import com.brinworks.filecheck.engine.ScanStatus
 import com.brinworks.filecheck.engine.SignatureSet
+import com.brinworks.filecheck.engine.StepKind
+import com.brinworks.filecheck.engine.StepOutcome
+import com.brinworks.filecheck.engine.Tone
 import com.brinworks.filecheck.engine.formatByteSize
 import com.brinworks.filecheck.engine.formatCount
 import com.brinworks.filecheck.engine.formatDate
 import com.brinworks.filecheck.engine.formatDateTime
-import com.brinworks.filecheck.engine.formatDuration
+import com.brinworks.filecheck.engine.title
 import com.brinworks.filecheck.platform.AiAdvisor
+import com.brinworks.filecheck.platform.ApkFileInspector
 import com.brinworks.filecheck.platform.AppInventory
+import com.brinworks.filecheck.platform.FileHashing
+import com.brinworks.filecheck.platform.LinkCheckService
+import com.brinworks.filecheck.platform.Notifications
+import com.brinworks.filecheck.platform.PermissionStore
+import com.brinworks.filecheck.platform.PhishingRepository
+import com.brinworks.filecheck.platform.RealtimeWatchService
 import com.brinworks.filecheck.platform.SafSource
 import com.brinworks.filecheck.platform.SignatureRepository
-import com.brinworks.filecheck.platform.StorageSource
-import com.brinworks.filecheck.ui.AppAdapter
-import com.brinworks.filecheck.ui.FileAdapter
-import com.brinworks.filecheck.ui.Labels
+import com.brinworks.filecheck.platform.WatchPrefs
+import com.brinworks.filecheck.ui.Anim
+import com.brinworks.filecheck.ui.Labels as UiLabels
+import com.brinworks.filecheck.ui.ResultAdapter
 import com.google.android.material.button.MaterialButton
-import com.google.android.material.button.MaterialButtonToggleGroup
+import com.google.android.material.chip.Chip
 import com.google.android.material.chip.ChipGroup
+import com.google.android.material.materialswitch.MaterialSwitch
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.json.JSONArray
 import org.json.JSONObject
+import java.io.File
 import java.security.MessageDigest
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import kotlin.math.exp
+import kotlin.math.max
+import kotlin.math.min
 
 class MainActivity : AppCompatActivity() {
 
     private enum class Screen { START, PROGRESS, RESULT }
-    private enum class FileFilter { ALL, MISMATCH, SIG, NOT_CHECKED }
+    private enum class ScanMode { FULL, APP, APK, SMS, FOLDER }
+    private enum class ResultFilter { THREAT, CAUTION, INFO, ALL }
+
+    private data class FoundCard(val tag: String, val title: String, val reason: String, val threat: Boolean)
 
     private val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
     private var scanJob: Job? = null
+    private var uiTickerJob: Job? = null
     private var activeCancel: AtomicCancellation? = null
     private var repository: SignatureRepository? = null
+    private var phishingRepository: PhishingRepository? = null
     private var aiAdvisor: AiAdvisor? = null
+    private var permissionStore: PermissionStore? = null
     private var sigSet: SignatureSet? = null
     private var sigFromActive = false
-    private var lastReport: ScanReport? = null
-    private var lastAppReport: AppReport? = null
-    private var sortedFiles: List<FileResult> = emptyList()
-    private var currentScreen = Screen.START
-    private var fileFilter = FileFilter.ALL
-    private var lastProgressPost = 0L
-    private var lastProgressPhase = ""
-    private var aiStatusLine = ""
 
-    private lateinit var sectionStart: ScrollView
-    private lateinit var sectionProgress: LinearLayout
-    private lateinit var sectionResult: LinearLayout
+    private var currentScreen = Screen.START
+    private var lastScanMode = ScanMode.APP
+    private var lastFolderUri: Uri? = null
+
+    // 결과 상태
+    private var outcomes: List<StepOutcome> = emptyList()
+    private var allItems: List<ResultItem> = emptyList()
+    private var increases: List<PermissionIncrease> = emptyList()
+    private var selectedStep: StepKind? = null
+    private var resultFilter = ResultFilter.ALL
+    private var resultHeadline = ""
+    private var resultSecondary = ""
+    private var resultNotes: List<String> = emptyList()
+    private var pendingExportText = ""
+    private var pendingRealtimeEnable = false
+    private var pendingSmsEnable = false
+    private var pendingSmsSettings = false
+    private var pendingSmsRecent = false
+    private var suppressWatchToggle = false
+    private var suppressFilter = false
+
+    // 라이브 진행 상태(IO 스레드에서 갱신, UI가 130ms 간격으로 모아서 반영)
+    private val uiLock = Any()
+    private var uiCount = 0
+    private var uiCountLabel = ""
+    private var uiFraction = 0f
+    private var uiBase = 0f
+    private var uiSpan = 1f
+    private var uiTarget = ""
+    private var uiPath = ""
+    private var uiBytes = ""
+    private var uiPhase = ""
+    private val uiStream = ArrayDeque<String>()
+    private val uiFound = ArrayDeque<FoundCard>()
+    private var progressAnimator: ValueAnimator? = null
+    private var lastPhaseText = ""
+    private var lastTargetText = ""
+    private var lastPathText = ""
+    private val foundCardViews = ArrayList<View>()
+
+    // 뷰
+    private lateinit var sectionStart: View
+    private lateinit var sectionProgress: View
+    private lateinit var sectionResult: View
     private lateinit var btnSettings: TextView
-    private lateinit var btnScan: MaterialButton
-    private lateinit var permBox: LinearLayout
-    private lateinit var tvPermNote: TextView
-    private lateinit var btnOpenSettings: MaterialButton
+    private lateinit var btnFullScan: MaterialButton
+    private lateinit var btnAppScan: MaterialButton
+    private lateinit var btnApkScan: MaterialButton
+    private lateinit var btnSmsScan: MaterialButton
+    private lateinit var switchRealtime: MaterialSwitch
+    private lateinit var switchSmsWatch: MaterialSwitch
+    private lateinit var tvRealtimeStatus: TextView
+    private lateinit var tvSmsWatchStatus: TextView
     private lateinit var tvSigStatus: TextView
     private lateinit var tvSigMeta: TextView
     private lateinit var tvSigNote: TextView
-    private lateinit var tvProgressCounts: TextView
+    private lateinit var tvProgressPhase: TextView
+    private lateinit var tvProgressPercent: TextView
+    private lateinit var tvProgressCount: TextView
+    private lateinit var tvProgressCountLabel: TextView
     private lateinit var progressBar: ProgressBar
+    private lateinit var tvProgressTarget: TextView
     private lateinit var tvProgressPath: TextView
     private lateinit var tvProgressBytes: TextView
+    private lateinit var foundBox: LinearLayout
+    private lateinit var streamBox: LinearLayout
     private lateinit var btnCancel: MaterialButton
+    private lateinit var resultHeader: View
     private lateinit var tvVerdict: TextView
     private lateinit var tvVerdictNote: TextView
-    private lateinit var flaggedBox: LinearLayout
+    private lateinit var tvFunLine: TextView
+    private lateinit var tvHeroNum: TextView
+    private lateinit var tvHeroLabel: TextView
     private lateinit var tvSummaryNums: TextView
     private lateinit var tvPartialNote: TextView
-    private lateinit var tabGroup: MaterialButtonToggleGroup
-    private lateinit var tabFiles: MaterialButton
-    private lateinit var tabApps: MaterialButton
-    private lateinit var tabSummary: MaterialButton
-    private lateinit var paneFiles: LinearLayout
-    private lateinit var paneApps: LinearLayout
-    private lateinit var paneSummary: ScrollView
-    private lateinit var chipGroup: ChipGroup
-    private lateinit var rvFiles: RecyclerView
-    private lateinit var rvApps: RecyclerView
-    private lateinit var tvAppSummary: TextView
-    private lateinit var tvSummaryFull: TextView
+    private lateinit var stepBox: LinearLayout
+    private lateinit var tvIncreaseLine: TextView
+    private lateinit var filterGroup: ChipGroup
+    private lateinit var chipThreat: Chip
+    private lateinit var chipCaution: Chip
+    private lateinit var chipInfo: Chip
+    private lateinit var chipAll: Chip
+    private lateinit var rvResults: RecyclerView
+    private lateinit var tvResultEmpty: TextView
+    private lateinit var btnExport: MaterialButton
     private lateinit var btnRescan: MaterialButton
     private lateinit var btnHome: MaterialButton
-    private lateinit var fileAdapter: FileAdapter
-    private lateinit var appAdapter: AppAdapter
+    private lateinit var resultAdapter: ResultAdapter
 
-    private val legacyPermLauncher =
-        registerForActivityResult(ActivityResultContracts.RequestPermission()) { refreshStartScreen() }
+    private val apkPicker =
+        registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+            if (uri != null) onApkPicked(uri)
+        }
 
     private val folderLauncher =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
@@ -141,7 +232,26 @@ class MainActivity : AppCompatActivity() {
                 toast(getString(R.string.saf_unsupported_location))
                 return@registerForActivityResult
             }
-            startScan({ SafSource(applicationContext, uri) }, Limits(maxNodes = 10_000))
+            lastFolderUri = uri
+            startFolderScan(uri)
+        }
+
+    private val notifPermLauncher =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            onNotificationPermissionResult(granted)
+        }
+
+    private val smsPermLauncher =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            if (pendingSmsRecent) {
+                pendingSmsRecent = false
+                if (granted) startRecentSmsScan() else toast(getString(R.string.sms_no_permission))
+            }
+        }
+
+    private val exportLauncher =
+        registerForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
+            onExportUri(uri)
         }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -149,49 +259,83 @@ class MainActivity : AppCompatActivity() {
         setContentView(R.layout.activity_main)
         bindViews()
         repository = SignatureRepository(applicationContext)
+        phishingRepository = PhishingRepository(applicationContext)
         aiAdvisor = AiAdvisor(applicationContext)
+        permissionStore = PermissionStore(applicationContext)
+        Notifications.ensureChannels(this)
 
-        fileAdapter = FileAdapter { showFileDetail(it) }
-        appAdapter = AppAdapter { showAppDetail(it) }
-        rvFiles.layoutManager = LinearLayoutManager(this)
-        rvFiles.adapter = fileAdapter
-        rvApps.layoutManager = LinearLayoutManager(this)
-        rvApps.adapter = appAdapter
+        resultAdapter = ResultAdapter()
+        rvResults.layoutManager = LinearLayoutManager(this)
+        rvResults.adapter = resultAdapter
 
         btnSettings.setOnClickListener { showSettingsDialog() }
-        btnScan.setOnClickListener { onScanClicked() }
-        btnOpenSettings.setOnClickListener { openStorageSettings() }
+        btnFullScan.setOnClickListener { startFullScan() }
+        btnAppScan.setOnClickListener { startAppScan() }
+        btnApkScan.setOnClickListener {
+            lastScanMode = ScanMode.APK
+            apkPicker.launch(arrayOf("*/*"))
+        }
+        btnSmsScan.setOnClickListener {
+            lastScanMode = ScanMode.SMS
+            showSmsDialog()
+        }
         btnCancel.setOnClickListener { cancelScan() }
-        btnRescan.setOnClickListener { onScanClicked() }
+        btnRescan.setOnClickListener { rescanLast() }
         btnHome.setOnClickListener {
             showScreen(Screen.START)
-            refreshStartScreen()
+            refreshWatchUi()
         }
-        tabGroup.addOnButtonCheckedListener { _, checkedId, isChecked ->
-            if (isChecked) showTab(checkedId)
+        btnExport.setOnClickListener { showExportDialog() }
+        tvIncreaseLine.setOnClickListener { if (increases.isNotEmpty()) showIncreasesDialog() }
+
+        switchRealtime.setOnCheckedChangeListener { _, checked ->
+            if (!suppressWatchToggle) onRealtimeToggled(checked)
         }
-        chipGroup.setOnCheckedStateChangeListener { _, checkedIds ->
-            fileFilter = when (checkedIds.firstOrNull()) {
-                R.id.chipMismatch -> FileFilter.MISMATCH
-                R.id.chipSig -> FileFilter.SIG
-                R.id.chipNotChecked -> FileFilter.NOT_CHECKED
-                else -> FileFilter.ALL
+        switchSmsWatch.setOnCheckedChangeListener { _, checked ->
+            if (!suppressWatchToggle) onSmsToggled(checked)
+        }
+        filterGroup.setOnCheckedStateChangeListener { _, checkedIds ->
+            if (suppressFilter) return@setOnCheckedStateChangeListener
+            resultFilter = when (checkedIds.firstOrNull()) {
+                R.id.chipThreat -> ResultFilter.THREAT
+                R.id.chipCaution -> ResultFilter.CAUTION
+                R.id.chipInfo -> ResultFilter.INFO
+                else -> ResultFilter.ALL
             }
-            applyFileFilter()
+            applyResultFilter()
         }
+        tvResultEmpty.setOnClickListener(null)
 
         showScreen(Screen.START)
-        refreshStartScreen()
+        refreshWatchUi()
+        handleIntent(intent)
         loadSignature()
+        loadPhishingAsync()
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleIntent(intent)
     }
 
     override fun onResume() {
         super.onResume()
-        if (currentScreen == Screen.START) refreshStartScreen()
+        if (pendingSmsSettings) {
+            pendingSmsSettings = false
+            if (isNotificationListenerEnabled()) {
+                WatchPrefs.setSmsWatchEnabled(this, true)
+            } else {
+                WatchPrefs.setSmsWatchEnabled(this, false)
+                toast(getString(R.string.watch_sms_denied))
+            }
+        }
+        refreshWatchUi()
     }
 
     override fun onDestroy() {
         scanJob?.cancel()
+        uiTickerJob?.cancel()
         scope.cancel()
         super.onDestroy()
     }
@@ -201,35 +345,46 @@ class MainActivity : AppCompatActivity() {
         sectionProgress = findViewById(R.id.sectionProgress)
         sectionResult = findViewById(R.id.sectionResult)
         btnSettings = findViewById(R.id.btnSettings)
-        btnScan = findViewById(R.id.btnScan)
-        permBox = findViewById(R.id.permBox)
-        tvPermNote = findViewById(R.id.tvPermNote)
-        btnOpenSettings = findViewById(R.id.btnOpenSettings)
+        btnFullScan = findViewById(R.id.btnFullScan)
+        btnAppScan = findViewById(R.id.btnAppScan)
+        btnApkScan = findViewById(R.id.btnApkScan)
+        btnSmsScan = findViewById(R.id.btnSmsScan)
+        switchRealtime = findViewById(R.id.switchRealtime)
+        switchSmsWatch = findViewById(R.id.switchSmsWatch)
+        tvRealtimeStatus = findViewById(R.id.tvRealtimeStatus)
+        tvSmsWatchStatus = findViewById(R.id.tvSmsWatchStatus)
         tvSigStatus = findViewById(R.id.tvSigStatus)
         tvSigMeta = findViewById(R.id.tvSigMeta)
         tvSigNote = findViewById(R.id.tvSigNote)
-        tvProgressCounts = findViewById(R.id.tvProgressCounts)
+        tvProgressPhase = findViewById(R.id.tvProgressPhase)
+        tvProgressPercent = findViewById(R.id.tvProgressPercent)
+        tvProgressCount = findViewById(R.id.tvProgressCount)
+        tvProgressCountLabel = findViewById(R.id.tvProgressCountLabel)
         progressBar = findViewById(R.id.progressBar)
+        tvProgressTarget = findViewById(R.id.tvProgressTarget)
         tvProgressPath = findViewById(R.id.tvProgressPath)
         tvProgressBytes = findViewById(R.id.tvProgressBytes)
+        foundBox = findViewById(R.id.foundBox)
+        streamBox = findViewById(R.id.streamBox)
         btnCancel = findViewById(R.id.btnCancel)
+        resultHeader = findViewById(R.id.resultHeader)
         tvVerdict = findViewById(R.id.tvVerdict)
         tvVerdictNote = findViewById(R.id.tvVerdictNote)
-        flaggedBox = findViewById(R.id.flaggedBox)
+        tvFunLine = findViewById(R.id.tvFunLine)
+        tvHeroNum = findViewById(R.id.tvHeroNum)
+        tvHeroLabel = findViewById(R.id.tvHeroLabel)
         tvSummaryNums = findViewById(R.id.tvSummaryNums)
         tvPartialNote = findViewById(R.id.tvPartialNote)
-        tabGroup = findViewById(R.id.tabGroup)
-        tabFiles = findViewById(R.id.tabFiles)
-        tabApps = findViewById(R.id.tabApps)
-        tabSummary = findViewById(R.id.tabSummary)
-        paneFiles = findViewById(R.id.paneFiles)
-        paneApps = findViewById(R.id.paneApps)
-        paneSummary = findViewById(R.id.paneSummary)
-        chipGroup = findViewById(R.id.chipGroup)
-        rvFiles = findViewById(R.id.rvFiles)
-        rvApps = findViewById(R.id.rvApps)
-        tvAppSummary = findViewById(R.id.tvAppSummary)
-        tvSummaryFull = findViewById(R.id.tvSummaryFull)
+        stepBox = findViewById(R.id.stepBox)
+        tvIncreaseLine = findViewById(R.id.tvIncreaseLine)
+        filterGroup = findViewById(R.id.filterGroup)
+        chipThreat = findViewById(R.id.chipThreat)
+        chipCaution = findViewById(R.id.chipCaution)
+        chipInfo = findViewById(R.id.chipInfo)
+        chipAll = findViewById(R.id.chipAll)
+        rvResults = findViewById(R.id.rvResults)
+        tvResultEmpty = findViewById(R.id.tvResultEmpty)
+        btnExport = findViewById(R.id.btnExport)
         btnRescan = findViewById(R.id.btnRescan)
         btnHome = findViewById(R.id.btnHome)
     }
@@ -239,12 +394,48 @@ class MainActivity : AppCompatActivity() {
         sectionStart.visibility = if (screen == Screen.START) View.VISIBLE else View.GONE
         sectionProgress.visibility = if (screen == Screen.PROGRESS) View.VISIBLE else View.GONE
         sectionResult.visibility = if (screen == Screen.RESULT) View.VISIBLE else View.GONE
+        if (screen != Screen.PROGRESS) {
+            uiTickerJob?.cancel()
+            uiTickerJob = null
+        }
     }
 
-    private fun showTab(id: Int) {
-        paneFiles.visibility = if (id == R.id.tabFiles) View.VISIBLE else View.GONE
-        paneApps.visibility = if (id == R.id.tabApps) View.VISIBLE else View.GONE
-        paneSummary.visibility = if (id == R.id.tabSummary) View.VISIBLE else View.GONE
+    // ---------- 의도(알림 탭으로 들어온 경우) ----------
+
+    private fun handleIntent(i: Intent?) {
+        val it = i ?: return
+        if (!it.getBooleanExtra(Notifications.EXTRA_OPEN_LINK_VERDICT, false)) return
+        val host = it.getStringExtra(Notifications.EXTRA_LINK_HOST) ?: ""
+        val path = it.getStringExtra(Notifications.EXTRA_LINK_PATH) ?: ""
+        val type = it.getStringExtra(Notifications.EXTRA_LINK_TYPE) ?: "UNKNOWN"
+        val basis = it.getStringExtra(Notifications.EXTRA_LINK_BASIS) ?: ""
+        val reason = it.getStringExtra(Notifications.EXTRA_LINK_REASON) ?: ""
+        it.removeExtra(Notifications.EXTRA_OPEN_LINK_VERDICT)
+        showLinkVerdictDialog(host, path, type, basis, reason)
+    }
+
+    private fun showLinkVerdictDialog(host: String, path: String, type: String, basis: String, reason: String) {
+        val display = if (path.isEmpty()) host else "$host$path"
+        val verdict = when (type) {
+            LinkVerdictType.LISTED.name -> "확인된 위협 · 알려진 피싱 도메인 목록과 일치합니다."
+            LinkVerdictType.AI_CAUTION.name -> "주의 · AI 추정입니다."
+            LinkVerdictType.WHITELISTED.name -> "정상 도메인 목록에 있는 주소입니다."
+            else -> "확인 안 됨 · 알려진 목록에서 찾지 못했습니다."
+        }
+        val sb = StringBuilder()
+        sb.append("주소: ").append(display).append("\n")
+        sb.append("판정: ").append(verdict).append("\n")
+        sb.append("근거: ").append(basis)
+        if (reason.isNotBlank()) sb.append(" — ").append(reason)
+        if (type == LinkVerdictType.AI_CAUTION.name) {
+            sb.append("\n\n").append(getString(R.string.link_ai_scope))
+        }
+        sb.append("\n\n").append(getString(R.string.link_not_open_note))
+        AlertDialog.Builder(this)
+            .setTitle(R.string.link_dialog_title)
+            .setMessage(sb.toString())
+            .setPositiveButton(R.string.dialog_close, null)
+            .show()
     }
 
     // ---------- 시그니처 목록 ----------
@@ -255,7 +446,7 @@ class MainActivity : AppCompatActivity() {
             sigSet = loaded?.set
             sigFromActive = loaded?.fromActive == true
             if (loaded == null) {
-                tvSigStatus.text = "알려진 위협 목록을 불러오지 못했습니다."
+                tvSigStatus.text = "알려진 악성코드 목록을 불러오지 못했습니다."
             } else {
                 updateSigTexts()
             }
@@ -306,453 +497,1339 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    // ---------- 권한 ----------
-
-    private fun hasStorageAccess(): Boolean {
-        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            Environment.isExternalStorageManager()
-        } else {
-            ContextCompat.checkSelfPermission(this, Manifest.permission.READ_EXTERNAL_STORAGE) ==
-                PackageManager.PERMISSION_GRANTED
-        }
-    }
-
-    private fun refreshStartScreen() {
-        val ok = hasStorageAccess()
-        permBox.visibility = if (ok) View.GONE else View.VISIBLE
-        if (ok) {
-            tvPermNote.text = getString(R.string.permission_ok)
-        } else {
-            tvPermNote.text = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) getString(R.string.permission_note)
-            else getString(R.string.permission_needed_generic)
-            btnOpenSettings.text = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) getString(R.string.permission_btn)
-            else getString(R.string.permission_btn_generic)
-        }
-    }
-
-    private fun openStorageSettings() {
-        try {
-            val i = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:$packageName"))
-            } else {
-                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))
+    private fun loadPhishingAsync() {
+        scope.launch {
+            withContext(Dispatchers.IO) {
+                try {
+                    phishingRepository?.load()
+                    if (phishingRepository?.isDue(System.currentTimeMillis()) == true) {
+                        phishingRepository?.checkForUpdate()
+                    }
+                } catch (_: Exception) {
+                }
             }
-            startActivity(i)
-        } catch (_: Exception) {
+        }
+    }
+
+    // ---------- 감시 토글 ----------
+
+    private fun isNotificationListenerEnabled(): Boolean =
+        NotificationManagerCompat.getEnabledListenerPackages(this).contains(packageName)
+
+    private fun refreshWatchUi() {
+        suppressWatchToggle = true
+        val rt = WatchPrefs.realtimeEnabled(this)
+        switchRealtime.isChecked = rt
+        tvRealtimeStatus.text = getString(if (rt) R.string.watch_realtime_on else R.string.watch_realtime_off)
+
+        val smsOn = WatchPrefs.smsWatchEnabled(this) && isNotificationListenerEnabled()
+        switchSmsWatch.isChecked = smsOn
+        tvSmsWatchStatus.text = when {
+            smsOn -> getString(R.string.watch_sms_on)
+            WatchPrefs.smsWatchEnabled(this) -> getString(R.string.watch_sms_need_access)
+            else -> getString(R.string.watch_sms_off)
+        }
+        suppressWatchToggle = false
+    }
+
+    private fun onRealtimeToggled(checked: Boolean) {
+        if (checked) {
+            if (!Notifications.canPost(this)) {
+                pendingRealtimeEnable = true
+                notifPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                refreshWatchUi()
+                return
+            }
+            WatchPrefs.setRealtimeEnabled(this, true)
+            RealtimeWatchService.start(this)
+            refreshWatchUi()
+        } else {
+            RealtimeWatchService.stop(this)
+            refreshWatchUi()
+        }
+    }
+
+    private fun onSmsToggled(checked: Boolean) {
+        if (checked) {
+            if (!Notifications.canPost(this)) {
+                pendingSmsEnable = true
+                notifPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                refreshWatchUi()
+                return
+            }
+            proceedSmsEnable()
+        } else {
+            WatchPrefs.setSmsWatchEnabled(this, false)
+            refreshWatchUi()
+        }
+    }
+
+    private fun proceedSmsEnable() {
+        if (isNotificationListenerEnabled()) {
+            WatchPrefs.setSmsWatchEnabled(this, true)
+            refreshWatchUi()
+        } else {
+            pendingSmsSettings = true
+            WatchPrefs.setSmsWatchEnabled(this, false)
+            refreshWatchUi()
             try {
-                startActivity(Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION))
+                startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
             } catch (_: Exception) {
+                pendingSmsSettings = false
+                toast("알림 접근 설정을 열지 못했습니다.")
             }
         }
     }
 
-    private fun onScanClicked() {
-        if (!hasStorageAccess()) {
-            refreshStartScreen()
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                openStorageSettings()
+    private fun onNotificationPermissionResult(granted: Boolean) {
+        if (pendingRealtimeEnable) {
+            pendingRealtimeEnable = false
+            if (granted) {
+                WatchPrefs.setRealtimeEnabled(this, true)
+                RealtimeWatchService.start(this)
             } else {
-                legacyPermLauncher.launch(Manifest.permission.READ_EXTERNAL_STORAGE)
+                WatchPrefs.setRealtimeEnabled(this, false)
+                toast(getString(R.string.watch_realtime_denied))
             }
-            return
+            refreshWatchUi()
         }
-        startScan({ StorageSource(applicationContext) }, Limits())
+        if (pendingSmsEnable) {
+            pendingSmsEnable = false
+            if (granted) {
+                proceedSmsEnable()
+            } else {
+                WatchPrefs.setSmsWatchEnabled(this, false)
+                toast(getString(R.string.watch_sms_notif_denied))
+                refreshWatchUi()
+            }
+        }
+    }
+
+    // ---------- 검사 시작 공통 ----------
+
+    private suspend fun ensureSignatureSet(): SignatureSet? {
+        val cur = sigSet
+        if (cur != null) return cur
+        val loaded = withContext(Dispatchers.IO) {
+            try {
+                repository?.load()
+            } catch (_: Exception) {
+                null
+            }
+        }
+        if (loaded != null) {
+            sigSet = loaded.set
+            sigFromActive = loaded.fromActive
+        }
+        return sigSet
+    }
+
+    private fun beginProgress(stepTotal: Int, firstTitle: String) {
+        scanJob?.cancel()
+        uiTickerJob?.cancel()
+        progressAnimator?.cancel()
+        val cancel = AtomicCancellation()
+        activeCancel = cancel
+        synchronized(uiLock) {
+            uiCount = 0
+            uiCountLabel = ""
+            uiFraction = 0f
+            uiBase = 0f
+            uiSpan = 1f
+            uiTarget = ""
+            uiPath = ""
+            uiBytes = ""
+            uiPhase = if (stepTotal > 1) getString(R.string.progress_step_of, 1, stepTotal, firstTitle) else firstTitle
+            uiStream.clear()
+            uiFound.clear()
+        }
+        lastPhaseText = ""
+        lastTargetText = ""
+        lastPathText = ""
+        foundCardViews.clear()
+        foundBox.removeAllViews()
+        streamBox.removeAllViews()
+        streamBox.alpha = 1f
+        foundBox.alpha = 1f
+        tvProgressCount.text = "0"
+        tvProgressCountLabel.text = ""
+        tvProgressPercent.text = "0%"
+        tvProgressTarget.text = ""
+        tvProgressPath.text = ""
+        tvProgressBytes.text = ""
+        progressBar.progress = 0
+        btnCancel.isEnabled = true
+        btnCancel.text = getString(R.string.progress_cancel)
+        showScreen(Screen.PROGRESS)
+        startUiTicker()
+    }
+
+    private fun setStepHeader(index: Int, total: Int, title: String) {
+        val text = if (total > 1) getString(R.string.progress_step_of, index, total, title) else title
+        synchronized(uiLock) {
+            uiPhase = text
+            uiBase = if (total > 0) (index - 1).toFloat() / total else 0f
+            uiSpan = if (total > 0) 1f / total else 1f
+            uiFraction = 0f
+            uiCount = 0
+        }
+    }
+
+    private fun setPhase(text: String) {
+        synchronized(uiLock) { uiPhase = text }
+    }
+
+    private fun updateUi(
+        count: Int? = null,
+        countLabel: String? = null,
+        fraction: Float? = null,
+        target: String? = null,
+        path: String? = null,
+        bytes: String? = null
+    ) {
+        synchronized(uiLock) {
+            if (count != null) uiCount = count
+            if (countLabel != null) uiCountLabel = countLabel
+            if (fraction != null) uiFraction = fraction.coerceIn(0f, 1f)
+            if (target != null) uiTarget = target
+            if (path != null) uiPath = path
+            if (bytes != null) uiBytes = bytes
+        }
+    }
+
+    private fun pushStream(name: String) {
+        if (name.isBlank()) return
+        synchronized(uiLock) {
+            if (uiStream.size >= 48) uiStream.removeFirst()
+            uiStream.addLast(name)
+        }
+    }
+
+    private fun pushFound(card: FoundCard) {
+        synchronized(uiLock) { uiFound.addLast(card) }
+    }
+
+    private fun startUiTicker() {
+        uiTickerJob?.cancel()
+        uiTickerJob = scope.launch {
+            while (isActive && currentScreen == Screen.PROGRESS) {
+                drainProgressUi()
+                delay(130)
+            }
+        }
+    }
+
+    private fun drainProgressUi() {
+        val count: Int
+        val countLabel: String
+        val overall: Float
+        val target: String
+        val path: String
+        val bytes: String
+        val phase: String
+        val names: List<String>
+        val cards: List<FoundCard>
+        synchronized(uiLock) {
+            count = uiCount
+            countLabel = uiCountLabel
+            overall = (uiBase + uiSpan * uiFraction).coerceIn(0f, 1f)
+            target = uiTarget
+            path = uiPath
+            bytes = uiBytes
+            phase = uiPhase
+            val nl = ArrayList<String>(6)
+            while (uiStream.isNotEmpty() && nl.size < 6) nl.add(uiStream.removeFirst())
+            names = nl
+            val cl = ArrayList<FoundCard>()
+            while (uiFound.isNotEmpty()) cl.add(uiFound.removeFirst())
+            cards = cl
+        }
+        if (phase != lastPhaseText) {
+            tvProgressPhase.text = phase
+            lastPhaseText = phase
+        }
+        val countStr = formatCount(count)
+        if (tvProgressCount.text.toString() != countStr) tvProgressCount.text = countStr
+        if (countLabel.isNotEmpty() && tvProgressCountLabel.text.toString() != countLabel) {
+            tvProgressCountLabel.text = countLabel
+        }
+        val pct = (overall * 100).toInt().coerceIn(0, 100)
+        tvProgressPercent.text = "$pct%"
+        animateProgressTo((overall * 1000).toInt())
+        if (target != lastTargetText) {
+            tvProgressTarget.text = target
+            lastTargetText = target
+        }
+        if (path != lastPathText) {
+            tvProgressPath.text = path
+            lastPathText = path
+        }
+        if (tvProgressBytes.text.toString() != bytes) tvProgressBytes.text = bytes
+        for (n in names) appendStreamLine(n)
+        for (c in cards) addFoundCard(c)
+    }
+
+    private fun animateProgressTo(target: Int) {
+        val clamped = target.coerceIn(0, 1000)
+        if (progressBar.progress == clamped) return
+        progressAnimator?.cancel()
+        val a = ValueAnimator.ofInt(progressBar.progress, clamped)
+        a.duration = 180
+        a.interpolator = DecelerateInterpolator()
+        a.addUpdateListener { progressBar.progress = (it.animatedValue as Int) }
+        progressAnimator = a
+        a.start()
+    }
+
+    private fun appendStreamLine(name: String) {
+        val tv = TextView(this)
+        tv.text = "· $name"
+        tv.textSize = 12f
+        tv.setTextColor(ContextCompat.getColor(this, R.color.muted))
+        tv.maxLines = 1
+        tv.ellipsize = TextUtils.TruncateAt.MIDDLE
+        tv.includeFontPadding = false
+        val lp = LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        )
+        lp.topMargin = dp(1)
+        tv.layoutParams = lp
+        tv.alpha = 0f
+        tv.translationY = dp(4).toFloat()
+        streamBox.addView(tv)
+        tv.animate().alpha(1f).translationY(0f).setDuration(120).start()
+        while (streamBox.childCount > 24) streamBox.removeViewAt(0)
+    }
+
+    private fun addFoundCard(c: FoundCard) {
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = ContextCompat.getDrawable(this@MainActivity, R.drawable.bg_card)
+            setPadding(dp(12), dp(8), dp(12), dp(8))
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(6) }
+        }
+        val tag = TextView(this).apply {
+            text = c.tag
+            textSize = 11f
+            setTextColor(ContextCompat.getColor(this@MainActivity, if (c.threat) R.color.navy else R.color.caution))
+        }
+        val title = TextView(this).apply {
+            text = c.title
+            textSize = 13f
+            setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_primary))
+            setTypeface(typeface, android.graphics.Typeface.BOLD)
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+        }
+        val reason = TextView(this).apply {
+            text = c.reason
+            textSize = 12f
+            setTextColor(ContextCompat.getColor(this@MainActivity, R.color.muted))
+            maxLines = 2
+            ellipsize = TextUtils.TruncateAt.END
+        }
+        card.addView(tag)
+        card.addView(title)
+        card.addView(reason)
+        foundBox.addView(card)
+        foundCardViews.add(card)
+        Anim.popIn(card)
+        while (foundCardViews.size > 3) {
+            val old = foundCardViews.removeAt(0)
+            foundBox.removeView(old)
+        }
     }
 
     private fun cancelScan() {
         activeCancel?.isCancelled = true
         btnCancel.isEnabled = false
-        btnCancel.text = "중단하는 중…"
+        btnCancel.text = getString(R.string.progress_canceling)
     }
 
-    // ---------- 검사 ----------
-
-    private fun startScan(sourceFactory: () -> com.brinworks.filecheck.engine.ScanSource, limits: Limits) {
-        scanJob?.cancel()
-        val cancel = AtomicCancellation()
-        activeCancel = cancel
-        lastProgressPost = 0L
-        lastProgressPhase = ""
-        aiStatusLine = ""
-        showScreen(Screen.PROGRESS)
-        tvProgressCounts.text = getString(R.string.progress_starting)
-        tvProgressPath.text = ""
-        tvProgressBytes.text = ""
-        btnCancel.isEnabled = true
-        btnCancel.text = getString(R.string.progress_cancel)
-        val sigSnapshot = sigSet
-
-        scanJob = scope.launch {
-            val startedAt = System.currentTimeMillis()
-            val report: ScanReport = try {
-                withContext(Dispatchers.IO) {
-                    ScanEngine.scan(sourceFactory(), limits, cancel, sigSnapshot, onProgress = { p -> postProgress(p) })
-                }
-            } catch (e: Exception) {
-                ScanReport(
-                    status = ScanStatus.FAILED,
-                    coverage = com.brinworks.filecheck.engine.Coverage(0, 0, 0, 0, false),
-                    files = emptyList(),
-                    issues = listOf(Issue("ROOT_UNAVAILABLE", "검사를 실행하지 못했습니다.")),
-                    startedAtMillis = startedAt,
-                    finishedAtMillis = System.currentTimeMillis(),
-                    rootLabels = emptyList(),
-                    signatureVersion = sigSnapshot?.version,
-                    signatureGeneratedAt = sigSnapshot?.generatedAt,
-                    signatureCount = sigSnapshot?.count ?: 0,
-                    skippedByReason = emptyMap(),
-                    limits = limits
-                )
+    private fun rescanLast() {
+        when (lastScanMode) {
+            ScanMode.FULL -> startFullScan()
+            ScanMode.APP -> startAppScan()
+            ScanMode.APK -> apkPicker.launch(arrayOf("*/*"))
+            ScanMode.SMS -> showSmsDialog()
+            ScanMode.FOLDER -> {
+                val u = lastFolderUri
+                if (u != null) startFolderScan(u) else openFolderPicker()
             }
-
-            if (!isActive()) return@launch
-
-            withContext(Dispatchers.Main) {
-                tvProgressCounts.text = "설치된 앱 정보를 확인하는 중입니다."
-                tvProgressPath.text = ""
-                tvProgressBytes.text = ""
-            }
-            val appReport = withContext(Dispatchers.IO) {
-                val records = try {
-                    AppInventory(applicationContext).collect()
-                } catch (_: Exception) {
-                    emptyList()
-                }
-                AppJudge.assess(records, System.currentTimeMillis())
-            }
-
-            if (!isActive()) return@launch
-
-            // AI 추정(설정된 경우에만, 실패해도 계속)
-            var finalReport = report
-            var finalApp = appReport
-            val ai = aiAdvisor
-            if (ai != null && ai.isConfigured()) {
-                withContext(Dispatchers.Main) {
-                    tvProgressCounts.text = "AI 추정 판정을 확인하는 중입니다."
-                    tvProgressPath.text = ""
-                }
-                val built = buildAiCandidates(report, appReport)
-                val candidates = built.first
-                val keyToRef = built.second
-                if (candidates.isEmpty()) {
-                    aiStatusLine = "AI 추정: 검토할 후보가 없습니다."
-                } else {
-                    val res = withContext(Dispatchers.IO) {
-                        try {
-                            ai.evaluate(candidates)
-                        } catch (e: Exception) {
-                            AiAdvisor.Result.Failed(e.message ?: "error")
-                        }
-                    }
-                    when (res) {
-                        is AiAdvisor.Result.Ok -> {
-                            val refCaution = HashMap<String, String>()
-                            for ((k, reason) in res.cautions) {
-                                val ref = keyToRef[k] ?: continue
-                                refCaution[ref] = reason
-                            }
-                            if (refCaution.isEmpty()) {
-                                aiStatusLine = "AI 추정: 후보 ${candidates.size}건 중 주의 항목이 없습니다."
-                            } else {
-                                finalReport = report.copy(files = report.files.map { f ->
-                                    val r = refCaution["file:" + f.rowId]
-                                    if (r != null) f.copy(aiCaution = r) else f
-                                })
-                                finalApp = appReport.copy(findings = appReport.findings.map { a ->
-                                    val r = refCaution["app:" + a.packageName]
-                                    if (r != null) a.copy(aiCaution = r) else a
-                                })
-                                aiStatusLine = "AI 추정: 후보 ${candidates.size}건 중 주의 ${refCaution.size}건."
-                            }
-                        }
-
-                        is AiAdvisor.Result.Failed -> {
-                            aiStatusLine = "AI 추정: 호출하지 못해(${res.message}) 1·3단계 판정만 표시합니다."
-                        }
-
-                        AiAdvisor.Result.NotConfigured -> Unit
-                    }
-                }
-            } else {
-                aiStatusLine = "사용하지 않음. 설정에서 무료 API 키를 넣으면 메타데이터만으로 AI 추정이 켜집니다."
-            }
-
-            if (isFinishing || isDestroyed) return@launch
-            activeCancel = null
-            lastReport = finalReport
-            lastAppReport = finalApp
-            renderResult(finalReport, finalApp)
         }
     }
 
-    private fun isActive(): Boolean = scanJob?.isActive ?: true
+    // ---------- 전체 검사 / 단독 검사 ----------
 
-    private fun postProgress(p: ScanProgress) {
-        val now = SystemClock.uptimeMillis()
-        if (p.phase == lastProgressPhase && now - lastProgressPost < 100) return
-        lastProgressPost = now
-        lastProgressPhase = p.phase
-        runOnUiThread {
-            if (isFinishing || isDestroyed) return@runOnUiThread
-            tvProgressCounts.text = getString(
-                R.string.progress_counts,
-                formatCount(p.discovered), formatCount(p.checked), formatCount(p.skipped)
+    private fun startFullScan() {
+        lastScanMode = ScanMode.FULL
+        beginProgress(3, StepKind.APP.title)
+        val cancel = activeCancel!!
+        scanJob = scope.launch {
+            val list = ArrayList<StepOutcome>()
+            var inc: List<PermissionIncrease> = emptyList()
+
+            // 1) 어플 검사
+            val appPair = try {
+                performAppStep(1, 3, cancel)
+            } catch (_: Exception) {
+                Pair(
+                    StepOutcome(StepKind.APP, executed = false, skippedNote = "어플 검사를 실행하지 못했습니다."),
+                    emptyList<PermissionIncrease>()
+                )
+            }
+            list.add(appPair.first)
+            inc = appPair.second
+
+            // 2) APK 검사 — 저장된 APK가 없으면 건너뛴다.
+            if (!cancel.isCancelled) {
+                setStepHeader(2, 3, StepKind.APK.title)
+                updateUi(count = 0, countLabel = "확인한 APK", fraction = 0f, target = "", path = "", bytes = "")
+                val saved = WatchPrefs.lastApkUri(this@MainActivity)
+                if (saved != null) {
+                    val o = performApkStep(Uri.parse(saved), 2, 3, cancel, savePick = false)
+                    if (!o.executed && !cancel.isCancelled) {
+                        list.add(StepOutcome(StepKind.APK, executed = false, skippedNote = getString(R.string.step_skipped_apk)))
+                    } else {
+                        list.add(o)
+                    }
+                } else {
+                    list.add(StepOutcome(StepKind.APK, executed = false, skippedNote = getString(R.string.step_skipped_apk)))
+                }
+            } else {
+                list.add(StepOutcome(StepKind.APK, executed = false, skippedNote = getString(R.string.step_skipped_cancelled)))
+            }
+
+            // 3) 문자 검사 — 권한이 없으면 건너뛴다.
+            if (!cancel.isCancelled) {
+                setStepHeader(3, 3, StepKind.LINK.title)
+                if (hasReadSms()) {
+                    val o = performRecentSmsStep(3, 3, cancel)
+                    list.add(o)
+                } else {
+                    list.add(StepOutcome(StepKind.LINK, executed = false, skippedNote = getString(R.string.step_skipped_sms)))
+                }
+            } else {
+                list.add(StepOutcome(StepKind.LINK, executed = false, skippedNote = getString(R.string.step_skipped_cancelled)))
+            }
+
+            finishScan(list, inc, cancelled = cancel.isCancelled)
+        }
+    }
+
+    private fun startAppScan() {
+        lastScanMode = ScanMode.APP
+        beginProgress(1, StepKind.APP.title)
+        val cancel = activeCancel!!
+        scanJob = scope.launch {
+            val appPair = try {
+                performAppStep(1, 1, cancel)
+            } catch (_: Exception) {
+                Pair(
+                    StepOutcome(StepKind.APP, executed = false, skippedNote = "어플 검사를 실행하지 못했습니다."),
+                    emptyList<PermissionIncrease>()
+                )
+            }
+            finishScan(listOf(appPair.first), appPair.second, cancelled = cancel.isCancelled)
+        }
+    }
+
+    private fun openFolderPicker() {
+        AlertDialog.Builder(this)
+            .setMessage(R.string.saf_note_11)
+            .setPositiveButton("폴더 선택") { _, _ ->
+                try {
+                    folderLauncher.launch(null)
+                } catch (_: Exception) {
+                    toast("폴더 선택기를 열 수 없습니다.")
+                }
+            }
+            .setNegativeButton(R.string.dialog_close, null)
+            .show()
+    }
+
+    private fun startFolderScan(uri: Uri) {
+        lastScanMode = ScanMode.FOLDER
+        beginProgress(1, StepKind.FILE.title)
+        val cancel = activeCancel!!
+        scanJob = scope.launch {
+            val sigSnapshot = ensureSignatureSet()
+            setPhase(StepKind.FILE.title)
+            updateUi(countLabel = getString(R.string.progress_count_file), target = "저장소 폴더", path = "", bytes = "")
+            val report = withContext(Dispatchers.IO) {
+                try {
+                    val source = SafSource(applicationContext, uri)
+                    ScanEngine.scan(
+                        source = source,
+                        limits = Limits(maxNodes = 10_000),
+                        cancel = cancel,
+                        signatures = sigSnapshot,
+                        onProgress = { p -> onFileProgress(p) },
+                        onFileResult = { f ->
+                            if (f.signatureMatch) {
+                                pushFound(FoundCard("확인된 위협", f.fileName, "알려진 악성코드 목록의 해시와 일치합니다.", true))
+                            } else if (f.isApkUnsigned) {
+                                pushFound(FoundCard("주의", f.fileName, "APK에 서명 정보가 없습니다.", false))
+                            }
+                        }
+                    )
+                } catch (e: Exception) {
+                    ScanReport(
+                        status = ScanStatus.FAILED,
+                        coverage = com.brinworks.filecheck.engine.Coverage(0, 0, 0, 0, false),
+                        files = emptyList(),
+                        issues = listOf(Issue("ROOT_UNAVAILABLE", "검사를 실행하지 못했습니다.")),
+                        startedAtMillis = System.currentTimeMillis(),
+                        finishedAtMillis = System.currentTimeMillis(),
+                        rootLabels = emptyList(),
+                        signatureVersion = sigSnapshot?.version,
+                        signatureGeneratedAt = sigSnapshot?.generatedAt,
+                        signatureCount = sigSnapshot?.count ?: 0,
+                        skippedByReason = emptyMap(),
+                        limits = Limits(maxNodes = 10_000)
+                    )
+                }
+            }
+            val incomplete = report.status == ScanStatus.FAILED || report.status == ScanStatus.CANCELLED || report.status == ScanStatus.PARTIAL
+            val outcome = StepOutcome(
+                kind = StepKind.FILE,
+                executed = true,
+                items = buildFileItems(report.files),
+                incomplete = incomplete
             )
-            tvProgressPath.text = p.currentPath ?: ""
-            tvProgressBytes.text = if (p.phase == "HASHING") "SHA-256 계산 중 · ${formatByteSize(p.currentBytes)}" else ""
+            finishScan(listOf(outcome), emptyList(), cancelled = cancel.isCancelled)
+        }
+    }
+
+    private fun onFileProgress(p: ScanProgress) {
+        val name = p.currentPath?.substringAfterLast('/') ?: ""
+        if (p.phase == "FILES" && name.isNotEmpty()) pushStream(name)
+        val frac = if (p.checked <= 0) 0.02f else min(0.95f, 0.05f + 0.9f * (1 - exp(-p.checked / 300.0)).toFloat())
+        updateUi(
+            count = p.checked,
+            countLabel = getString(R.string.progress_count_file),
+            fraction = frac,
+            target = name,
+            path = p.currentPath ?: "",
+            bytes = if (p.phase == "HASHING") "SHA-256 계산 중 · ${formatByteSize(p.currentBytes)}" else ""
+        )
+    }
+
+    private suspend fun performAppStep(stepIndex: Int, stepTotal: Int, cancel: AtomicCancellation): Pair<StepOutcome, List<PermissionIncrease>> {
+        val now = System.currentTimeMillis()
+        val sigSnapshot = ensureSignatureSet()
+        setStepHeader(stepIndex, stepTotal, StepKind.APP.title)
+        updateUi(
+            count = 0,
+            countLabel = getString(R.string.progress_count_app),
+            fraction = 0f,
+            target = "설치된 어플을 확인하는 중",
+            path = "",
+            bytes = ""
+        )
+        val inventory = AppInventory(applicationContext)
+
+        // 1) PackageManager 메타데이터(설치 시각·설치 경로·권한·서명)
+        val records = withContext(Dispatchers.IO) {
+            val list = ArrayList<AppRecord>()
+            inventory.collect { rec ->
+                list.add(rec)
+                pushStream(rec.label)
+                synchronized(uiLock) {
+                    uiCount = list.size
+                    uiTarget = rec.label
+                    uiPath = rec.packageName
+                    uiFraction = min(0.10f, 0.02f + list.size * 0.0015f)
+                }
+            }
+            list
+        }
+
+        // 2) 설치된 APK 해시 대조(앱별)
+        val enriched = withContext(Dispatchers.IO) {
+            val out = ArrayList<AppRecord>(records.size)
+            val third = records.count { !it.isSystem }.coerceAtLeast(1)
+            var done = 0
+            var stopped = false
+            for (r in records) {
+                if (r.isSystem) {
+                    out.add(r)
+                    continue
+                }
+                if (stopped || cancel.isCancelled) {
+                    stopped = true
+                    out.add(r)
+                    continue
+                }
+                done++
+                pushStream(r.label)
+                updateUi(
+                    count = done,
+                    target = r.label,
+                    path = r.packageName,
+                    fraction = 0.10f + 0.86f * (done.toFloat() / third)
+                )
+                var hash: String? = null
+                val dir = r.sourceDir
+                if (!dir.isNullOrBlank() && sigSnapshot != null) {
+                    hash = FileHashing.sha256File(
+                        File(dir),
+                        maxBytes = 200L * 1024 * 1024,
+                        cancel = { cancel.isCancelled }
+                    )
+                }
+                if (cancel.isCancelled && hash == null) {
+                    stopped = true
+                    out.add(r)
+                    continue
+                }
+                val match = hash != null && sigSnapshot != null && sigSnapshot.contains(hash)
+                val rec = r.copy(
+                    apkSha256 = hash,
+                    hashChecked = hash != null,
+                    hashMatch = match,
+                    apkSizeBytes = dir?.let { runCatching { File(it).length() }.getOrNull() }
+                )
+                out.add(rec)
+                val j = AppJudge.judge(rec, now)
+                if (match) {
+                    pushFound(FoundCard("확인된 위협", j.label, "알려진 악성코드 목록의 해시와 일치합니다.", true))
+                } else if (j.flagged) {
+                    pushFound(FoundCard("주의", j.label, j.reasonSentence, false))
+                }
+            }
+            out
+        }
+        val incomplete = cancel.isCancelled
+
+        // 3) 판정 + 권한 스냅샷 비교
+        val appReport: AppReport = withContext(Dispatchers.IO) { AppJudge.assess(enriched, now) }
+        val pair = withContext(Dispatchers.IO) {
+            val prev = permissionStore?.load()
+            if (permissionStore == null) {
+                Pair(emptyList<PermissionIncrease>(), false)
+            } else {
+                val (inc, snap) = PermissionWatch.compareAndUpdate(prev, enriched, now)
+                permissionStore!!.save(snap)
+                Pair(inc, prev == null)
+            }
+        }
+        var finalFindings: List<AppFinding> = appReport.findings
+        val incList = pair.first
+        val firstRun = pair.second
+
+        // 4) AI 추정(키가 있을 때만, 실패해도 계속)
+        val ai = aiAdvisor
+        if (ai != null && ai.isConfigured() && !cancel.isCancelled) {
+            setPhase(getString(R.string.progress_phase_ai))
+            val built = buildAppAiCandidates(finalFindings)
+            val candidates = built.first
+            val keyToPkg = built.second
+            if (candidates.isNotEmpty()) {
+                val res = withContext(Dispatchers.IO) {
+                    try {
+                        ai.evaluate(candidates)
+                    } catch (e: Exception) {
+                        AiAdvisor.Result.Failed(e.message ?: "error")
+                    }
+                }
+                if (res is AiAdvisor.Result.Ok && res.cautions.isNotEmpty()) {
+                    val pkgToKey = keyToPkg.entries.associate { it.value to it.key }
+                    finalFindings = finalFindings.map { a ->
+                        val k = pkgToKey[a.packageName]
+                        val reason = if (k != null) res.cautions[k] else null
+                        if (reason != null) a.copy(aiCaution = reason) else a
+                    }
+                    for (a in finalFindings) {
+                        if (a.aiCaution != null) pushFound(FoundCard("주의(AI 추정)", a.label, "AI 추정: ${a.aiCaution}", false))
+                    }
+                }
+            }
+        }
+        updateUi(fraction = 1f)
+        val items = AppJudge.toResultItems(finalFindings, incList)
+        return Pair(
+            StepOutcome(
+                kind = StepKind.APP,
+                executed = true,
+                items = items,
+                incomplete = incomplete,
+                firstRunSnapshot = firstRun
+            ),
+            incList
+        )
+    }
+
+    private fun buildAppAiCandidates(findings: List<AppFinding>): Pair<List<AiCandidate>, Map<String, String>> {
+        val candidates = ArrayList<AiCandidate>()
+        val keyToPkg = HashMap<String, String>()
+        for (a in findings.filter { it.flagged }) {
+            if (candidates.size >= 25) break
+            val clue = a.evidence.joinToString("; ") { it.text }
+            val payload = JSONObject()
+                .put("type", "app")
+                .put("package", a.packageName)
+                .put("install_path", a.installPathLabel)
+                .put("has_signature", a.hasSignature)
+                .put("first_install", if (a.firstInstallTime > 0) formatDate(a.firstInstallTime) else "unknown")
+                .put("requested_permissions", JSONArray(a.requestedPermissions))
+                .put("clue", clue)
+            val canonical = "app|${a.packageName}|${a.installPathLabel}|${a.firstInstallTime}|${a.hasSignature}|${a.requestedPermissions.joinToString(",")}|${a.evidence.joinToString(";") { it.code }}"
+            val key = sha256HexText(canonical)
+            candidates.add(AiCandidate(key, "app", a.label, payload))
+            keyToPkg[key] = a.packageName
+        }
+        return Pair(candidates, keyToPkg)
+    }
+
+    // ---------- APK 검사 ----------
+
+    private fun onApkPicked(uri: Uri) {
+        lastScanMode = ScanMode.APK
+        try {
+            contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        } catch (_: Exception) {
+        }
+        val isSingle = currentScreen == Screen.START
+        if (isSingle) {
+            WatchPrefs.setLastApkUri(this, uri.toString())
+            lastScanMode = ScanMode.APK
+            beginProgress(1, StepKind.APK.title)
+            val cancel = activeCancel!!
+            scanJob = scope.launch {
+                val o = performApkStep(uri, 1, 1, cancel, savePick = true)
+                if (!o.executed && o.skippedNote == getString(R.string.apk_not_apk)) {
+                    showScreen(Screen.START)
+                    toast(getString(R.string.apk_not_apk))
+                } else {
+                    finishScan(listOf(o), emptyList(), cancelled = cancel.isCancelled)
+                }
+            }
+        } else {
+            // 전체 검사 중 파일을 고른 경우: APK 단계로 바로 반영하기 어려우므로 저장만 해 두고 안내한다.
+            WatchPrefs.setLastApkUri(this, uri.toString())
+            toast("APK를 저장했습니다. 다음 전체 검사에서 확인합니다.")
+        }
+    }
+
+    private suspend fun performApkStep(
+        uri: Uri,
+        stepIndex: Int,
+        stepTotal: Int,
+        cancel: AtomicCancellation,
+        savePick: Boolean
+    ): StepOutcome {
+        setStepHeader(stepIndex, stepTotal, StepKind.APK.title)
+        updateUi(count = 0, countLabel = "확인한 APK", fraction = 0.02f, target = getString(R.string.apk_inspecting), path = "", bytes = "")
+        val sigSnapshot = ensureSignatureSet()
+        var lastBytes = 0L
+        val result = withContext(Dispatchers.IO) {
+            try {
+                ApkFileInspector(applicationContext).inspectUri(
+                    uri = uri,
+                    sigSet = sigSnapshot,
+                    onBytes = { b ->
+                        lastBytes = b
+                        val frac = min(0.90f, 0.05f + 0.85f * (b / (30L * 1024 * 1024)).toFloat())
+                        updateUi(fraction = frac, bytes = formatByteSize(b))
+                    },
+                    cancel = { cancel.isCancelled }
+                )
+            } catch (_: Exception) {
+                null
+            }
+        }
+        if (cancel.isCancelled) {
+            return StepOutcome(StepKind.APK, executed = false, skippedNote = getString(R.string.step_skipped_cancelled), incomplete = true)
+        }
+        if (result == null) {
+            return StepOutcome(StepKind.APK, executed = false, skippedNote = getString(R.string.apk_not_apk))
+        }
+        if (savePick) WatchPrefs.setLastApkUri(this, uri.toString())
+        val j = result.judgement
+        val title = result.label?.takeIf { it.isNotBlank() } ?: result.fileName
+        pushStream(title)
+        updateUi(count = 1, target = title, path = result.packageName ?: result.fileName, fraction = 1f, bytes = formatByteSize(result.sizeBytes))
+        if (j.threat) {
+            pushFound(FoundCard("확인된 위협", title, "알려진 악성코드 목록의 해시와 일치합니다.", true))
+        } else if (j.caution) {
+            pushFound(FoundCard("주의", title, j.reasonSentence, false))
+        }
+        val item = apkResultItem(result)
+        return StepOutcome(StepKind.APK, executed = true, items = listOf(item))
+    }
+
+    private fun apkResultItem(res: ApkFileInspector.Result): ResultItem {
+        val j = res.judgement
+        val title = res.label?.takeIf { it.isNotBlank() } ?: res.fileName
+        val subtitle = buildString {
+            append(res.fileName)
+            append(" · ").append(formatByteSize(res.sizeBytes))
+            res.versionName?.let { append(" · v").append(it) }
+            res.packageName?.let { append(" · ").append(it) }
+        }
+        val lines = ArrayList<ResultLine>()
+        lines.add(ResultLine("파일 이름", res.fileName))
+        res.packageName?.let { lines.add(ResultLine("패키지", it)) }
+        res.versionName?.let { lines.add(ResultLine("버전", it)) }
+        lines.addAll(j.details)
+        val info = j.info || res.packageName == null
+        return ResultItem(
+            id = "apk:" + (res.apkSha256 ?: res.fileName),
+            kind = StepKind.APK,
+            title = title,
+            subtitle = subtitle,
+            verdictShort = j.verdictShort,
+            threat = j.threat,
+            caution = j.caution,
+            info = info,
+            details = lines
+        )
+    }
+
+    // ---------- 문자 검사 ----------
+
+    private fun hasReadSms(): Boolean =
+        ContextCompat.checkSelfPermission(this, Manifest.permission.READ_SMS) == PackageManager.PERMISSION_GRANTED
+
+    private fun showSmsDialog() {
+        val ll = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(8), dp(20), 0)
+        }
+        val info = TextView(this).apply {
+            text = getString(R.string.sms_dialog_info)
+            textSize = 12f
+            setLineSpacing(0f, 1.2f)
+            setTextColor(ContextCompat.getColor(this@MainActivity, R.color.muted))
+        }
+        val et = EditText(this).apply {
+            hint = getString(R.string.sms_paste_hint)
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
+            minLines = 4
+            maxLines = 8
+            gravity = Gravity.START or Gravity.TOP
+        }
+        ll.addView(info)
+        ll.addView(et)
+
+        val dialog = AlertDialog.Builder(this)
+            .setTitle(R.string.sms_dialog_title)
+            .setView(ll)
+            .setPositiveButton(R.string.sms_btn_check, null)
+            .setNeutralButton(R.string.sms_btn_recent, null)
+            .setNegativeButton(R.string.dialog_close, null)
+            .show()
+
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+            val text = et.text?.toString().orEmpty()
+            if (text.isBlank()) {
+                toast(getString(R.string.sms_empty))
+                return@setOnClickListener
+            }
+            val links = LinkGuard.extractLinks(text)
+            et.setText("") // 원문은 남기지 않는다.
+            dialog.dismiss()
+            if (links.isEmpty()) {
+                toast(getString(R.string.sms_no_links))
+                return@setOnClickListener
+            }
+            lastScanMode = ScanMode.SMS
+            startLinkScan(links)
+        }
+        dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
+            dialog.dismiss()
+            requestRecentSmsScan()
+        }
+    }
+
+    private fun requestRecentSmsScan() {
+        if (hasReadSms()) {
+            lastScanMode = ScanMode.SMS
+            startRecentSmsScan()
+        } else {
+            pendingSmsRecent = true
+            smsPermLauncher.launch(Manifest.permission.READ_SMS)
+        }
+    }
+
+    private fun startLinkScan(links: List<ExtractedLink>) {
+        beginProgress(1, StepKind.LINK.title)
+        val cancel = activeCancel!!
+        scanJob = scope.launch {
+            val outcome = performLinkStep(links, "붙여넣은 문자")
+            finishScan(listOf(outcome), emptyList(), cancelled = cancel.isCancelled)
+        }
+    }
+
+    private fun startRecentSmsScan() {
+        beginProgress(1, StepKind.LINK.title)
+        val cancel = activeCancel!!
+        scanJob = scope.launch {
+            val outcome = performRecentSmsStep(1, 1, cancel)
+            finishScan(listOf(outcome), emptyList(), cancelled = cancel.isCancelled)
+        }
+    }
+
+    private suspend fun performRecentSmsStep(stepIndex: Int, stepTotal: Int, cancel: AtomicCancellation): StepOutcome {
+        setStepHeader(stepIndex, stepTotal, StepKind.LINK.title)
+        updateUi(count = 0, countLabel = getString(R.string.progress_count_link), fraction = 0.02f, target = "최근 문자를 확인하는 중", path = "", bytes = "")
+        val links = withContext(Dispatchers.IO) {
+            val out = ArrayList<ExtractedLink>()
+            val seen = HashSet<String>()
+            val bodies = readRecentSmsBodies(50, cancel)
+            for (b in bodies) {
+                if (cancel.isCancelled) break
+                for (l in LinkGuard.extractLinks(b)) {
+                    if (seen.add(l.host + l.path.lowercase())) out.add(l)
+                }
+            }
+            bodies.clear()
+            out
+        }
+        if (cancel.isCancelled) {
+            return StepOutcome(StepKind.LINK, executed = true, items = emptyList(), incomplete = true)
+        }
+        if (links.isEmpty()) {
+            updateUi(fraction = 1f, target = "링크를 찾지 못했습니다", count = 0)
+            return StepOutcome(StepKind.LINK, executed = true, items = emptyList())
+        }
+        return performLinkStep(links, "최근 문자", stepIndex, stepTotal)
+    }
+
+    private fun readRecentSmsBodies(limit: Int, cancel: AtomicCancellation): MutableList<String> {
+        val out = ArrayList<String>()
+        try {
+            val uri = Telephony.Sms.Inbox.CONTENT_URI
+            contentResolver.query(uri, arrayOf(Telephony.Sms.BODY), null, null, "date DESC")?.use { c ->
+                val idx = c.getColumnIndex(Telephony.Sms.BODY)
+                if (idx < 0) return out
+                while (c.moveToNext() && out.size < limit) {
+                    if (cancel.isCancelled) break
+                    val b = c.getString(idx)
+                    if (!b.isNullOrBlank()) out.add(b)
+                }
+            }
+        } catch (_: Exception) {
+        }
+        return out
+    }
+
+    private suspend fun performLinkStep(
+        links: List<ExtractedLink>,
+        sourceLabel: String,
+        stepIndex: Int = 1,
+        stepTotal: Int = 1
+    ): StepOutcome {
+        setStepHeader(stepIndex, stepTotal, StepKind.LINK.title)
+        updateUi(count = 0, countLabel = getString(R.string.progress_count_link), fraction = 0.1f, target = "링크를 확인하는 중", path = sourceLabel, bytes = "")
+        for (l in links) pushStream(l.display())
+        val results = withContext(Dispatchers.IO) {
+            try {
+                LinkCheckService(applicationContext).checkAll(links)
+            } catch (_: Exception) {
+                emptyList()
+            }
+        }
+        updateUi(count = results.size, fraction = 1f, target = "${results.size}개 링크 확인", path = sourceLabel)
+        val items = ArrayList<ResultItem>()
+        for (r in results) {
+            val v = r.verdict
+            val l = r.link
+            val threat = v.isThreat
+            val caution = v.isCaution
+            val info = !threat && !caution
+            if (threat) {
+                pushFound(FoundCard("확인된 위협", l.display(), "알려진 피싱 도메인 목록에 있습니다.", true))
+            } else if (caution) {
+                pushFound(FoundCard("주의(AI 추정)", l.display(), v.reason, false))
+            }
+            val short = when (v.type) {
+                LinkVerdictType.LISTED -> "확인된 위협 · 알려진 피싱 도메인 목록에 있습니다."
+                LinkVerdictType.AI_CAUTION -> "주의 · ${v.reason}"
+                LinkVerdictType.WHITELISTED -> "참고 · 정상 도메인 목록에 있는 주소입니다."
+                LinkVerdictType.UNKNOWN -> "참고 · 확인 안 됨 · 알려진 목록에서 찾지 못했습니다."
+            }
+            val subtitle = buildString {
+                append(v.basis)
+                if (l.isShortener) append(" · 단축 링크")
+            }
+            val lines = ArrayList<ResultLine>()
+            lines.add(ResultLine("호스트", l.host))
+            if (l.path.isNotEmpty()) lines.add(ResultLine("경로", l.path))
+            lines.add(ResultLine("판정", "${v.basis} — ${v.reason}"))
+            lines.add(ResultLine("확인 방법", "① 알려진 피싱 도메인 목록 대조 ② AI 추정(무료 API 키가 있을 때만)"))
+            lines.add(ResultLine("주의", "쿼리스트링·발신번호·문자 본문은 확인에 쓰지 않았고 저장하지 않았습니다."))
+            items.add(
+                ResultItem(
+                    id = "link:" + l.host + l.path,
+                    kind = StepKind.LINK,
+                    title = l.display(),
+                    subtitle = subtitle,
+                    verdictShort = short,
+                    threat = threat,
+                    caution = caution,
+                    info = info,
+                    details = lines
+                )
+            )
+        }
+        return StepOutcome(StepKind.LINK, executed = true, items = items)
+    }
+
+    // ---------- 파일(폴더) 검사 결과 항목 ----------
+
+    private fun buildFileItems(files: List<FileResult>): List<ResultItem> {
+        return files.map { f ->
+            val threat = f.signatureMatch
+            val caution = !threat && (f.isApkUnsigned || f.aiCaution != null)
+            val info = !threat && !caution && (
+                f.hasMismatch || f.hasUnknownFormat || f.isEmptyFile ||
+                    f.state != FileState.CHECKED ||
+                    f.evidence.any { it.code == Ev.SIGNATURE_SKIPPED_SIZE }
+                )
+            val lines = ArrayList<ResultLine>()
+            lines.add(ResultLine("파일 이름", f.fileName))
+            lines.add(ResultLine("크기", f.sizeBytes?.let { formatByteSize(it) } ?: "알 수 없음"))
+            lines.add(ResultLine("상태", UiLabels.stateLabel(f.state)))
+            if (f.evidence.isNotEmpty()) {
+                lines.add(ResultLine("근거 목록", f.evidence.joinToString("\n    ") { e -> "· ${e.detail ?: UiLabels.evidenceLabel(e.code)}" }))
+            }
+            if (f.aiCaution != null) lines.add(ResultLine("AI 추정", f.aiCaution))
+            lines.add(
+                ResultLine(
+                    "해시 대조",
+                    when {
+                        f.isEmptyFile -> "빈 파일이라 하지 않았습니다."
+                        f.evidence.any { it.code == Ev.SIGNATURE_SKIPPED_SIZE } -> "건너뜀(큰 파일)"
+                        f.signatureMatch -> "알려진 악성코드 목록의 해시와 일치합니다."
+                        f.hashChecked -> "SHA-256 계산함 · 목록에서 일치 없음"
+                        else -> "하지 않음"
+                    }
+                )
+            )
+            lines.add(
+                ResultLine(
+                    "APK 서명",
+                    when (f.apkSigned) {
+                        true -> "서명 정보 있음(유효성 검증은 하지 않음)"
+                        false -> "서명 정보 없음"
+                        null -> "해당 없음"
+                    }
+                )
+            )
+            val subtitle = buildString {
+                append(formatByteSize(f.sizeBytes ?: 0))
+                if (f.state != FileState.CHECKED) append(" · ").append(UiLabels.stateLabel(f.state))
+            }
+            ResultItem(
+                id = "file:" + f.rowId,
+                kind = StepKind.FILE,
+                title = f.fileName,
+                subtitle = subtitle,
+                verdictShort = ReasonText.fileVerdictShort(f),
+                threat = threat,
+                caution = caution,
+                info = info,
+                details = lines
+            )
         }
     }
 
     // ---------- 결과 화면 ----------
 
-    private fun renderResult(report: ScanReport, appReport: AppReport) {
-        val flaggedApps = appReport.findings.filter { it.flagged || it.aiCaution != null }
-        val flaggedFiles = report.files.filter { it.signatureMatch || it.isApkUnsigned || it.aiCaution != null }
-        val flaggedTotal = flaggedApps.size + flaggedFiles.size
-        val aiCautionCount = appReport.findings.count { it.aiCaution != null } + report.files.count { it.aiCaution != null }
-        val incomplete = report.status == ScanStatus.FAILED || report.status == ScanStatus.CANCELLED || report.status == ScanStatus.PARTIAL
+    private suspend fun finishScan(
+        list: List<StepOutcome>,
+        inc: List<PermissionIncrease>,
+        cancelled: Boolean
+    ) {
+        uiTickerJob?.cancel()
+        uiTickerJob = null
+        progressAnimator?.cancel()
+        // 마지막 진행 상태를 한 번 더 반영하고, 스트림이 자연스럽게 걷힌 뒤 결과를 보여 준다.
+        drainProgressUi()
+        updateUi(fraction = 1f)
+        tvProgressPercent.text = "100%"
+        animateProgressTo(1000)
+        streamBox.animate().alpha(0f).setDuration(170).start()
+        foundBox.animate().alpha(0f).setDuration(170).start()
+        delay(190)
+        activeCancel = null
+        renderResult(list, inc, cancelled)
+    }
 
-        when {
-            flaggedTotal > 0 -> {
-                tvVerdict.text = getString(R.string.verdict_some, flaggedTotal)
-                tvVerdictNote.text = buildString {
-                    append(getString(if (incomplete) R.string.verdict_note_partial_some else R.string.verdict_note_some))
-                    if (aiCautionCount > 0) append(" AI 추정 주의 ${aiCautionCount}건이 포함되어 있습니다.")
+    private fun renderResult(list: List<StepOutcome>, inc: List<PermissionIncrease>, cancelled: Boolean) {
+        outcomes = list
+        increases = inc
+        allItems = list.flatMap { it.items }
+        resultFilter = ResultFilter.ALL
+        suppressFilter = true
+        filterGroup.check(R.id.chipAll)
+        suppressFilter = false
+        selectedStep = list.firstOrNull { it.executed }?.kind ?: list.firstOrNull()?.kind
+
+        val totalThreats = allItems.count { it.threat }
+        val totalCautions = allItems.count { it.category == ResultCategory.CAUTION }
+        val infoCount = allItems.count { it.category == ResultCategory.INFO }
+        val incompleteAny = cancelled || list.any { it.incomplete }
+        val skippedAny = list.any { !it.executed }
+        val dominantKind = list.firstOrNull { it.executed }?.kind ?: list.firstOrNull()?.kind ?: StepKind.APP
+
+        resultHeadline = ResultSummary.headline(totalThreats, incompleteAny)
+        val summaryKind = if (list.count { it.executed } > 1) StepKind.APK else dominantKind
+        resultSecondary = if (incompleteAny) {
+            "검사가 끝까지 이어지지 않아 일부만 확인했습니다." +
+                if (totalCautions > 0) " 주의 ${totalCautions}개." else ""
+        } else {
+            ResultSummary.secondary(totalCautions, summaryKind, skippedAny)
+        }
+        resultNotes = list.filter { !it.executed }.mapNotNull { s ->
+            s.skippedNote?.let { "${s.kind.title}: $it" }
+        }
+
+        tvVerdict.text = resultHeadline
+        tvVerdictNote.text = resultSecondary
+        tvFunLine.text = Tone.pick(
+            System.currentTimeMillis() / 1000 + totalThreats * 3L + totalCautions * 5L,
+            totalThreats + totalCautions
+        )
+        tvSummaryNums.text = "확인된 위협 $totalThreats\n주의 $totalCautions\n참고 $infoCount\n전체 ${allItems.size}개"
+        tvPartialNote.visibility = if (incompleteAny) View.VISIBLE else View.GONE
+
+        buildStepChips()
+        updateIncreaseLine()
+        updateFilterChips()
+        applyResultFilter()
+        updateHero(animate = true)
+
+        showScreen(Screen.RESULT)
+        rvResults.scrollToPosition(0)
+        Anim.fadeInUp(tvVerdict, 0, 8f, 240)
+        Anim.fadeInUp(tvVerdictNote, 35, 8f, 240)
+        Anim.fadeInUp(tvFunLine, 70, 8f, 240)
+        Anim.fadeInUp(tvHeroNum, 100, 8f, 240)
+        Anim.fadeInUp(tvSummaryNums, 110, 8f, 240)
+        Anim.fadeInUp(stepBox, 140, 6f, 240)
+        if (tvIncreaseLine.visibility == View.VISIBLE) Anim.fadeInUp(tvIncreaseLine, 170, 6f, 240)
+        Anim.fadeInUp(filterGroup, 190, 6f, 240)
+    }
+
+    private fun stepItems(kind: StepKind?): List<ResultItem> =
+        outcomes.firstOrNull { it.kind == kind }?.items ?: emptyList()
+
+    private fun updateHero(animate: Boolean) {
+        val outcome = outcomes.firstOrNull { it.kind == selectedStep }
+        val kind = selectedStep
+        val count = if (outcome?.executed == true) outcome.items.size else 0
+        val label = when (kind) {
+            StepKind.APP -> "검사한 어플"
+            StepKind.APK -> "확인한 APK"
+            StepKind.LINK -> "찾은 링크"
+            StepKind.FILE -> "검사한 파일"
+            null -> "검사한 항목"
+        }
+        tvHeroLabel.text = label
+        if (animate) {
+            Anim.countUp(tvHeroNum, 0, count, 650) { formatCount(it) }
+        } else {
+            tvHeroNum.text = formatCount(count)
+        }
+    }
+
+    private fun buildStepChips() {
+        stepBox.removeAllViews()
+        for (o in outcomes) {
+            val b = MaterialButton(this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle)
+            b.text = o.summaryLine()
+            b.textSize = 12f
+            b.isAllCaps = false
+            b.minWidth = 0
+            b.setPadding(dp(14), 0, dp(14), 0)
+            b.cornerRadius = dp(12)
+            b.insetTop = 0
+            b.insetBottom = 0
+            val lp = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, dp(38)
+            )
+            lp.marginEnd = dp(8)
+            b.layoutParams = lp
+            styleStepChip(b, o.kind == selectedStep)
+            b.setOnClickListener {
+                if (selectedStep != o.kind) {
+                    selectedStep = o.kind
+                    buildStepChips()
+                    updateHero(animate = false)
+                    updateFilterChips()
+                    applyResultFilter()
                 }
             }
+            stepBox.addView(b)
+        }
+    }
 
-            incomplete -> {
-                tvVerdict.text = getString(R.string.verdict_incomplete)
-                tvVerdictNote.text = incompleteNote(report)
+    private fun styleStepChip(b: MaterialButton, selected: Boolean) {
+        if (selected) {
+            b.backgroundTintList = ColorStateList.valueOf(ContextCompat.getColor(this, R.color.accent_soft))
+            b.setTextColor(ContextCompat.getColor(this, R.color.accent_deep))
+            b.strokeColor = ColorStateList.valueOf(ContextCompat.getColor(this, R.color.accent))
+        } else {
+            b.backgroundTintList = ColorStateList.valueOf(android.graphics.Color.TRANSPARENT)
+            b.setTextColor(ContextCompat.getColor(this, R.color.muted))
+            b.strokeColor = ColorStateList.valueOf(ContextCompat.getColor(this, R.color.divider))
+        }
+    }
+
+    private fun updateFilterChips() {
+        val items = stepItems(selectedStep)
+        chipThreat.text = getString(R.string.filter_with_count, getString(R.string.tab_threat), items.count { it.category == ResultCategory.THREAT })
+        chipCaution.text = getString(R.string.filter_with_count, getString(R.string.tab_caution), items.count { it.category == ResultCategory.CAUTION })
+        chipInfo.text = getString(R.string.filter_with_count, getString(R.string.tab_info), items.count { it.category == ResultCategory.INFO })
+        chipAll.text = getString(R.string.filter_with_count, getString(R.string.tab_all), items.size)
+    }
+
+    private fun applyResultFilter() {
+        val outcome = outcomes.firstOrNull { it.kind == selectedStep }
+        val items = outcome?.items ?: emptyList()
+        val filtered = when (resultFilter) {
+            ResultFilter.THREAT -> items.filter { it.category == ResultCategory.THREAT }
+            ResultFilter.CAUTION -> items.filter { it.category == ResultCategory.CAUTION }
+            ResultFilter.INFO -> items.filter { it.category == ResultCategory.INFO }
+            ResultFilter.ALL -> items
+        }
+        resultAdapter.submit(filtered)
+        if (filtered.isEmpty()) {
+            tvResultEmpty.visibility = View.VISIBLE
+            tvResultEmpty.text = when {
+                outcome == null -> getString(R.string.verdict_list_empty)
+                !outcome.executed -> outcome.skippedNote ?: getString(R.string.verdict_list_empty)
+                else -> getString(R.string.verdict_list_empty)
             }
+        } else {
+            tvResultEmpty.visibility = View.GONE
+        }
+    }
 
+    private fun updateIncreaseLine() {
+        val appOutcome = outcomes.firstOrNull { it.kind == StepKind.APP && it.executed }
+        if (appOutcome == null) {
+            tvIncreaseLine.visibility = View.GONE
+            return
+        }
+        tvIncreaseLine.visibility = View.VISIBLE
+        when {
+            increases.isNotEmpty() -> {
+                val first = increases.first()
+                val more = if (increases.size > 1) " 외 ${increases.size - 1}개" else ""
+                tvIncreaseLine.text = getString(R.string.increase_line, increases.size) + "\n" +
+                    "${first.label}: ${first.sentence}$more"
+                tvIncreaseLine.setOnClickListener { showIncreasesDialog() }
+            }
+            appOutcome.firstRunSnapshot -> {
+                tvIncreaseLine.text = getString(R.string.increase_first_run)
+                tvIncreaseLine.setOnClickListener(null)
+            }
             else -> {
-                tvVerdict.text = getString(R.string.verdict_none)
-                tvVerdictNote.text = getString(R.string.verdict_note_none)
+                tvIncreaseLine.text = getString(R.string.increase_none)
+                tvIncreaseLine.setOnClickListener(null)
             }
         }
+    }
 
-        flaggedBox.removeAllViews()
-        if (flaggedTotal > 0) {
-            flaggedBox.visibility = View.VISIBLE
-            var shown = 0
-            for (a in flaggedApps) {
-                if (shown >= 4) break
-                flaggedBox.addView(flagLine(appFlagSummary(a)))
-                shown++
-            }
-            for (f in flaggedFiles) {
-                if (shown >= 6) break
-                flaggedBox.addView(flagLine(fileFlagSummary(f)))
-                shown++
-            }
-            val rest = flaggedTotal - shown
-            if (rest > 0) flaggedBox.addView(flagLine("그 밖에 ${rest}개 항목이 있습니다. 탭에서 목록을 확인해 주세요."))
-            flaggedBox.addView(flagLine("앱이 대신 삭제하거나 옮기지 않습니다. 궁금한 항목은 직접 확인해 보세요."))
-        } else {
-            flaggedBox.visibility = View.GONE
+    private fun showIncreasesDialog() {
+        if (increases.isEmpty()) {
+            AlertDialog.Builder(this)
+                .setTitle(R.string.increase_dialog_title)
+                .setMessage(R.string.increase_none_dialog)
+                .setPositiveButton(R.string.dialog_close, null)
+                .show()
+            return
         }
-
-        val mismatchCount = report.files.count { it.hasMismatch }
-        val sigMatchCount = report.files.count { it.signatureMatch }
-        tvSummaryNums.text = getString(
-            R.string.summary_nums,
-            formatCount(report.coverage.checked), mismatchCount, sigMatchCount, appReport.thirdPartyCount
-        )
-        tvPartialNote.visibility = if (!report.coverage.enumerationComplete) View.VISIBLE else View.GONE
-
-        sortedFiles = report.files.sortedWith(
-            compareBy<FileResult> { filePriority(it) }.thenBy { it.displayPath.lowercase() }
-        )
-        applyFileFilter()
-
-        appAdapter.submit(appReport.findings)
-        tvAppSummary.text = getString(
-            R.string.apps_summary,
-            appReport.thirdPartyCount, appReport.flaggedCount, appReport.systemSkippedCount
-        ) + "\n" + getString(
-            R.string.apps_vp_summary,
-            appReport.vp.accessibilityEnabled, appReport.vp.screenCapture,
-            appReport.vp.recentSideload, appReport.vp.sensitiveCombo
-        )
-
-        tvSummaryFull.text = buildSummaryText(report, appReport)
-
-        tabGroup.check(R.id.tabFiles)
-        showTab(R.id.tabFiles)
-        showScreen(Screen.RESULT)
-    }
-
-    private fun filePriority(f: FileResult): Int = when {
-        f.signatureMatch -> 0
-        f.isApkUnsigned -> 1
-        f.hasMismatch -> 2
-        f.aiCaution != null -> 3
-        f.state != FileState.CHECKED -> 4
-        else -> 5
-    }
-
-    private fun applyFileFilter() {
-        val list = when (fileFilter) {
-            FileFilter.ALL -> sortedFiles
-            FileFilter.MISMATCH -> sortedFiles.filter { it.hasMismatch }
-            FileFilter.SIG -> sortedFiles.filter { it.signatureMatch }
-            FileFilter.NOT_CHECKED -> sortedFiles.filter { it.state != FileState.CHECKED }
-        }
-        fileAdapter.submit(list)
-    }
-
-    private fun appFlagSummary(a: AppFinding): String {
-        val parts = ArrayList<String>()
-        a.aiCaution?.let { parts.add("AI 추정: $it") }
-        a.evidence.forEach { parts.add(it.text) }
-        return a.label + " — " + parts.joinToString(" · ")
-    }
-
-    private fun fileFlagSummary(f: FileResult): String {
-        val parts = ArrayList<String>()
-        if (f.signatureMatch) parts.add("알려진 위협 목록과 일치")
-        if (f.isApkUnsigned) parts.add("APK 서명 정보 없음")
-        f.aiCaution?.let { parts.add("AI 추정: $it") }
-        return f.fileName + " — " + parts.joinToString(" · ")
-    }
-
-    private fun incompleteNote(report: ScanReport): String = when (report.status) {
-        ScanStatus.FAILED -> "저장소를 열지 못해 검사를 시작하지 못했습니다. 권한을 확인한 뒤 다시 시도해 주세요."
-        ScanStatus.CANCELLED -> "검사가 중단되어 남은 범위를 확인하지 못했습니다. 다시 검사해 주세요."
-        ScanStatus.PARTIAL -> "일부 폴더·파일을 확인하지 못했습니다. 요약 탭의 ‘확인하지 못한 항목’을 참고해 주세요."
-        else -> "검사가 끝까지 이어지지 않았습니다."
-    }
-
-    private fun buildSummaryText(report: ScanReport, appReport: AppReport): String {
         val sb = StringBuilder()
-        val cov = report.coverage
-        sb.append("■ 검사 요약\n\n")
-        sb.append("판정: ").append(tvVerdict.text).append("\n")
-        sb.append("검사 시작: ").append(formatDateTime(report.startedAtMillis)).append("\n")
-        sb.append("검사 종료: ").append(formatDateTime(report.finishedAtMillis)).append("\n")
-        sb.append("소요: ").append(formatDuration(report.finishedAtMillis - report.startedAtMillis)).append("\n")
-        sb.append("검사 범위: ").append(report.rootLabels.joinToString(", ").ifBlank { "없음" }).append("\n\n")
-
-        sb.append("■ 파일\n")
-        sb.append("훑은 파일: ${formatCount(cov.discovered)}개 (확인 ${formatCount(cov.checked)} · 확인 못함 ${formatCount(cov.notChecked)} · 미처리 ${formatCount(cov.pending)})\n")
-        if (report.status == ScanStatus.EMPTY) {
-            sb.append("검사한 파일이 없습니다(읽을 수 있는 파일이 없는 상태입니다).\n")
-        } else if (cov.checked == 0) {
-            sb.append("확인한 파일이 없습니다.\n")
-        } else {
-            val mismatch = report.files.count { it.hasMismatch }
-            val sigMatch = report.files.count { it.signatureMatch }
-            sb.append("확인한 파일 ${formatCount(cov.checked)}개 중 형식 불일치 ${mismatch}건 · 목록 일치 ${sigMatch}건.\n")
-        }
-        sb.append(
-            "형식 일치 ${report.files.count { it.evidence.any { e -> e.code == Ev.FORMAT_MATCH } }}건 · " +
-                "형식 불일치 ${report.files.count { it.hasMismatch }}건 · " +
-                "형식 식별 안 됨 ${report.files.count { it.hasUnknownFormat }}건 · " +
-                "빈 파일 ${report.files.count { it.isEmptyFile }}건\n"
-        )
-        sb.append("알려진 위협 목록 일치: ${report.files.count { it.signatureMatch }}건\n")
-        sb.append("상태: ${statusLabel(report.status)}\n")
-        val skipTotal = report.skippedByReason.values.sum()
-        sb.append("건너뜀: ${formatCount(skipTotal)}건")
-        if (skipTotal > 0) {
-            sb.append(" — ").append(
-                report.skippedByReason.entries.joinToString(", ") { "${Labels.skipReasonLabel(it.key)} ${it.value}" }
-            )
-        }
-        sb.append("\n\n")
-
-        sb.append("■ 시그니처 목록\n")
-        sb.append("버전: ${report.signatureVersion ?: "없음"} · 생성: ${prettyIso(report.signatureGeneratedAt)} · ${formatCount(report.signatureCount)}건\n")
-        sigSet?.sources?.forEach { s -> sb.append("· ${s.name} (${s.license}) ${s.url}\n") }
-        sb.append("알려진 위협 ${formatCount(report.signatureCount)}건 대조 · 미탐 가능 있음\n\n")
-
-        sb.append("■ 설치 앱\n")
-        sb.append("설치 앱(서드파티): ${appReport.thirdPartyCount}개 · 점검 근거 있는 앱: ${appReport.flaggedCount}개 · 시스템 앱 ${appReport.systemSkippedCount}개 제외\n")
-        sb.append("보이스피싱 관련 점검: 접근성 사용 중 ${appReport.vp.accessibilityEnabled} · 화면 캡처 단서 ${appReport.vp.screenCapture} · 최근 출처 불명 설치 ${appReport.vp.recentSideload} · 민감 권한 조합 ${appReport.vp.sensitiveCombo}\n")
-        sb.append("근거는 PackageManager 정보(패키지명·서명 유무·요청 권한·설치 출처·최초 설치 시각·접근성 서비스 목록)만 사용했습니다. 앱 내부 파일이나 APK 내용은 읽지 않았습니다.\n\n")
-
-        if (report.issues.isNotEmpty()) {
-            sb.append("■ 확인하지 못한 항목·생략\n")
-            report.issues.forEach { sb.append("· ${it.message} — ${it.count}건\n") }
+        for (inc in increases) {
+            sb.append("· ").append(inc.label).append(" (").append(inc.packageName).append(")\n")
+            sb.append("  ").append(inc.sentence).append("\n")
+            sb.append("  늘어난 권한: ").append(inc.addedPermissions.joinToString(", ") { p ->
+                "${PermissionLabels.label(p)}(${p.removePrefix("android.permission.")})"
+            }).append("\n")
+            if (inc.lastUpdateTime > 0) {
+                sb.append("  최근 업데이트: ").append(formatDateTime(inc.lastUpdateTime)).append("\n")
+            }
             sb.append("\n")
         }
-
-        sb.append("■ AI 추정\n")
-        sb.append(aiStatusLine.ifBlank { "사용하지 않음. 설정에서 무료 API 키를 넣으면 켜집니다." }).append("\n")
-        sb.append("AI는 해시로 결론이 난 항목을 제외한 메타데이터(경로 제외)만 보고 ‘주의’ 여부를 추정합니다. AI 판단은 추정이며 단정이 아닙니다.\n\n")
-
-        sb.append("■ 한계\n")
-        sb.append("파일 앞 4 KiB의 형식 서명과 파일 전체 SHA-256(${formatByteSize(report.limits.maxHashBytes)} 이하)을 목록과 대조했습니다. 파일 내용과 해시는 외부로 보내지 않습니다.\n")
-        sb.append("APK 서명은 서명 정보의 존재만 확인하며 유효성 검증은 하지 않습니다.\n")
-        sb.append("알려진 위협 ${formatCount(report.signatureCount)}건 대조 · 미탐 가능 있음. 이 보고서는 읽기 전용이며 파일을 삭제·이동하지 않습니다.\n")
-        return sb.toString()
+        sb.append("이 정보는 이 기기 안에만 저장되며 외부로 보내지 않습니다.")
+        AlertDialog.Builder(this)
+            .setTitle(R.string.increase_dialog_title)
+            .setMessage(sb.toString().trimEnd())
+            .setPositiveButton(R.string.dialog_close, null)
+            .show()
     }
 
-    private fun statusLabel(status: ScanStatus): String = when (status) {
-        ScanStatus.COMPLETED -> "전체 범위 확인"
-        ScanStatus.PARTIAL -> "일부 범위 확인(누락·한도 있음)"
-        ScanStatus.EMPTY -> "파일 없음"
-        ScanStatus.CANCELLED -> "사용자 중단"
-        ScanStatus.FAILED -> "시작 불가"
-    }
+    // ---------- 내보내기 ----------
 
-    // ---------- 상세 보기 ----------
+    private fun buildExportText(): String = ReportExporter.build(
+        title = "백신온 검사 결과",
+        generatedAt = formatDateTime(System.currentTimeMillis()),
+        headline = resultHeadline,
+        secondary = resultSecondary,
+        steps = outcomes,
+        items = allItems,
+        increases = increases,
+        notes = resultNotes
+    )
 
-    private fun showFileDetail(f: FileResult) {
-        val sb = StringBuilder()
-        sb.append("경로: ").append(f.displayPath).append("\n")
-        sb.append("크기: ").append(f.sizeBytes?.let { formatByteSize(it) } ?: "알 수 없음").append("\n")
-        sb.append("상태: ").append(Labels.stateLabel(f.state)).append("\n")
-        if (f.state == FileState.CHECKED) {
-            sb.append("앞부분 확인: ${f.bytesExamined}바이트\n")
+    private fun showExportDialog() {
+        if (outcomes.isEmpty()) {
+            toast("내보낼 결과가 없습니다.")
+            return
         }
-        if (f.state == FileState.NOT_CHECKED) {
-            sb.append("사유: ").append(Labels.reasonLabel(f.reasonCode)).append("\n")
-        }
-        sb.append("\n근거:\n")
-        if (f.evidence.isEmpty()) sb.append("· 없음\n")
-        f.evidence.forEach { e -> sb.append("· ").append(e.detail ?: Labels.evidenceLabel(e.code)).append("\n") }
-        if (f.aiCaution != null) sb.append("· AI 추정 주의: ").append(f.aiCaution).append("\n")
-
-        sb.append("\n해시 대조: ")
-        sb.append(
-            when {
-                f.isEmptyFile -> "빈 파일이라 하지 않았습니다."
-                f.evidence.any { it.code == Ev.SIGNATURE_SKIPPED_SIZE } -> "건너뜀(큰 파일)"
-                f.signatureMatch -> "SHA-256 ${f.matchedHashPrefix}… 목록(${sigSet?.version ?: "-"})과 일치"
-                f.hashChecked -> "SHA-256 계산함 · 목록 ${formatCount(sigSet?.count ?: 0)}건 중 일치 없음"
-                else -> "하지 않음"
+        AlertDialog.Builder(this)
+            .setTitle(R.string.export_choice_title)
+            .setItems(arrayOf(getString(R.string.export_btn_save), getString(R.string.export_btn_share))) { _, which ->
+                val text = buildExportText()
+                if (which == 0) {
+                    pendingExportText = text
+                    val name = "백신온_검사결과_" + SimpleDateFormat("yyyyMMdd_HHmmss", Locale.KOREA).format(Date()) + ".txt"
+                    try {
+                        exportLauncher.launch(name)
+                    } catch (_: Exception) {
+                        toast(getString(R.string.export_failed))
+                    }
+                } else {
+                    shareText(text)
+                }
             }
-        ).append("\n")
-        sb.append("APK 서명: ").append(
-            when (f.apkSigned) {
-                true -> "서명 정보 있음(유효성 검증은 하지 않음)"
-                false -> "서명 정보 없음"
-                null -> "해당 없음"
-            }
-        )
-        AlertDialog.Builder(this).setTitle(f.fileName).setMessage(sb.toString())
-            .setPositiveButton(R.string.dialog_close, null).show()
+            .setNegativeButton(R.string.dialog_close, null)
+            .show()
     }
 
-    private fun showAppDetail(a: AppFinding) {
-        val sb = StringBuilder()
-        sb.append("패키지: ").append(a.packageName).append("\n")
-        sb.append("출처: ").append(a.installerLabel).append("\n")
-        sb.append("최초 설치: ").append(if (a.firstInstallTime > 0) formatDateTime(a.firstInstallTime) else "알 수 없음").append("\n")
-        sb.append("서명 정보: ").append(if (a.hasSignature) "있음" else "없음").append("\n")
-        sb.append("\n판정 근거:\n")
-        if (a.evidence.isEmpty()) sb.append("· 없음\n")
-        a.evidence.forEach { e -> sb.append("· ").append(e.text).append("\n") }
-        if (a.aiCaution != null) sb.append("· AI 추정 주의: ").append(a.aiCaution).append("\n")
-        if (a.requestedPermissions.isNotEmpty()) {
-            sb.append("\n요청 권한(").append(a.requestedPermissions.size).append("개):\n")
-            a.requestedPermissions.forEach { p -> sb.append("· ").append(p.removePrefix("android.permission.")).append("\n") }
+    private fun shareText(text: String) {
+        val capped = if (text.length > 400_000) text.take(400_000) + "\n…(이하 생략)" else text
+        try {
+            val i = Intent(Intent.ACTION_SEND).apply {
+                type = "text/plain"
+                putExtra(Intent.EXTRA_SUBJECT, getString(R.string.export_share_title))
+                putExtra(Intent.EXTRA_TEXT, capped)
+            }
+            startActivity(Intent.createChooser(i, getString(R.string.export_btn_share)))
+        } catch (_: Exception) {
+            toast(getString(R.string.export_failed))
         }
-        AlertDialog.Builder(this).setTitle(a.label).setMessage(sb.toString())
-            .setPositiveButton(R.string.dialog_close, null).show()
+    }
+
+    private fun onExportUri(uri: Uri?) {
+        if (uri == null) return
+        try {
+            contentResolver.openOutputStream(uri)?.use { out ->
+                out.write(pendingExportText.toByteArray(Charsets.UTF_8))
+            } ?: throw IllegalStateException("open failed")
+            toast(getString(R.string.export_saved))
+        } catch (_: Exception) {
+            toast(getString(R.string.export_failed))
+        } finally {
+            pendingExportText = ""
+        }
     }
 
     // ---------- 설정 ----------
@@ -762,15 +1839,20 @@ class MainActivity : AppCompatActivity() {
         val sb = StringBuilder()
         sb.append("앱: ${getString(R.string.app_name)} (${getString(R.string.app_name_en)}) · ${getString(R.string.app_subtitle)} (v${getString(R.string.app_version)})\n")
         if (s != null) {
-            sb.append("알려진 위협 목록: ${formatCount(s.count)}건 · 버전 ${s.version} · 생성 ${prettyIso(s.generatedAt)}\n")
-            sb.append("목록 주소: ${repository?.remoteUrl}\n")
-            sb.append("알려진 위협 ${formatCount(s.count)}건 대조 · 미탐 가능 있음\n")
+            sb.append("악성코드 목록: ${formatCount(s.count)}건 · 버전 ${s.version} · 생성 ${prettyIso(s.generatedAt)}\n")
+            sb.append("알려진 악성코드 해시 ${formatCount(s.count)}건 대조 · 미탐 가능 있음\n")
         } else {
-            sb.append("알려진 위협 목록을 불러오지 못했습니다.\n")
+            sb.append("악성코드 목록을 불러오지 못했습니다.\n")
+        }
+        val ph = phishingRepository?.load()?.set
+        if (ph != null) {
+            sb.append(getString(R.string.link_phishing_version, ph.version, formatCount(ph.hosts.size)) + "\n")
         }
         val ai = aiAdvisor
         sb.append("AI 추정: ${if (ai?.isConfigured() == true) ai.providerLabel(ai.provider) + " · 모델 " + ai.model else "사용 안 함"}\n")
-        sb.append("목록만 받아오며 파일 내용·해시·경로는 외부로 보내지 않습니다.")
+        sb.append("실시간 감시: ${if (WatchPrefs.realtimeEnabled(this)) "켜짐" else "꺼짐"} · 문자 링크 감시: ${if (WatchPrefs.smsWatchEnabled(this) && isNotificationListenerEnabled()) "켜짐" else "꺼짐"}\n")
+        sb.append("목록만 받아오며 파일 내용·해시·경로·문자 본문은 외부로 보내지 않습니다.\n")
+        sb.append("해시 목록에 없는 앱은 ‘위험’으로 단정하지 않습니다. 확정은 알려진 악성코드 해시와 일치할 때만입니다.")
 
         val ll = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -783,15 +1865,35 @@ class MainActivity : AppCompatActivity() {
             setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_primary))
         }
         ll.addView(msg)
-        ll.addView(settingsButton("AI 판정 설정 (무료 API 키)") { showAiSettingsDialog() })
-        ll.addView(settingsButton("목록 지금 갱신") { refreshSignature(auto = false) })
-        ll.addView(settingsButton("특정 폴더만 검사") { confirmFolderScan() })
+        ll.addView(settingsButton(getString(R.string.settings_btn_ai)) { showAiSettingsDialog() })
+        ll.addView(settingsButton(getString(R.string.settings_btn_sig_refresh)) { refreshSignature(auto = false) })
+        ll.addView(settingsButton(getString(R.string.settings_btn_phishing_refresh)) { refreshPhishing() })
+        ll.addView(settingsButton(getString(R.string.settings_btn_folder)) { openFolderPicker() })
 
         AlertDialog.Builder(this)
             .setTitle(R.string.settings_title)
             .setView(ll)
             .setPositiveButton(R.string.settings_btn_close, null)
             .show()
+    }
+
+    private fun refreshPhishing() {
+        scope.launch {
+            val res = withContext(Dispatchers.IO) {
+                try {
+                    phishingRepository?.checkForUpdate()
+                } catch (e: Exception) {
+                    PhishingRepository.UpdateResult.Failed(e.message ?: "error")
+                }
+            }
+            val msg = when (res) {
+                is PhishingRepository.UpdateResult.Updated -> "피싱 도메인 목록을 갱신했습니다. ${formatCount(res.set.hosts.size)}개"
+                is PhishingRepository.UpdateResult.UpToDate -> "피싱 도메인 목록이 최신입니다. ${formatCount(res.set.hosts.size)}개"
+                is PhishingRepository.UpdateResult.Failed -> "피싱 도메인 목록을 갱신하지 못했습니다(${res.message}). 저장된 목록으로 계속합니다."
+                null -> "피싱 도메인 목록을 갱신하지 못했습니다."
+            }
+            toast(msg)
+        }
     }
 
     private fun settingsButton(label: String, onClick: () -> Unit): MaterialButton {
@@ -808,20 +1910,6 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun confirmFolderScan() {
-        AlertDialog.Builder(this)
-            .setMessage(R.string.saf_note_11)
-            .setPositiveButton("폴더 선택") { _, _ ->
-                try {
-                    folderLauncher.launch(Intent(Intent.ACTION_OPEN_DOCUMENT_TREE))
-                } catch (_: Exception) {
-                    toast("폴더 선택기를 열 수 없습니다.")
-                }
-            }
-            .setNegativeButton("취소", null)
-            .show()
-    }
-
     private fun showAiSettingsDialog() {
         val ai = aiAdvisor ?: return
         val providers = arrayOf(
@@ -836,7 +1924,11 @@ class MainActivity : AppCompatActivity() {
             setPadding(dp(20), dp(8), dp(20), 0)
         }
         val info = TextView(this).apply {
-            text = "해시로 결론이 나지 않은 항목만 AI에 보내 ‘주의(추정)’와 한 줄 이유를 받습니다. 보내는 값은 파일 이름(경로 제외)·확장자·크기·앞 4 KiB 서명 종류, 앱은 패키지명·요청 권한·설치 출처·서명 유무·최초 설치 시각뿐입니다. 파일 내용은 보내지 않습니다.\n\n무료 한도가 있는 API 키를 직접 발급받아 넣어 주세요. 유료 가입은 하지 마세요. 키는 이 기기에만 저장되며 GitHub나 브린웍스로 보내지 않습니다. 비워 두면 AI 추정 없이 검사합니다."
+            text = "AI 추정은 두 곳에만 씁니다.\n" +
+                "· 어플 검사: 접근성 서비스 사용 중인 앱의 메타데이터(패키지명·설치 경로 이름·요청 권한·최초 설치일)\n" +
+                "· 문자 검사: 링크의 호스트와 경로만(쿼리스트링·발신번호·문자 본문 제외)\n" +
+                "파일 내용·문자 본문·파일 경로는 보내지 않습니다. AI 판정은 항상 추정이며 단정이 아닙니다.\n\n" +
+                "무료 한도가 있는 API 키를 직접 발급받아 넣어 주세요. 유료 가입은 하지 마세요. 키는 이 기기에만 저장되며 GitHub나 브린웍스로 보내지 않습니다. 비워 두면 AI 추정 없이 규칙 판정만 합니다."
             textSize = 12f
             setLineSpacing(0f, 1.2f)
             setTextColor(ContextCompat.getColor(this@MainActivity, R.color.muted))
@@ -880,60 +1972,7 @@ class MainActivity : AppCompatActivity() {
             .show()
     }
 
-    // ---------- AI 후보 ----------
-
-    private fun buildAiCandidates(report: ScanReport, appReport: AppReport): Pair<List<AiCandidate>, Map<String, String>> {
-        val candidates = ArrayList<AiCandidate>()
-        val keyToRef = HashMap<String, String>()
-
-        val files = report.files
-            .filter { it.state == FileState.CHECKED && !it.signatureMatch && (it.hasMismatch || it.isApkUnsigned) }
-            .sortedWith(compareBy<FileResult> { if (it.hasMismatch) 0 else 1 }.thenBy { it.displayPath })
-        for (f in files) {
-            if (candidates.size >= 25) break
-            val clue = fileAiClue(f)
-            val payload = JSONObject()
-                .put("type", "file")
-                .put("name", f.fileName) // 경로 성분 없이 파일 이름만
-                .put("extension", FormatDetector.extensionOf(f.fileName) ?: "")
-                .put("size_bytes", f.sizeBytes ?: JSONObject.NULL)
-                .put("magic_kind", f.detectedLabel ?: "식별 안 됨")
-                .put("extension_kind", f.expectedLabel ?: "미지원")
-                .put("clue", clue)
-            val key = sha256HexText(fileAiCanonical(f))
-            candidates.add(AiCandidate(key, "file", f.fileName, payload))
-            keyToRef[key] = "file:" + f.rowId
-        }
-
-        val apps = appReport.findings.filter { it.flagged }
-        for (a in apps) {
-            if (candidates.size >= 40) break
-            val payload = JSONObject()
-                .put("type", "app")
-                .put("package", a.packageName)
-                .put("installer", a.installerLabel)
-                .put("has_signature", a.hasSignature)
-                .put("first_install", if (a.firstInstallTime > 0) formatDate(a.firstInstallTime) else "unknown")
-                .put("requested_permissions", org.json.JSONArray(a.requestedPermissions))
-                .put("clue", appAiClue(a))
-            val key = sha256HexText(appAiCanonical(a))
-            candidates.add(AiCandidate(key, "app", a.label, payload))
-            keyToRef[key] = "app:" + a.packageName
-        }
-        return Pair(candidates, keyToRef)
-    }
-
-    private fun fileAiClue(f: FileResult): String =
-        f.evidence.filter { it.code == Ev.FORMAT_MISMATCH || it.code == Ev.APK_UNSIGNED }
-            .joinToString("; ") { it.detail ?: it.code }
-
-    private fun fileAiCanonical(f: FileResult): String =
-        "file|${f.fileName}|${FormatDetector.extensionOf(f.fileName) ?: ""}|${f.sizeBytes ?: -1L}|${f.detectedLabel ?: ""}|${f.expectedLabel ?: ""}|${fileAiClue(f)}"
-
-    private fun appAiClue(a: AppFinding): String = a.evidence.joinToString("; ") { it.text }
-
-    private fun appAiCanonical(a: AppFinding): String =
-        "app|${a.packageName}|${a.installerLabel}|${a.firstInstallTime}|${a.hasSignature}|${a.requestedPermissions.joinToString(",")}|${a.evidence.joinToString(";") { it.code }}"
+    // ---------- 도우미 ----------
 
     private fun sha256HexText(text: String): String {
         val d = MessageDigest.getInstance("SHA-256").digest(text.toByteArray(Charsets.UTF_8))
@@ -946,28 +1985,11 @@ class MainActivity : AppCompatActivity() {
         return sb.toString()
     }
 
-    // ---------- 도우미 ----------
-
     private fun prettyIso(iso: String?): String {
         if (iso.isNullOrBlank()) return "-"
         val t = iso.replace('T', ' ').substringBefore('Z').substringBefore('.')
         return if (t.length >= 16) t.substring(0, 16) + " UTC" else t
     }
-
-    private fun flagLine(text: String): TextView {
-        val tv = TextView(this)
-        tv.text = "· $text"
-        tv.textSize = 13f
-        tv.setTextColor(ContextCompat.getColor(this, R.color.text_primary))
-        tv.setLineSpacing(0f, 1.2f)
-        val lp = LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-        )
-        lp.bottomMargin = dp(4)
-        tv.layoutParams = lp
-        return tv
-    }
-
 
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density + 0.5f).toInt()
 
