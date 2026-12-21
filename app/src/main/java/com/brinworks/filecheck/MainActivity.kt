@@ -1438,16 +1438,17 @@ class MainActivity : AppCompatActivity() {
         for (r in results) {
             val v = r.verdict
             val l = r.link
-            val threat = v.isThreat
-            val caution = v.isCaution
-            val info = !threat && !caution
-            if (threat) {
-                pushFound(FoundCard("확인된 위협", l.display(), "알려진 피싱 도메인 목록에 있습니다.", true))
-            } else if (caution) {
+            // 링크 판정은 "확인된 위협"(해시 일치)이 아니라 "주의"로 둔다. 단정하지 않고 근거를 보여 준다.
+            val threat = false
+            val caution = v.shouldWarn
+            val info = !caution
+            if (v.type == LinkVerdictType.LISTED) {
+                pushFound(FoundCard("주의(목록 일치)", l.display(), "알려진 피싱 도메인 목록에 있습니다.", false))
+            } else if (v.type == LinkVerdictType.AI_CAUTION) {
                 pushFound(FoundCard("주의(AI 추정)", l.display(), v.reason, false))
             }
             val short = when (v.type) {
-                LinkVerdictType.LISTED -> "확인된 위협 · 알려진 피싱 도메인 목록에 있습니다."
+                LinkVerdictType.LISTED -> "주의 · 알려진 피싱 도메인 목록에 있습니다."
                 LinkVerdictType.AI_CAUTION -> "주의 · ${v.reason}"
                 LinkVerdictType.WHITELISTED -> "참고 · 정상 도메인 목록에 있는 주소입니다."
                 LinkVerdictType.UNKNOWN -> "참고 · 확인 안 됨 · 알려진 목록에서 찾지 못했습니다."
