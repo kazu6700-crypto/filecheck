@@ -268,6 +268,26 @@ class AppJudgeTest {
     }
 
     @Test
+    fun spoofedTrustedPrefixSideloadedIsNotTrusted() {
+        // 신뢰 게시자 접두어를 흉내 낸 사이드로드 앱은 신뢰하지 않고 접근성 사용 시 주의로 잡는다.
+        val f = AppJudge.judge(
+            rec(
+                pkg = "com.google.fake.security",
+                label = "가짜 보안",
+                installer = "com.google.android.packageinstaller",
+                firstInstall = now - 2 * day,
+                accEnabled = true,
+                perms = listOf("android.permission.READ_SMS")
+            ),
+            now
+        )
+        assertTrue(f.flagged)
+        assertTrue(f.strongCombo)
+        assertEquals(null, f.trustedPublisher)
+        assertTrue(f.evidence.any { it.code == AppJudge.KIND_SIDELOAD })
+    }
+
+    @Test
     fun hashMatchIsConfirmedThreatAndHeadline() {
         val f = AppJudge.judge(rec(pkg = "com.evil.dummy", label = "더미 앱", hashMatch = true), now)
         assertTrue(f.confirmedThreat)

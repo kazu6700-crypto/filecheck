@@ -195,10 +195,13 @@ object AppJudge {
         val source = sourceLabel(r.installer)
         val path = installPathFor(r)
         val ownBrand = TrustedSigners.ownBrandName(r.signerSha256)
-        val pkgPublisher = trustedPublisherOf(r.packageName)
         val insTrim = r.installer?.trim().orEmpty()
         val installerPublisher = trustedPublisherOf(r.installer)
         val installerPublisherValid = if (PACKAGE_INSTALLERS.contains(insTrim)) null else installerPublisher
+        val fromKnownStore = KNOWN_STORES.containsKey(insTrim)
+        // 신뢰 게시자 패키지라도 스토어 또는 신뢰 게시자 앱이 설치한 경우에만 신뢰한다.
+        // (임의의 사이드로드 앱이 com.google.* 같은 이름을 흉내 내는 것을 막기 위함)
+        val pkgPublisher = if (fromKnownStore || installerPublisherValid != null) trustedPublisherOf(r.packageName) else null
 
         if (r.isSystem) {
             return AppFinding(
@@ -263,7 +266,7 @@ object AppJudge {
             ev.add(AppEvidence(KIND_TRUSTED_PUBLISHER, "신뢰 게시자인 ${installerPublisherValid} 앱이 설치함"))
         } else if (sideload) {
             if (pkgPublisher != null) {
-                // 신뢰 게시자 패키지 — '알 수 없는 출처'로 표기하지 않는다.
+                // 스토어·신뢰 게시자가 설치한 신뢰 게시자 패키지 — '알 수 없는 출처'로 표기하지 않는다.
                 ev.add(AppEvidence(KIND_TRUSTED_PUBLISHER, "신뢰 게시자(${pkgPublisher}) 앱입니다"))
             } else if (ownBrand == null) {
                 ev.add(AppEvidence(KIND_SIDELOAD, "스토어 밖에서 설치됨 — $source"))
@@ -293,7 +296,7 @@ object AppJudge {
             installPathSentence = path.sentence, installPathDetail = path.sourcePackage,
             reasonSentence = reason,
             confirmedThreat = r.hashMatch,
-            trustedPublisher = pkgPublisher ?: installerPublisher,
+            trustedPublisher = pkgPublisher ?: installerPublisherValid,
             trustedBrand = ownBrand,
             strongCombo = strongCombo
         )
