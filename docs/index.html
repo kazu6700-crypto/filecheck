@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>백신온 · 모바일 시큐리티 (VACCINE ON)</title>
+<style>
+  :root { --navy:#1F2A44; --navy2:#141C2F; --bg:#F5F6F8; --text:#1B2230; --muted:#5D6675; --line:#E3E6EB; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Apple SD Gothic Neo","Malgun Gothic",sans-serif; line-height:1.6; }
+  .wrap { max-width:560px; margin:0 auto; padding:44px 22px 60px; }
+  .sub { color:var(--muted); font-size:12px; letter-spacing:.1em; }
+  h1 { margin:4px 0 0; color:var(--navy); font-size:34px; letter-spacing:-.01em; }
+  h1 small { display:inline-block; margin-left:10px; font-size:13px; font-weight:600; color:var(--muted); letter-spacing:.08em; vertical-align:middle; }
+  .lead { margin:14px 0 0; color:var(--muted); font-size:15px; }
+  .btn { display:block; margin-top:26px; padding:20px; text-align:center; background:var(--navy); color:#fff; text-decoration:none; border-radius:14px; font-size:19px; font-weight:700; }
+  .btn:active { background:var(--navy2); }
+  .meta { margin-top:10px; font-size:12px; color:var(--muted); word-break:break-all; }
+  .card { margin-top:26px; padding:16px 18px; background:#fff; border:1px solid var(--line); border-radius:12px; }
+  .card h2 { margin:0 0 8px; font-size:15px; color:var(--navy); }
+  .card p, .card ul { margin:0; font-size:13px; color:var(--text); }
+  .card ul { padding-left:18px; }
+  .card li { margin:4px 0; }
+  a { color:var(--navy); }
+  .muted { color:var(--muted); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="sub">모바일 시큐리티 · VACCINE ON</div>
+  <h1>백신온<small>VACCINE ON</small></h1>
+  <p class="lead">폰에 있는 파일의 형식과 알려진 위협 목록의 SHA-256을 대조하고, 설치된 앱의 출처·권한을 확인합니다. 파일 내용은 외부로 보내지 않습니다.</p>
+
+  <a class="btn" href="filecheck.apk">앱 설치 파일 내려받기 (filecheck.apk)</a>
+  <div class="meta">SHA-256: <span id="apkSha">filecheck.apk.sha256 파일 참조</span></div>
+
+  <div class="card">
+    <h2>이 앱이 하는 일</h2>
+    <ul>
+      <li>저장소 전체 파일의 앞 4 KiB 서명과 확장자를 대조해 <b>형식 불일치</b>를 찾습니다.</li>
+      <li>파일 전체 SHA-256을 알려진 위협 해시 목록과 대조합니다. 목록은 매일 자동 갱신됩니다.</li>
+      <li>저장소에 남아 있는 APK 파일의 해시와 서명 정보 유무를 확인합니다.</li>
+      <li>설치된 앱의 패키지명·서명 유무·요청 권한·설치 출처·최초 설치 시각·접근성 서비스 목록을 확인해 판정 근거를 보여 줍니다.</li>
+      <li>선택: 무료 API 키를 넣으면 해시로 결론이 나지 않은 항목의 메타데이터만으로 <b>AI 추정 ‘주의’</b>를 붙입니다.</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <h2>이 앱이 하지 않는 일</h2>
+    <ul>
+      <li>파일·앱을 삭제·격리·이동·치료하지 않습니다. 읽기 전용 보고서입니다.</li>
+      <li>파일 내용·파일 경로·해시를 외부로 보내지 않습니다. 인터넷은 시그니처 목록(signatures.json)과 선택한 AI 판정에만 씁니다.</li>
+      <li>알려진 위협 목록에 없다고 안전하다고 표시하지 않습니다. <b>미탐 가능 있음.</b></li>
+      <li>APK 서명은 서명 정보의 존재만 확인하며 유효성 검증은 하지 않습니다.</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <h2>알려진 위협 목록</h2>
+    <p id="sigInfo" class="muted">목록 정보를 불러오는 중입니다.</p>
+    <p style="margin-top:8px"><a href="signatures.json">signatures.json</a></p>
+    <p class="muted" style="margin-top:8px;font-size:12px">출처: malicious-hash (romainmarcoux, MIT) · TweetFeed SHA-256 blocklist (CC0-1.0). GitHub Actions가 매일 갱신합니다.</p>
+  </div>
+
+  <div class="meta" style="margin-top:26px">브린웍스 BRINWORKS · 패키지 com.brinworks.filecheck · v1.0.0 · Android 8.0 이상(API 26+)</div>
+</div>
+<script>
+(function(){
+  fetch('signatures.json').then(function(r){ return r.json(); }).then(function(d){
+    var el = document.getElementById('sigInfo');
+    if (el) el.textContent = '알려진 위협 ' + Number(d.count).toLocaleString() + '건 대조 · 미탐 가능 있음 · 버전 ' + d.version + ' · 생성 ' + d.generated_at;
+  }).catch(function(){});
+  fetch('filecheck.apk.sha256').then(function(r){ return r.text(); }).then(function(t){
+    var el = document.getElementById('apkSha');
+    if (el && t.trim()) el.textContent = t.trim();
+  }).catch(function(){});
+})();
+</script>
+</body>
+</html>

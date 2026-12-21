@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="navy">#1F2A44</color>
+    <color name="navy_dark">#141C2F</color>
+    <color name="bg">#F5F6F8</color>
+    <color name="surface">#FFFFFF</color>
+    <color name="text_primary">#1B2230</color>
+    <color name="muted">#5D6675</color>
+    <color name="divider">#E3E6EB</color>
+    <color name="accent_amber">#8C6D1F</color>
+    <color name="accent_amber_bg">#F6F1E3</color>
+    <color name="chip_bg">#E8EBF0</color>
+    <color name="dot_idle">#C5CAD3</color>
+</resources>

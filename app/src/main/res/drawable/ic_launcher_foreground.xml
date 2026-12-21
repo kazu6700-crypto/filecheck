@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- 문서 페이지 -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M38,28 h20 l14,14 v36 a4,4 0 0 1 -4,4 h-30 a4,4 0 0 1 -4,-4 v-46 a4,4 0 0 1 4,-4 z" />
+    <!-- 접힌 모서리 -->
+    <path
+        android:fillColor="#B9C3D6"
+        android:pathData="M58,28 l14,14 h-14 z" />
+    <!-- 줄 -->
+    <path
+        android:fillColor="#1F2A44"
+        android:pathData="M42,50 h24 v3.5 h-24 z M42,58 h24 v3.5 h-24 z M42,66 h14 v3.5 h-14 z" />
+</vector>

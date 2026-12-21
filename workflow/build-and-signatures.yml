@@ -1,0 +1,59 @@
+name: Update signatures and build APK
+
+on:
+  push:
+    branches: [ main ]
+  schedule:
+    - cron: '17 3 * * *'   # 매일 12:17 KST (03:17 UTC)
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  update-and-build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Update signature list from free public feeds
+        run: |
+          python3 tools/update_signatures.py \
+            --out docs/signatures.json \
+            --assets app/src/main/assets/signatures.json
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Unit tests and Debug APK
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon testDebugUnitTest assembleDebug
+
+      - name: Publish APK to docs (GitHub Pages)
+        run: |
+          cp app/build/outputs/apk/debug/app-debug.apk docs/filecheck.apk
+          sha256sum docs/filecheck.apk | cut -d' ' -f1 > docs/filecheck.apk.sha256
+          cat docs/filecheck.apk.sha256
+
+      - name: Commit updated signatures and APK
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/signatures.json app/src/main/assets/signatures.json docs/filecheck.apk docs/filecheck.apk.sha256
+          if git diff --cached --quiet; then
+            echo "No changes to commit"
+          else
+            git commit -m "chore: daily signatures and APK update [skip ci]"
+            git push
+          fi
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: filecheck-debug-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
