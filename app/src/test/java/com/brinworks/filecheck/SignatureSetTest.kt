@@ -37,4 +37,16 @@ class SignatureSetTest {
     fun rejectsCountMismatch() {
         SignatureSet.parse("""{"schema":"brinworks.signatures/1","version":"1","generated_at":"x","count":5,"sha256":["$h1"]}""")
     }
+
+    @Test
+    fun parsesRepositorySignatureJson() {
+        val f = java.io.File("../docs/signatures.json")
+        org.junit.Assume.assumeTrue("docs/signatures.json 없음", f.exists())
+        val s = SignatureSet.parse(f.readText(Charsets.UTF_8))
+        org.junit.Assert.assertTrue("count > 1000", s.count > 1000)
+        org.junit.Assert.assertEquals(s.count, s.hashes.size)
+        org.junit.Assert.assertTrue(s.version.isNotBlank())
+        org.junit.Assert.assertTrue(s.generatedAt.isNotBlank())
+        org.junit.Assert.assertTrue(s.sources.isNotEmpty())
+    }
 }
