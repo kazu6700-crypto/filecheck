@@ -1770,7 +1770,7 @@ class MainActivity : AppCompatActivity() {
     // ---------- 내보내기 ----------
 
     private fun buildExportText(): String = ReportExporter.build(
-        title = "백신온 검사 결과",
+        title = getString(R.string.export_share_title),
         generatedAt = formatDateTime(System.currentTimeMillis()),
         headline = resultHeadline,
         secondary = resultSecondary,
@@ -1791,7 +1791,7 @@ class MainActivity : AppCompatActivity() {
                 val text = buildExportText()
                 if (which == 0) {
                     pendingExportText = text
-                    val name = "백신온_검사결과_" + SimpleDateFormat("yyyyMMdd_HHmmss", Locale.KOREA).format(Date()) + ".txt"
+                    val name = getString(R.string.export_file_name, SimpleDateFormat("yyyyMMdd_HHmmss", Locale.KOREA).format(Date()))
                     try {
                         exportLauncher.launch(name)
                     } catch (_: Exception) {

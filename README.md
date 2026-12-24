@@ -1,6 +1,6 @@
-# 백신온 (VACCINE ON) — 모바일 시큐리티
+# 브린가드 (BRINGUARD) — 모바일 시큐리티
 
-브린웍스(BRINWORKS) 안드로이드 앱. 패키지명 `com.brinworks.filecheck` · **V2 (versionCode 2, versionName 2.0.0)**.
+브린웍스(BRINWORKS) 안드로이드 앱. 패키지명 `com.brinworks.filecheck` · **V3 (versionCode 3, versionName 3.0.0)**. 옛 이름 `백신온 (VACCINE ON)`.
 
 - 설치 페이지: https://kazu6700-crypto.github.io/filecheck/
 - APK: https://kazu6700-crypto.github.io/filecheck/filecheck.apk
@@ -11,9 +11,13 @@
 무엇도 삭제·격리·이동·치료·차단하지 않으며, 링크를 자동으로 열거나 문자에 답장하지 않는다.
 
 - 앱 이름/부제는 `app/src/main/res/values/strings.xml`의 `app_name` / `app_name_en` / `app_subtitle`에서만 바꾼다.
-- 표시 이름은 `백신온`, 부제는 `모바일 시큐리티`, 영문 표기는 `VACCINE ON`.
+- 표시 이름은 `브린가드`, 부제는 `모바일 시큐리티`, 영문 표기는 `BRINGUARD`.
 - 이 앱은 일반 백신 제품이 아니다. "안전", "감염", "치료" 같은 보장성·공포성 문구를 쓰지 않는다. "알려진 악성코드 해시 N건 대조 · 미탐 가능 있음"을 함께 표시한다.
 - 모든 문구는 `~입니다 / ~습니다` 체.
+
+## V3에서 바뀐 점
+
+0. **이름을 브린가드(BRINGUARD)로 바꿨다** — 백신온(VACCINE ON) V2에서 이어서 개발한다. 패키지명 `com.brinworks.filecheck`는 그대로다.
 
 ## V2에서 바뀐 점
 
@@ -21,7 +25,7 @@
    - 권한 보유·오버레이·화면 캡처·민감 권한 조합·스토어 밖 설치는 **참고 근거**로만 보여 주고 "위험"으로 판정하지 않는다.
    - `주의`는 접근성 서비스가 켜진 어플(특히 문자·통화 권한 조합 — 목록 맨 위)에만 붙인다.
    - 삼성(`com.sec.*`, `com.samsung.*`), 구글(`com.google.*`, `com.android.*`), 카카오(`com.kakao.*`), 네이버(`com.nhn.*`, `com.naver.*`), 브린웍스(`com.brinworks.*`, `com.lintrio.*`) 등 신뢰 게시자 패키지와 그 앱이 설치자인 경우를 신뢰로 처리한다.
-   - 브린웍스 자사 서명(출근온 `eee6d0fe…9d82`, 백신온 `d9eb63cd…2466`)은 자사 앱으로 표시하고 주의에서 제외한다.
+   - 브린웍스 자사 서명(출근온 `eee6d0fe…9d82`, 브린가드 `d9eb63cd…2466`)은 자사 앱으로 표시하고 주의에서 제외한다.
    - 단위 테스트로 고정: Galaxy Watch6 Manager·Galaxy Wearable·YouTube Morphe·출근온이 주의로 잡히지 않고 `확인된 위협 없음`으로 나온다. 해시 일치 더미만 `확인된 위협`이 된다.
 2. **설치 시각·설치 경로·권한 증가 감시** — 어플마다 최초 설치 시각·최근 업데이트·설치 경로(`PackageManager.getInstallSourceInfo`의 initiating/installing/originating → 스토어·브라우저·파일 관리자·개발 도구·알 수 없는 앱)를 표시한다. 출처를 알 수 없으면 "출처 확인 불가", 읽지 못하면 "확인 불가". 처음 검사 때 권한 스냅샷을 기기 내부(SharedPreferences)에만 저장하고, 뒤에 권한이 늘어난 어플을 "권한이 늘어난 앱" 카드로 알려 준다.
 3. **라이브 검사 화면** — 큰 카운트 숫자, 현재 대상(이름 크게 + 경로 작게), 부드러운 진행 바, 최근 항목이 아래에서 위로 흐르는 스트림(최대 24줄), 발견 순간 카드가 튀어나오듯 추가. UI 갱신은 130ms 간격으로 모아 처리하고 스캔은 IO 스레드에서 돌린다.

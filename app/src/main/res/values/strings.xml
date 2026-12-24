@@ -1,14 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- 앱 이름과 부제: 이름은 이 두 리소스에서만 바꿉니다(manifest label 포함). -->
-    <string name="app_name">백신온</string>
-    <string name="app_name_en">VACCINE ON</string>
+    <string name="app_name">브린가드</string>
+    <string name="app_name_en">BRINGUARD</string>
     <string name="app_subtitle">모바일 시큐리티</string>
-    <string name="app_version">2.0.0</string>
+    <string name="app_version">3.0.0</string>
 
     <!-- 첫 화면 -->
     <string name="start_headline">폰을 한 번에 확인합니다.</string>
-    <string name="start_subtitle">모바일 시큐리티 · VACCINE ON</string>
+    <string name="start_subtitle">모바일 시큐리티 · BRINGUARD</string>
     <string name="what_it_does">설치된 어플과 APK 파일의 해시를 알려진 악성코드 목록과 대조하고, 설치 경로·권한을 근거로 보여 드립니다. 파일 내용과 문자 본문은 외부로 보내지 않습니다.</string>
     <string name="start_btn_full_scan">전체 검사</string>
     <string name="start_btn_full_scan_desc">어플 검사 · APK 검사 · 문자 검사를 한 번에 실행합니다.</string>
@@ -35,7 +35,7 @@
     <string name="watch_sms_desc">문자 알림을 읽어 링크 위험을 확인합니다. 문자 내용은 저장하거나 외부로 보내지 않습니다.</string>
     <string name="watch_sms_on">켜짐 · 문자 알림의 링크를 확인합니다.</string>
     <string name="watch_sms_off">꺼짐</string>
-    <string name="watch_sms_need_access">알림 접근 권한이 필요합니다. 설정에서 ‘백신온’을 허용해 주세요.</string>
+    <string name="watch_sms_need_access">알림 접근 권한이 필요합니다. 설정에서 ‘브린가드’를 허용해 주세요.</string>
     <string name="watch_realtime_denied">알림창에 감시 상태를 표시하려면 알림 권한이 필요합니다. 실시간 감시는 꺼져 있습니다.</string>
     <string name="watch_sms_notif_denied">문자 링크 경고를 띄우려면 알림 권한이 필요합니다. 문자 링크 감시는 꺼져 있습니다.</string>
     <string name="watch_sms_denied">알림 접근이 허용되지 않아 문자 링크 감시는 꺼져 있습니다.</string>
@@ -122,6 +122,6 @@
     <string name="export_btn_share">공유</string>
     <string name="export_saved">텍스트 파일로 저장했습니다.</string>
     <string name="export_failed">저장하지 못했습니다.</string>
-    <string name="export_share_title">백신온 검사 결과</string>
-    <string name="export_file_name">백신온_검사결과_%1$s.txt</string>
+    <string name="export_share_title">브린가드 검사 결과</string>
+    <string name="export_file_name">브린가드_검사결과_%1$s.txt</string>
 </resources>

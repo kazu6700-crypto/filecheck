@@ -15,7 +15,7 @@ import androidx.core.content.ContextCompat
 import com.brinworks.filecheck.MainActivity
 import com.brinworks.filecheck.R
 
-/** 백신온 알림(실시간 감시 상태 1줄, 새 앱 확인, 문자 링크 확인). */
+/** 브린가드 알림(실시간 감시 상태 1줄, 새 앱 확인, 문자 링크 확인). */
 object Notifications {
     const val CHANNEL_STATUS = "watch_status"
     const val CHANNEL_APP_ALERT = "watch_alert"
@@ -91,7 +91,7 @@ object Notifications {
         val offAction = NotificationCompat.Action.Builder(0, "끄기", stopPi).build()
         return NotificationCompat.Builder(context, CHANNEL_STATUS)
             .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle("백신온")
+            .setContentTitle(context.getString(R.string.app_name))
             .setContentText("실시간 감시 중")
             .setContentIntent(openAppIntent(context))
             .setOngoing(true)
@@ -109,7 +109,7 @@ object Notifications {
         ensureChannels(context)
         val n = NotificationCompat.Builder(context, CHANNEL_APP_ALERT)
             .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle("백신온 · 새 앱 확인")
+            .setContentTitle(context.getString(R.string.app_name) + " · 새 앱 확인")
             .setContentText("$appLabel — $line")
             .setStyle(NotificationCompat.BigTextStyle().bigText("$appLabel — $line"))
             .setContentIntent(openAppIntent(context))

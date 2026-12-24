@@ -73,7 +73,7 @@ class ResultModelsTest {
             sentence = "이 앱은 업데이트하면서 카메라 권한이 늘었습니다.", lastUpdateTime = 1_800_000_000_000L
         )
         val text = ReportExporter.build(
-            title = "백신온 검사 결과",
+            title = "브린가드 검사 결과",
             generatedAt = "2026-12-21 15:00:00",
             headline = "확인된 위협 없음",
             secondary = "해시 목록에 없는 앱은 ‘위험’으로 단정하지 않습니다.",
