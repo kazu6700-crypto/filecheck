@@ -1461,6 +1461,7 @@ class MainActivity : AppCompatActivity() {
             lines.add(ResultLine("호스트", l.host))
             if (l.path.isNotEmpty()) lines.add(ResultLine("경로", l.path))
             lines.add(ResultLine("판정", "${v.basis} — ${v.reason}"))
+            if (v.reference.isNotBlank()) lines.add(ResultLine("참고", v.reference))
             lines.add(ResultLine("확인 방법", "① 알려진 피싱 도메인 목록 대조 ② AI 추정(무료 API 키가 있을 때만)"))
             lines.add(ResultLine("주의", "쿼리스트링·발신번호·문자 본문은 확인에 쓰지 않았고 저장하지 않았습니다."))
             items.add(

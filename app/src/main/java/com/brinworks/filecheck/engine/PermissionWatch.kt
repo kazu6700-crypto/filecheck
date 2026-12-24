@@ -71,7 +71,9 @@ data class PermissionIncrease(
     val addedPermissions: List<String>,
     val addedLabels: List<String>,
     val sentence: String,
-    val lastUpdateTime: Long
+    val lastUpdateTime: Long,
+    /** TrustGuard.detectAddedPermissions 교차 확인에서도 같은 추가 권한이 나왔는지(참고). */
+    val crossChecked: Boolean = false
 )
 
 object PermissionLabels {
@@ -170,6 +172,12 @@ object PermissionWatch {
             val added = cur.filter { it !in prevSet }
             if (added.isNotEmpty()) {
                 val labels = PermissionLabels.labels(added)
+                val crossChecked = TrustGuardBridge.crossCheckAdded(
+                    packageName = r.packageName,
+                    currentPermissions = curSet,
+                    baselinePermissions = prevSet,
+                    baselineLastUpdateTime = prev.lastUpdateTime
+                ) == added
                 increases.add(
                     PermissionIncrease(
                         packageName = r.packageName,
@@ -177,7 +185,8 @@ object PermissionWatch {
                         addedPermissions = added,
                         addedLabels = labels,
                         sentence = PermissionLabels.sentence(labels),
-                        lastUpdateTime = r.lastUpdateTime
+                        lastUpdateTime = r.lastUpdateTime,
+                        crossChecked = crossChecked
                     )
                 )
                 // 늘어난 사실을 계속 보여 주려고 기준선은 그대로 유지한다.
@@ -211,13 +220,20 @@ object PermissionWatch {
             return Pair(null, previous.copy(packages = map))
         }
         val labels = PermissionLabels.labels(added)
+        val crossChecked = TrustGuardBridge.crossCheckAdded(
+            packageName = record.packageName,
+            currentPermissions = cur.toSet(),
+            baselinePermissions = prevSet,
+            baselineLastUpdateTime = prev.lastUpdateTime
+        ) == added
         val inc = PermissionIncrease(
             packageName = record.packageName,
             label = record.label,
             addedPermissions = added,
             addedLabels = labels,
             sentence = PermissionLabels.sentence(labels),
-            lastUpdateTime = record.lastUpdateTime
+            lastUpdateTime = record.lastUpdateTime,
+            crossChecked = crossChecked
         )
         // 늘어난 앱은 기준선을 유지한다.
         return Pair(inc, previous)

@@ -95,7 +95,7 @@ object SmsWatch {
             path = warn.link.path,
             verdictType = warn.verdict.type.name,
             basis = warn.verdict.basis,
-            reason = warn.verdict.reason
+            reason = warn.verdict.reasonWithReference
         )
     }
 }

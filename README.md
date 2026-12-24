@@ -18,6 +18,11 @@
 ## V3에서 바뀐 점
 
 0. **이름을 브린가드(BRINGUARD)로 바꿨다** — 백신온(VACCINE ON) V2에서 이어서 개발한다. 패키지명 `com.brinworks.filecheck`는 그대로다.
+1. **보조 근거 모듈 두 가지 연결 (뮤린 제출분)** — 새 모듈은 판정의 주인이 아니라 참고 근거로만 붙는다.
+   - **TrustGuard(`engine/TrustGuard.kt` + `engine/TrustGuardBridge.kt`)** — `TrustedSigners`에 이미 있는 브린웍스 자사 서명 두 개(출근온 `eee6d0fe…9d82` / 브린가드 `d9eb63cd…2466`)만 기준으로 게시자·패키지·서명 해시를 함께 대조한다. 결과는 `AppEvidence`(`TRUST_GUARD`)의 `(참고)` 한 줄로만 붙는다. 신뢰 목록에 없는 외부 서명 앱은 아무 근거도 붙이지 않고, `flagged`·`confirmedThreat`·`category`는 V2 규칙 그대로다. 자사 패키지 이름을 쓰는 다른 서명의 앱은 “서명이 신뢰 목록과 다릅니다(참고)”로 보여 주되 주의로 올리지 않는다.
+   - **LinkSanitizer(`engine/LinkSanitizer.kt`)** — `LinkGuard.extractLinks`는 그대로 두고, 정제된 주소(호스트·경로만, userinfo·쿼리·프래그먼트·전화번호 제거)와 휴리스틱(단축 URL·IP 직접 호출·유사 도메인·APK 경로)을 `LinkVerdict.reference`(“참고(LinkSanitizer): …”)에만 붙인다. **단축 URL만으로 `AI_CAUTION`이나 위협으로 올리지 않는다.** `LinkCheckService`는 AI에 보내기 전 호스트·경로를 LinkSanitizer로 한 번 더 정제해 보낸다.
+   - **권한 증가** — 기준선 스냅샷 감시는 계속 `PermissionWatch`가 맡는다. `TrustGuard.detectAddedPermissions`로 같은 결과가 나오는지 교차 확인(`PermissionIncrease.crossChecked`)만 추가했다.
+   - 통합 테스트: `BringuardV3IntegrationTest` 13개 — 자사 서명 참고 근거, 패키지 사칭 참고 처리(주의 아님), 외부 앱 무근거, 접근성 규칙 유지, PermissionWatch 교차 확인, 단축 URL·IP·APK·유사 도메인 무승격, 정제 시 쿼리·전화번호 제거.
 
 ## V2에서 바뀐 점
 
@@ -44,6 +49,8 @@
 1. **확인된 위협** — 알려진 악성코드 목록의 SHA-256 해시와 일치(어플 APK 해시, APK 파일 해시).
 2. **주의** — 접근성 서비스가 켜진 어플(특히 접근성 + 문자·통화 권한 조합), 서명 정보 없는 APK, AI 추정(어플 메타데이터), 피싱 도메인 목록 일치 링크·AI 추정 링크. **단정이 아니다.**
 3. **확인 안 됨** — 그 밖의 항목.
+
+LinkSanitizer 휴리스틱(단축 URL·IP 직접 호출·유사 도메인·APK 경로)과 TrustGuard 교차 확인은 **참고 근거**로만 표시하며 판정 단계를 올리지 않는다.
 
 결과 맨 위 큰 제목: `확인된 위협 N개` / `확인된 위협 없음` / `검사 못 함`. 해시 일치가 없으면 언제나 `확인된 위협 없음`이 맨 앞에 온다.
 
@@ -96,7 +103,7 @@
 
 - Kotlin, AGP 8.5.2, Gradle 8.9, compileSdk/targetSdk 34, minSdk 26, JDK 17.
 - debug 서명은 저장소의 `debug.keystore`(공개용 Android debug key)를 사용한다.
-- JVM 단위 테스트 **70개**: 판정(화이트리스트·사이드로드·접근성·해시 일치), 설치 경로 변환, 권한 스냅샷 비교/JSON, 링크 추출·화이트리스트·쿼리스트링 제거·피싱 목록 일치, APK 사전 판정, 결과 요약·내보내기, 기존 형식·해시·스캔 엔진 테스트.
+- JVM 단위 테스트 **107개**: 판정(화이트리스트·사이드로드·접근성·해시 일치), 설치 경로 변환, 권한 스냅샷 비교/JSON, 링크 추출·화이트리스트·쿼리스트링 제거·피싱 목록 일치, APK 사전 판정, 결과 요약·내보내기, 기존 형식·해시·스캔 엔진 테스트, 뮤린 모듈 테스트(TrustGuard 11 · LinkSanitizer 13), V3 통합 테스트(13).
 
 ## 매일 자동 갱신 (GitHub Actions 템플릿)
 

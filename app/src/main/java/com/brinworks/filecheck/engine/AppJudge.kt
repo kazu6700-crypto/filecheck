@@ -111,6 +111,7 @@ object AppJudge {
     const val KIND_SIDELOAD_RECENT = "SIDELOAD_RECENT"
     const val KIND_TRUSTED_PUBLISHER = "TRUSTED_PUBLISHER"
     const val KIND_TRUSTED_BRAND = "TRUSTED_BRAND"
+    const val KIND_TRUST_GUARD = TrustGuardBridge.KIND_TRUST_GUARD
 
     /** 주의 신호로 보는 코드. 권한 보유·사이드로드·조합은 여기 들어가지 않는다. */
     private val CAUTION_CODES = setOf(KIND_ACCESSIBILITY_ENABLED)
@@ -261,6 +262,8 @@ object AppJudge {
         if (ownBrand != null) {
             ev.add(AppEvidence(KIND_TRUSTED_BRAND, "브린웍스 자사 서명을 확인했습니다(${ownBrand})"))
         }
+        // TrustGuard(뮤린 모듈) 교차 확인 — 자사 서명 목록에만 쓴다. 참고 근거일 뿐 flagged·confirmedThreat는 바꾸지 않는다.
+        TrustGuardBridge.evidenceFor(r)?.let { ev.add(it) }
         if (installerPublisherValid != null && !KNOWN_STORES.containsKey(insTrim)) {
             // 신뢰 게시자 앱이 설치한 경우(예: 갤럭시 웨어러블이 워치 매니저 설치) — 사이드로드로 보지 않는다.
             ev.add(AppEvidence(KIND_TRUSTED_PUBLISHER, "신뢰 게시자인 ${installerPublisherValid} 앱이 설치함"))

@@ -25,11 +25,20 @@ data class LinkVerdict(
     /** 사람이 읽는 한 줄 근거. */
     val reason: String,
     /** 근거의 출처: "도메인 목록 일치" / "정상 도메인 목록" / "AI 추정" / "확인 안 됨" */
-    val basis: String
+    val basis: String,
+    /**
+     * LinkSanitizer(뮤린 모듈)의 정제·휴리스틱 참고 근거. 판정 종류에는 영향을 주지 않는다.
+     * 없으면 빈 문자열.
+     */
+    val reference: String = ""
 ) {
     val isThreat: Boolean get() = type == LinkVerdictType.LISTED
     val isCaution: Boolean get() = type == LinkVerdictType.AI_CAUTION
     val shouldWarn: Boolean get() = isThreat || isCaution
+
+    /** 화면·알림의 근거 한 줄(LinkSanitizer 참고 근거 포함). 판정 자체는 type·reason 그대로다. */
+    val reasonWithReference: String
+        get() = if (reference.isBlank()) reason else "$reason · $reference"
 }
 
 /** 앱에 내장한 피싱 도메인 목록. 스키마 brinworks.phishing/1 */
@@ -273,18 +282,38 @@ object LinkGuard {
      * ② 피싱 도메인 목록 일치 → 확인된 위협(목록 일치)
      * ③ AI 추정이 있으면 주의(AI 추정)
      * ④ 아무 결론 없으면 확인 안 됨
+     *
+     * LinkSanitizer 휴리스틱(단축URL·IP 직접호출·유사도메인·APK 경로)은 [LinkVerdict.reference]에
+     * 참고 근거로만 붙이며, 단축URL만으로 AI_CAUTION이나 위협으로 올리지 않는다.
      */
     fun evaluate(link: ExtractedLink, phishing: PhishingSet?, aiCaution: String?): LinkVerdict {
-        if (isWhitelisted(link.host)) {
-            return LinkVerdict(LinkVerdictType.WHITELISTED, "정상 도메인 목록에 있는 주소입니다.", "정상 도메인 목록")
+        val base = when {
+            isWhitelisted(link.host) ->
+                LinkVerdict(LinkVerdictType.WHITELISTED, "정상 도메인 목록에 있는 주소입니다.", "정상 도메인 목록")
+            phishing != null && phishing.containsHost(link.host) ->
+                LinkVerdict(LinkVerdictType.LISTED, "알려진 피싱 도메인 목록에 있습니다.", "도메인 목록 일치")
+            !aiCaution.isNullOrBlank() ->
+                LinkVerdict(LinkVerdictType.AI_CAUTION, "AI 추정: ${aiCaution.trim()}", "AI 추정")
+            else ->
+                LinkVerdict(LinkVerdictType.UNKNOWN, "알려진 목록에서 찾지 못했습니다. 확인 안 됨.", "확인 안 됨")
         }
-        if (phishing != null && phishing.containsHost(link.host)) {
-            return LinkVerdict(LinkVerdictType.LISTED, "알려진 피싱 도메인 목록에 있습니다.", "도메인 목록 일치")
-        }
-        if (!aiCaution.isNullOrBlank()) {
-            return LinkVerdict(LinkVerdictType.AI_CAUTION, "AI 추정: ${aiCaution.trim()}", "AI 추정")
-        }
-        return LinkVerdict(LinkVerdictType.UNKNOWN, "알려진 목록에서 찾지 못했습니다. 확인 안 됨.", "확인 안 됨")
+        return base.copy(reference = sanitizerReference(link))
+    }
+
+    /**
+     * LinkSanitizer(뮤린 모듈)의 정제·휴리스틱을 참고 근거 한 줄로 만든다.
+     * 호스트·경로만 넘기므로(쿼리스트링·사용자정보·전화번호·본문 없음) 정제된 주소만 남는다.
+     * 판정 종류·경고 여부는 바꾸지 않는다.
+     */
+    fun sanitizerReference(link: ExtractedLink): String {
+        val s = LinkSanitizer.sanitize("https://${link.host}${link.path}") ?: return ""
+        val notes = ArrayList<String>()
+        if (link.isShortener || s.isShortener) notes.add("단축 URL이라 실제 도착지를 바로 알 수 없는 링크입니다.")
+        if (s.isIpHost) notes.add("도메인 대신 IP 주소로 연결되는 링크입니다.")
+        if (s.looksLikeApk) notes.add("앱 설치 파일(.apk)로 이어지는 링크입니다.")
+        s.similarDomainOf?.let { notes.add("$it 와(과) 비슷하게 생긴 도메인의 링크입니다.") }
+        val head = "참고(LinkSanitizer): 정제 주소 ${s.displayUrl}"
+        return if (notes.isEmpty()) "$head · 호스트와 경로만 남긴 주소입니다." else "$head · ${notes.joinToString(" ")}"
     }
 
     /** AI에 보낼 후보인지(화이트리스트·목록 일치가 아닌 링크만). */
