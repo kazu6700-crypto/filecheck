@@ -30,26 +30,27 @@ import kotlin.math.min
 data class GuardianEye(val cx: Float, val cy: Float, val rx: Float, val ry: Float)
 
 /**
- * V6 강아지 가디언 그림 한 장의 정보입니다.
- * 흰색 로봇 강아지가 램프(스마트폰)에서 빛줄기와 함께 솟아오르는 지니 그림을 씁니다.
+ * V6.1 강아지 가디언 그림 한 장의 정보입니다(시안 B · 1024×1024).
+ * 흰색 로봇 강아지가 네 발로 서서 큰 빛나는 방패를 앞에 세우고, 스마트폰 위로 방패 빛이 번지는 그림을 씁니다.
+ * 눈 깜빡임 좌표는 이 그림의 바이저 눈(왼쪽 377,266 · 오른쪽 476,266 픽셀 부근)을 0..1로 나눈 값입니다.
  */
 object GuardianDogArt {
     val RES_ID = R.drawable.guardian_robot_dog_badge
     val LID_COLOR = 0xFF374A5A.toInt()
     val EYES = listOf(
-        GuardianEye(0.3950f, 0.2446f, 0.0150f, 0.0215f),
-        GuardianEye(0.4868f, 0.2563f, 0.0170f, 0.0235f)
+        GuardianEye(0.3680f, 0.2600f, 0.0215f, 0.0215f),
+        GuardianEye(0.4651f, 0.2600f, 0.0258f, 0.0258f)
     )
 
-    /** 반짝이가 떠오르는 영역 (cx, cy, rx, ry) 정규화. */
-    const val SPARKLE_CX = 0.47f
-    const val SPARKLE_CY = 0.36f
-    const val SPARKLE_RX = 0.28f
-    const val SPARKLE_RY = 0.24f
+    /** 반짝이가 떠오르는 영역 (cx, cy, rx, ry) 정규화 — 방패와 스마트폰 빛 위. */
+    const val SPARKLE_CX = 0.42f
+    const val SPARKLE_CY = 0.62f
+    const val SPARKLE_RX = 0.26f
+    const val SPARKLE_RY = 0.30f
 }
 
 /**
- * 브린가드 V6 강아지 가디언 히어로 뷰.
+ * 브린가드 V6.1 강아지 가디언 히어로 뷰.
  *
  * V5의 "등간격으로 위아래로 흔드는" 진동식 대신, [GuardianAnimSpec]의 서로 다른 주기·완만한 사인 곡선으로
  * 호흡(scale) · 떠오름(bob) · 좌우 기울기(sway) · 로봇 강아지 눈 깜빡임 · 발광 펄스 · 반짝이를 그립니다.
