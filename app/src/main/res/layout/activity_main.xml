@@ -328,6 +328,17 @@
                     android:textColor="@color/muted"
                     android:textSize="13sp" />
 
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnCleanerPick"
+                    android:layout_width="match_parent"
+                    android:layout_height="52dp"
+                    android:layout_marginTop="16dp"
+                    android:backgroundTint="@color/navy"
+                    android:text="@string/cleaner_btn_pick"
+                    android:textColor="@color/on_navy"
+                    android:textSize="15sp"
+                    app:cornerRadius="16dp" />
+
                 <TextView
                     android:id="@+id/tvCleanerNote"
                     android:layout_width="match_parent"
@@ -339,6 +350,25 @@
                     android:text="@string/cleaner_preparing"
                     android:textColor="@color/accent_deep"
                     android:textSize="13sp" />
+
+                <LinearLayout
+                    android:id="@+id/cleanerList"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:orientation="vertical" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnCleanerDelete"
+                    android:layout_width="match_parent"
+                    android:layout_height="52dp"
+                    android:layout_marginTop="14dp"
+                    android:backgroundTint="@color/navy"
+                    android:text="@string/cleaner_btn_delete"
+                    android:textColor="@color/on_navy"
+                    android:textSize="15sp"
+                    android:visibility="gone"
+                    app:cornerRadius="16dp" />
             </LinearLayout>
         </ScrollView>
 

@@ -20,6 +20,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.animation.DecelerateInterpolator
 import android.widget.ArrayAdapter
+import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ProgressBar
@@ -86,6 +87,13 @@ import com.brinworks.filecheck.platform.WatchPrefs
 import com.brinworks.filecheck.ui.Anim
 import com.brinworks.filecheck.ui.Labels as UiLabels
 import com.brinworks.filecheck.ui.ResultAdapter
+import com.brinworks.filecheck.engine.ByteFormat
+import com.brinworks.filecheck.engine.DuplicateFinder
+import com.brinworks.filecheck.engine.FileEntry
+import com.brinworks.filecheck.engine.FileManagerBackend
+import com.brinworks.filecheck.engine.JunkItem
+import com.brinworks.filecheck.engine.JunkScanner
+import com.brinworks.filecheck.platform.SafFileOps
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.chip.Chip
 import com.google.android.material.chip.ChipGroup
@@ -240,6 +248,35 @@ class MainActivity : AppCompatActivity() {
     private var dashCautions = 0
     private var dashScanned = false
 
+    // V4 클리너
+    private lateinit var btnCleanerPick: MaterialButton
+    private lateinit var btnCleanerDelete: MaterialButton
+    private lateinit var tvCleanerNote: TextView
+    private lateinit var cleanerList: LinearLayout
+    private var cleanerTreeUri: Uri? = null
+    private var cleanerEntries: List<Pair<FileEntry, String>> = emptyList()
+    private val cleanerSelected = mutableSetOf<String>()
+    private val cleanerChecks = mutableMapOf<String, CheckBox>()
+    private var cleanerBusy = false
+
+    private val cleanerTreeLauncher =
+        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
+            val uri = res.data?.data
+            if (res.resultCode != RESULT_OK || uri == null) {
+                toast(getString(R.string.cleaner_pick_cancelled))
+                return@registerForActivityResult
+            }
+            try {
+                contentResolver.takePersistableUriPermission(
+                    uri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                )
+            } catch (_: Exception) {
+            }
+            cleanerTreeUri = uri
+            runCleanerScan(uri)
+        }
+
     private val apkPicker =
         registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
             if (uri != null) onApkPicked(uri)
@@ -317,6 +354,21 @@ class MainActivity : AppCompatActivity() {
         tabCleaner.setOnClickListener { showScreen(Screen.CLEANER) }
         tabAntivirus.setOnClickListener { showScreen(Screen.START) }
         tabFiles.setOnClickListener { showScreen(Screen.FILES) }
+        btnCleanerPick.setOnClickListener {
+            if (cleanerBusy) return@setOnClickListener
+            try {
+                cleanerTreeLauncher.launch(
+                    Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).addFlags(
+                        Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                            Intent.FLAG_GRANT_WRITE_URI_PERMISSION or
+                            Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION
+                    )
+                )
+            } catch (_: Exception) {
+                toast(getString(R.string.cleaner_pick_cancelled))
+            }
+        }
+        btnCleanerDelete.setOnClickListener { confirmCleanerDelete() }
         findViewById<View>(R.id.btnFilesFolder).setOnClickListener { openFolderPicker() }
         findViewById<View>(R.id.btnFilesApk).setOnClickListener {
             lastScanMode = ScanMode.APK
@@ -443,6 +495,10 @@ class MainActivity : AppCompatActivity() {
         tabCleaner = findViewById(R.id.tabCleaner)
         tabAntivirus = findViewById(R.id.tabAntivirus)
         tabFiles = findViewById(R.id.tabFiles)
+        btnCleanerPick = findViewById(R.id.btnCleanerPick)
+        btnCleanerDelete = findViewById(R.id.btnCleanerDelete)
+        tvCleanerNote = findViewById(R.id.tvCleanerNote)
+        cleanerList = findViewById(R.id.cleanerList)
     }
 
     private fun showScreen(screen: Screen) {
@@ -1051,6 +1107,149 @@ class MainActivity : AppCompatActivity() {
                 )
             }
             finishScan(listOf(appPair.first), appPair.second, cancelled = cancel.isCancelled)
+        }
+    }
+
+    // ---------- V4 클리너 (뮤린 엔진 배선) ----------
+
+    private fun runCleanerScan(treeUri: Uri) {
+        if (cleanerBusy) return
+        cleanerBusy = true
+        cleanerSelected.clear()
+        cleanerChecks.clear()
+        cleanerList.removeAllViews()
+        btnCleanerDelete.visibility = View.GONE
+        tvCleanerNote.text = getString(R.string.cleaner_scanning)
+        scope.launch {
+            val result = withContext(Dispatchers.IO) {
+                try {
+                    val entries = SafFileOps.listEntries(this@MainActivity, treeUri)
+                    val docByPath = entries.associate { it.first.path to it.second }
+                    val now = System.currentTimeMillis()
+                    val junk = JunkScanner.scan(entries.map { it.first }, now)
+                    val dup = DuplicateFinder.find(entries.map { it.first }) { path ->
+                        docByPath[path]?.let { SafFileOps.sha256(this@MainActivity, treeUri, it) }
+                    }
+                    Triple(entries, junk, dup)
+                } catch (_: Exception) {
+                    null
+                }
+            }
+            cleanerBusy = false
+            if (result == null) {
+                tvCleanerNote.text = getString(R.string.cleaner_pick_cancelled)
+                return@launch
+            }
+            cleanerEntries = result.first
+            renderCleaner(result.second.items, result.third.groups)
+        }
+    }
+
+    private fun renderCleaner(junk: List<JunkItem>, dups: List<com.brinworks.filecheck.engine.DuplicateGroup>) {
+        cleanerList.removeAllViews()
+        val docByPath = cleanerEntries.associate { it.first.path to it.second }
+        val sb = StringBuilder()
+        if (junk.isEmpty() && dups.isEmpty()) {
+            tvCleanerNote.text = "정리 후보 파일이 없습니다."
+            return
+        }
+        if (junk.isNotEmpty()) {
+            sb.append("정리 후보 ${junk.size}개(")
+                .append(ByteFormat.human(junk.sumOf { it.entry.sizeBytes })).append(")")
+        }
+        if (dups.isNotEmpty()) {
+            if (sb.isNotEmpty()) sb.append(" · ")
+            sb.append("중복 ${dups.size}묶음(")
+                .append(ByteFormat.human(dups.sumOf { it.reclaimableBytes })).append(")")
+        }
+        sb.append("을 찾았습니다. 삭제할 항목만 골라 주세요.")
+        tvCleanerNote.text = sb.toString()
+
+        if (junk.isNotEmpty()) {
+            cleanerList.addView(cleanerHeader(getString(R.string.cleaner_junk_header)))
+            for (item in junk) addCleanerRow(item.entry, docByPath[item.entry.path], item.sentence)
+        }
+        if (dups.isNotEmpty()) {
+            cleanerList.addView(cleanerHeader(getString(R.string.cleaner_dup_header)))
+            for (g in dups) {
+                for (f in g.files) {
+                    if (f.path == g.suggestedKeep.path) continue
+                    addCleanerRow(f, docByPath[f.path], g.sentence)
+                }
+            }
+        }
+        btnCleanerDelete.visibility = View.VISIBLE
+        btnCleanerDelete.text = getString(R.string.cleaner_btn_delete)
+    }
+
+    private fun cleanerHeader(title: String): TextView {
+        val tv = TextView(this)
+        tv.text = title
+        tv.setTextColor(ContextCompat.getColor(this, R.color.navy))
+        tv.textSize = 14f
+        tv.setTypeface(null, android.graphics.Typeface.BOLD)
+        tv.setPadding(0, dpCleaner(14), 0, dpCleaner(6))
+        return tv
+    }
+
+    private fun dpCleaner(v: Int): Int = (v * resources.displayMetrics.density).toInt()
+
+    private fun addCleanerRow(entry: FileEntry, docId: String?, sentence: String) {
+        if (docId == null) return
+        val row = LinearLayout(this)
+        row.orientation = LinearLayout.VERTICAL
+        row.setPadding(0, dpCleaner(4), 0, dpCleaner(4))
+        val cb = CheckBox(this)
+        cb.text = "${entry.name} · ${ByteFormat.human(entry.sizeBytes)}"
+        cb.textSize = 14f
+        cb.setTextColor(ContextCompat.getColor(this, R.color.navy))
+        cb.setOnCheckedChangeListener { _, checked ->
+            if (checked) cleanerSelected.add(docId) else cleanerSelected.remove(docId)
+        }
+        val sub = TextView(this)
+        sub.text = sentence
+        sub.textSize = 12f
+        sub.setTextColor(ContextCompat.getColor(this, R.color.muted))
+        sub.setPadding(dpCleaner(32), 0, 0, dpCleaner(4))
+        row.addView(cb)
+        row.addView(sub)
+        cleanerChecks[docId] = cb
+        cleanerList.addView(row)
+    }
+
+    private fun confirmCleanerDelete() {
+        val uri = cleanerTreeUri ?: return
+        if (cleanerSelected.isEmpty()) {
+            toast(getString(R.string.cleaner_none_selected))
+            return
+        }
+        val selected = cleanerEntries.filter { it.second in cleanerSelected }.map { it.first }
+        val total = selected.sumOf { it.sizeBytes }
+        AlertDialog.Builder(this)
+            .setTitle(R.string.cleaner_confirm_title)
+            .setMessage(getString(R.string.cleaner_confirm_msg, selected.size, ByteFormat.human(total)))
+            .setPositiveButton(R.string.cleaner_delete_btn) { _, _ -> executeCleanerDelete(uri, selected) }
+            .setNegativeButton(R.string.dialog_close, null)
+            .show()
+    }
+
+    private fun executeCleanerDelete(treeUri: Uri, selected: List<FileEntry>) {
+        if (cleanerBusy) return
+        cleanerBusy = true
+        val docByPath = cleanerEntries.associate { it.first.path to it.second }
+        scope.launch {
+            val sentence = withContext(Dispatchers.IO) {
+                val plan = FileManagerBackend.planDelete(selected, allowedRoots = emptyList(), allowDirectories = false)
+                val res = FileManagerBackend.executeDeletePlan(plan, userConfirmed = true) { path ->
+                    val doc = docByPath[path] ?: return@executeDeletePlan false
+                    SafFileOps.delete(this@MainActivity, treeUri, doc)
+                }
+                res.sentence
+            }
+            cleanerBusy = false
+            toast(sentence)
+            cleanerSelected.clear()
+            runCleanerScan(treeUri)
         }
     }
 
