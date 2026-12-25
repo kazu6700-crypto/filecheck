@@ -8,6 +8,8 @@ import android.content.res.ColorStateList
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.Environment
+import android.os.StatFs
 import android.os.SystemClock
 import android.provider.Settings
 import android.provider.Telephony
@@ -110,7 +112,7 @@ import kotlin.math.min
 
 class MainActivity : AppCompatActivity() {
 
-    private enum class Screen { START, PROGRESS, RESULT }
+    private enum class Screen { DASHBOARD, CLEANER, FILES, START, PROGRESS, RESULT }
     private enum class ScanMode { FULL, APP, APK, SMS, FOLDER }
     private enum class ResultFilter { THREAT, CAUTION, INFO, ALL }
 
@@ -216,6 +218,28 @@ class MainActivity : AppCompatActivity() {
     private lateinit var btnHome: MaterialButton
     private lateinit var resultAdapter: ResultAdapter
 
+    // V4 홈 대시보드 · 하단 탭
+    private lateinit var sectionDashboard: View
+    private lateinit var sectionCleaner: View
+    private lateinit var sectionFiles: View
+    private lateinit var tvDashStatus: TextView
+    private lateinit var tvDashStatusNote: TextView
+    private lateinit var tvDashStoragePct: TextView
+    private lateinit var tvDashStorageFree: TextView
+    private lateinit var tvDashStorageTotal: TextView
+    private lateinit var progressStorage: ProgressBar
+    private lateinit var btnDashScan: MaterialButton
+    private lateinit var cardCleaner: View
+    private lateinit var cardAntivirus: View
+    private lateinit var cardFiles: View
+    private lateinit var tabHome: TextView
+    private lateinit var tabCleaner: TextView
+    private lateinit var tabAntivirus: TextView
+    private lateinit var tabFiles: TextView
+    private var dashThreats = 0
+    private var dashCautions = 0
+    private var dashScanned = false
+
     private val apkPicker =
         registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
             if (uri != null) onApkPicked(uri)
@@ -282,8 +306,21 @@ class MainActivity : AppCompatActivity() {
         btnCancel.setOnClickListener { cancelScan() }
         btnRescan.setOnClickListener { rescanLast() }
         btnHome.setOnClickListener {
-            showScreen(Screen.START)
+            showScreen(Screen.DASHBOARD)
             refreshWatchUi()
+        }
+        btnDashScan.setOnClickListener { startFullScan() }
+        cardCleaner.setOnClickListener { showScreen(Screen.CLEANER) }
+        cardAntivirus.setOnClickListener { showScreen(Screen.START) }
+        cardFiles.setOnClickListener { showScreen(Screen.FILES) }
+        tabHome.setOnClickListener { showScreen(Screen.DASHBOARD) }
+        tabCleaner.setOnClickListener { showScreen(Screen.CLEANER) }
+        tabAntivirus.setOnClickListener { showScreen(Screen.START) }
+        tabFiles.setOnClickListener { showScreen(Screen.FILES) }
+        findViewById<View>(R.id.btnFilesFolder).setOnClickListener { openFolderPicker() }
+        findViewById<View>(R.id.btnFilesApk).setOnClickListener {
+            lastScanMode = ScanMode.APK
+            apkPicker.launch(arrayOf("*/*"))
         }
         btnExport.setOnClickListener { showExportDialog() }
         tvIncreaseLine.setOnClickListener { if (increases.isNotEmpty()) showIncreasesDialog() }
@@ -306,7 +343,7 @@ class MainActivity : AppCompatActivity() {
         }
         tvResultEmpty.setOnClickListener(null)
 
-        showScreen(Screen.START)
+        showScreen(Screen.DASHBOARD)
         refreshWatchUi()
         handleIntent(intent)
         loadSignature()
@@ -331,6 +368,7 @@ class MainActivity : AppCompatActivity() {
             }
         }
         refreshWatchUi()
+        if (currentScreen == Screen.DASHBOARD) refreshDashboard()
     }
 
     override fun onDestroy() {
@@ -387,16 +425,96 @@ class MainActivity : AppCompatActivity() {
         btnExport = findViewById(R.id.btnExport)
         btnRescan = findViewById(R.id.btnRescan)
         btnHome = findViewById(R.id.btnHome)
+
+        sectionDashboard = findViewById(R.id.sectionDashboard)
+        sectionCleaner = findViewById(R.id.sectionCleaner)
+        sectionFiles = findViewById(R.id.sectionFiles)
+        tvDashStatus = findViewById(R.id.tvDashStatus)
+        tvDashStatusNote = findViewById(R.id.tvDashStatusNote)
+        tvDashStoragePct = findViewById(R.id.tvDashStoragePct)
+        tvDashStorageFree = findViewById(R.id.tvDashStorageFree)
+        tvDashStorageTotal = findViewById(R.id.tvDashStorageTotal)
+        progressStorage = findViewById(R.id.progressStorage)
+        btnDashScan = findViewById(R.id.btnDashScan)
+        cardCleaner = findViewById(R.id.cardCleaner)
+        cardAntivirus = findViewById(R.id.cardAntivirus)
+        cardFiles = findViewById(R.id.cardFiles)
+        tabHome = findViewById(R.id.tabHome)
+        tabCleaner = findViewById(R.id.tabCleaner)
+        tabAntivirus = findViewById(R.id.tabAntivirus)
+        tabFiles = findViewById(R.id.tabFiles)
     }
 
     private fun showScreen(screen: Screen) {
         currentScreen = screen
+        sectionDashboard.visibility = if (screen == Screen.DASHBOARD) View.VISIBLE else View.GONE
+        sectionCleaner.visibility = if (screen == Screen.CLEANER) View.VISIBLE else View.GONE
+        sectionFiles.visibility = if (screen == Screen.FILES) View.VISIBLE else View.GONE
         sectionStart.visibility = if (screen == Screen.START) View.VISIBLE else View.GONE
         sectionProgress.visibility = if (screen == Screen.PROGRESS) View.VISIBLE else View.GONE
         sectionResult.visibility = if (screen == Screen.RESULT) View.VISIBLE else View.GONE
         if (screen != Screen.PROGRESS) {
             uiTickerJob?.cancel()
             uiTickerJob = null
+        }
+        highlightTab(screen)
+        if (screen == Screen.DASHBOARD) refreshDashboard()
+    }
+
+    private fun highlightTab(screen: Screen) {
+        val active = when (screen) {
+            Screen.DASHBOARD -> 0
+            Screen.CLEANER -> 1
+            Screen.START -> 2
+            Screen.FILES -> 3
+            else -> -1
+        }
+        val tabs = listOf(tabHome, tabCleaner, tabAntivirus, tabFiles)
+        tabs.forEachIndexed { i, tv ->
+            tv.setTextColor(ContextCompat.getColor(this, if (i == active) R.color.navy else R.color.muted))
+            tv.setTypeface(null, if (i == active) android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL)
+        }
+    }
+
+    private fun refreshDashboard() {
+        updateDashStatus()
+        updateStorageGauge()
+    }
+
+    private fun updateDashStatus() {
+        when {
+            dashThreats > 0 -> {
+                tvDashStatus.text = getString(R.string.dash_status_threat, dashThreats)
+                tvDashStatusNote.text = getString(R.string.dash_status_threat_note)
+            }
+            dashCautions > 0 -> {
+                tvDashStatus.text = getString(R.string.dash_status_caution, dashCautions)
+                tvDashStatusNote.text = getString(R.string.dash_status_caution_note)
+            }
+            dashScanned -> {
+                tvDashStatus.text = getString(R.string.dash_status_none)
+                tvDashStatusNote.text = getString(R.string.dash_status_checked_note)
+            }
+            else -> {
+                tvDashStatus.text = getString(R.string.dash_status_none)
+                tvDashStatusNote.text = getString(R.string.dash_status_none_note)
+            }
+        }
+    }
+
+    private fun updateStorageGauge() {
+        try {
+            val stat = StatFs(Environment.getDataDirectory().path)
+            val total = stat.blockCountLong * stat.blockSizeLong
+            val free = stat.availableBlocksLong * stat.blockSizeLong
+            val used = (total - free).coerceAtLeast(0L)
+            val pct = if (total > 0) (used * 100 / total).toInt() else 0
+            tvDashStorageFree.text = getString(R.string.dash_storage_free, formatByteSize(free))
+            tvDashStoragePct.text = "$pct%"
+            tvDashStorageTotal.text = getString(R.string.dash_storage_total, formatByteSize(total), formatByteSize(used))
+            progressStorage.progress = (pct * 10).coerceIn(0, 1000)
+        } catch (_: Exception) {
+            tvDashStorageFree.text = getString(R.string.dash_storage_loading)
         }
     }
 
@@ -1579,6 +1697,9 @@ class MainActivity : AppCompatActivity() {
         val skippedAny = list.any { !it.executed }
         val dominantKind = list.firstOrNull { it.executed }?.kind ?: list.firstOrNull()?.kind ?: StepKind.APP
 
+        dashThreats = totalThreats
+        dashCautions = totalCautions
+        dashScanned = true
         resultHeadline = ResultSummary.headline(totalThreats, incompleteAny)
         val summaryKind = if (list.count { it.executed } > 1) StepKind.APK else dominantKind
         resultSecondary = if (incompleteAny) {
