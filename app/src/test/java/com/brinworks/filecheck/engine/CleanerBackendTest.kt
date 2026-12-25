@@ -105,22 +105,22 @@ class CleanerBackendTest {
 
     @Test fun unused_excludesSystemAndRecentInstall() {
         val apps = listOf(
-            AppUsageEntry("<http://com.old.app|com.old.app>", "오래된 앱", now - 120 * day, now - 200 * day),
-            AppUsageEntry("<http://com.sys.app|com.sys.app>", "시스템 앱", now - 120 * day, now - 200 * day, isSystemApp = true),
-            AppUsageEntry("<http://com.new.app|com.new.app>", "새 앱", now - 120 * day, now - 3 * day),
-            AppUsageEntry("<http://com.used.app|com.used.app>", "쓰는 앱", now - 1 * day, now - 200 * day)
+            AppUsageEntry("com.old.app", "오래된 앱", now - 120 * day, now - 200 * day),
+            AppUsageEntry("com.sys.app", "시스템 앱", now - 120 * day, now - 200 * day, isSystemApp = true),
+            AppUsageEntry("com.new.app", "새 앱", now - 120 * day, now - 3 * day),
+            AppUsageEntry("com.used.app", "쓰는 앱", now - 1 * day, now - 200 * day)
         )
         val unused = UnusedAppHelper.findUnused(apps, now)
         assertEquals(1, unused.size)
-        assertEquals("<http://com.old.app|com.old.app>", unused[0].app.packageName)
+        assertEquals("com.old.app", unused[0].app.packageName)
         assertEquals(120L, unused[0].unusedDays)
     }
 
     @Test fun unused_intentSpecs() {
-        val uninstall = UnusedAppHelper.uninstallIntent("<http://com.old.app|com.old.app>")
+        val uninstall = UnusedAppHelper.uninstallIntent("com.old.app")
         assertEquals("android.intent.action.DELETE", uninstall.action)
-        assertEquals("package:<http://com.old.app|com.old.app>", uninstall.dataUri)
-        val settings = UnusedAppHelper.appSettingsIntent("<http://com.old.app|com.old.app>")
+        assertEquals("package:com.old.app", uninstall.dataUri)
+        val settings = UnusedAppHelper.appSettingsIntent("com.old.app")
         assertEquals(
             "android.settings.APPLICATION_DETAILS_SETTINGS", settings.action
         )

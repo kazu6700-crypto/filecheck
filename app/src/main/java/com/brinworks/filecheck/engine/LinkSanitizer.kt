@@ -72,8 +72,10 @@ object LinkSanitizer {
         var rest = trimmed.substring(schemeEnd + 3)
         // fragment, query 제거
         rest = rest.substringBefore('#').substringBefore('?')
-        // userinfo 제거
-        val at = rest.lastIndexOf('@')
+        // userinfo 제거: authority(첫 '/' 앞부분) 안의 '@'만 userinfo 구분자입니다.
+        // 경로 속 '@'(예: /@user/path)는 정상 경로이므로 그대로 둡니다.
+        val authority = rest.substringBefore('/')
+        val at = authority.lastIndexOf('@')
         val hostAndPath = if (at >= 0) rest.substring(at + 1) else rest
 
         val slash = hostAndPath.indexOf('/')
@@ -91,7 +93,7 @@ object LinkSanitizer {
 
         val shortener = isShortener(host)
         val ip = isIpHost(host)
-        val apk = path.lowercase().endsWith(".apk")
+        val apk = looksLikeApkPath(path)
         val similar = similarDomainOf(host)
 
         val notes = mutableListOf<String>()
@@ -115,30 +117,91 @@ object LinkSanitizer {
         )
     }
 
-    /** 본문에서 링크를 추출해 정제된 목록으로 반환합니다. 중복은 제거합니다. */
-    fun extractAndSanitize(text: String): List<SanitizedLink> =
-        URL_REGEX.findAll(text)
-            .mapNotNull { sanitize(it.value) }
-            .distinctBy { it.displayUrl }
-            .toList()
+    /**
+     * .apk 경로 판정. 퍼센트 인코딩된 점(%2e)도 풀어 확인합니다.
+     * 예: /files/app%2eapk, /files/app.apk/ 형태도 설치 파일 링크입니다.
+     */
+    fun looksLikeApkPath(path: String): Boolean {
+        val decoded = path.lowercase()
+            .replace("%2e", ".")
+            .trimEnd('/')
+        return decoded.endsWith(".apk")
+    }
+
+    /** 스킴 없는 단축 링크(bit.ly/abc 형태) 추출용. 알려진 단축 호스트만 대상입니다. */
+    private val SCHEMELESS_SHORTENER_REGEX = Regex(
+        """(?i)(?<![\w./-])(""" +
+            SHORTENER_HOSTS.joinToString("|") { Regex.escape(it) } +
+            """)/[^\s<>"']+"""
+    )
 
     /**
-     * 유사 도메인 휴리스틱:
-     * - 알려진 도메인을 부분 문자열로 품은 다른 도메인 (naver.com.evil.example)
-     * - 알려진 도메인과 편집 거리 1~2인 도메인 (naver-login.com 류는 접두/접미 검사)
-     * 정확히 일치하거나 정상 서브도메인이면 null입니다.
+     * 본문에서 링크를 추출해 정제된 목록으로 반환합니다. 중복은 제거합니다.
+     * 스킴이 있는 URL과, 알려진 단축 호스트의 스킴 없는 링크(bit.ly/abc)만
+     * 추출합니다. 일반 도메인 형태의 단어는 링크로 보지 않아 오탐을 막습니다.
+     * 단축 URL이라는 사실만으로 주의·위협 등급을 올리지 않습니다.
+     */
+    fun extractAndSanitize(text: String): List<SanitizedLink> {
+        val withScheme = URL_REGEX.findAll(text).mapNotNull { sanitize(it.value) }
+        val schemeless = SCHEMELESS_SHORTENER_REGEX.findAll(text)
+            .mapNotNull { sanitize("https://" + it.value) }
+        return (withScheme + schemeless)
+            .distinctBy { it.displayUrl }
+            .toList()
+    }
+
+    /** 2단계 공개 접미사. 등록 라벨 위치를 정할 때 사용합니다. */
+    private val TWO_LEVEL_SUFFIXES = setOf(
+        "co.kr", "or.kr", "go.kr", "ne.kr", "re.kr", "pe.kr", "ac.kr",
+        "co.jp", "co.uk", "com.au", "com.br", "com.cn", "com.tw"
+    )
+
+    /**
+     * 등록 라벨(예: example.co.kr → example, mail.naver.com → naver).
+     * 편집 거리 검사는 이 라벨에만 적용합니다. TLD 라벨(kr, com 등)을
+     * 비교하면 example.kr이 or.kr 유사 도메인으로 잡히는 오탐이 생깁니다.
+     */
+    internal fun registrableLabel(host: String): String {
+        val labels = normalizeHost(host).split('.').filter { it.isNotEmpty() }
+        if (labels.isEmpty()) return ""
+        if (labels.size >= 3 &&
+            (labels[labels.size - 2] + "." + labels.last()) in TWO_LEVEL_SUFFIXES
+        ) {
+            return labels[labels.size - 3]
+        }
+        return if (labels.size >= 2) labels[labels.size - 2] else labels[0]
+    }
+
+    /**
+     * 유사 도메인 휴리스틱. 오탐 방지가 우선입니다.
+     * 1) 알려진 도메인과 정확히 일치하거나 정상 서브도메인이면 null입니다.
+     *    (kakaobank.com은 kakao.com 유사 도메인이 아닙니다.)
+     * 2) 등록 라벨이 알려진 이름과 같으면 다른 TLD의 같은 이름으로 보고
+     *    유사 판정하지 않습니다. (kakaobank.co.kr, naver.co.kr 등)
+     * 3) 알려진 도메인을 라벨 경계로 품은 도메인(naver.com.evil.example),
+     *    라벨 안에 알려진 이름(길이 5 이상)이 붙은 경우(naver-login)를 봅니다.
+     * 4) 편집 거리 1 검사는 등록 라벨에만, 알려진 이름 길이 5 이상에만
+     *    적용합니다. 짧은 이름(or, gov, toss)은 boss.com 같은 정상
+     *    도메인과 거리 1로 겹쳐 오탐이 되기 때문입니다.
      */
     fun similarDomainOf(host: String): String? {
         val h = normalizeHost(host)
+        if (h.isEmpty() || isIpHost(h)) return null
+        // 1) 정확 일치·정상 서브도메인 제외
+        if (KNOWN_DOMAINS.any { h == it || h.endsWith(".$it") }) return null
+        val regLabel = registrableLabel(h)
+        // 2) 등록 라벨이 알려진 이름 자체이면 제외
+        if (KNOWN_DOMAINS.any { it.substringBefore('.') == regLabel }) return null
+        val hostLabels = h.split('.')
         for (known in KNOWN_DOMAINS) {
-            if (h == known || h.endsWith(".$known")) continue
-            if (h.contains(known)) return known
+            // 3a) 라벨 경계로 알려진 도메인을 품은 경우
+            if (h.startsWith("$known.") || h.contains(".$known.")) return known
             val knownLabel = known.substringBefore('.')
-            val hostLabels = h.split('.')
-            // 라벨 안에 알려진 이름이 붙어 있는 경우: naver-login, kakaobank-secure 등
+            if (knownLabel.length < 5) continue
+            // 3b) 라벨 안에 알려진 이름이 붙어 있는 경우: naver-login 등
             if (hostLabels.any { it != knownLabel && it.contains(knownLabel) }) return known
-            // 편집 거리 1인 라벨: navar, kakaoo 등
-            if (hostLabels.any { levenshtein(it, knownLabel) == 1 }) return known
+            // 4) 편집 거리 1인 등록 라벨: navar, kakaoo 등
+            if (levenshtein(regLabel, knownLabel) == 1) return known
         }
         return null
     }

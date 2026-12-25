@@ -82,4 +82,60 @@ class LinkSanitizerTest {
         val text = "https://example.com/a?x=1 https://example.com/a?x=2"
         assertEquals(1, LinkSanitizer.extractAndSanitize(text).size)
     }
+
+    // --- 2026-12-25 오탐 수정 회귀 테스트 ---
+    @Test fun similarDomain_exampleKrIsNotOrKr() {
+        assertNull(LinkSanitizer.similarDomainOf("example.kr"))
+        assertNull(LinkSanitizer.similarDomainOf("example.co.kr"))
+        assertNull(LinkSanitizer.similarDomainOf("www.example.or.kr"))
+    }
+
+    @Test fun similarDomain_kakaobankIsNotKakao() {
+        assertNull(LinkSanitizer.similarDomainOf("kakaobank.com"))
+        assertNull(LinkSanitizer.similarDomainOf("www.kakaobank.com"))
+        assertNull(LinkSanitizer.similarDomainOf("kakaobank.co.kr"))
+    }
+
+    @Test fun similarDomain_bossIsNotToss() {
+        assertNull(LinkSanitizer.similarDomainOf("boss.com"))
+        assertNull(LinkSanitizer.similarDomainOf("toss.im"))
+    }
+
+    @Test fun similarDomain_stillCatchesImpersonation() {
+        assertEquals("naver.com", LinkSanitizer.similarDomainOf("navar.com"))
+        assertEquals("kakao.com", LinkSanitizer.similarDomainOf("kakao-login.example.com"))
+        assertEquals("naver.com", LinkSanitizer.similarDomainOf("login.naver.com.evil.example"))
+    }
+
+    @Test fun sanitize_keepsAtSignInPath() {
+        val r = LinkSanitizer.sanitize("https://example.com/@user/path")
+        assertNotNull(r)
+        assertEquals("https://example.com/@user/path", r!!.displayUrl)
+        assertEquals("example.com", r.host)
+    }
+
+    @Test fun sanitize_stripsUserinfoButKeepsPathAt() {
+        val r = LinkSanitizer.sanitize("https://user:pass@example.com/@user")
+        assertEquals("https://example.com/@user", r!!.displayUrl)
+    }
+
+    @Test fun apkLink_percentEncodedDot() {
+        val r = LinkSanitizer.sanitize("https://example.com/files/app%2eapk")
+        assertTrue(r!!.looksLikeApk)
+        assertTrue(LinkSanitizer.looksLikeApkPath("/files/app.apk/"))
+        assertFalse(LinkSanitizer.looksLikeApkPath("/files/app.apkx"))
+    }
+
+    @Test fun extract_schemelessShortenerOnly() {
+        val links = LinkSanitizer.extractAndSanitize("확인 bit.ly/abc123 그리고 example.com/page")
+        assertEquals(1, links.size)
+        assertTrue(links[0].isShortener)
+        assertEquals("https://bit.ly/abc123", links[0].displayUrl)
+    }
+
+    @Test fun registrableLabel_cases() {
+        assertEquals("example", LinkSanitizer.registrableLabel("example.co.kr"))
+        assertEquals("naver", LinkSanitizer.registrableLabel("mail.naver.com"))
+        assertEquals("boss", LinkSanitizer.registrableLabel("boss.com"))
+    }
 }
