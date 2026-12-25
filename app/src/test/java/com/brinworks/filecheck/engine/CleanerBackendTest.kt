@@ -171,4 +171,46 @@ class CleanerBackendTest {
         assertEquals(1, confirmed.deletedPaths.size)
         assertFalse(confirmed.sentence.isEmpty())
     }
+
+    @Test fun backend_deletePlanRespectsAllowedRoots() {
+        val plan = FileManagerBackend.planDelete(
+            listOf(
+                file("/primary/Download/in.txt", 10),
+                file("/primary/DCIM/out.jpg", 10)
+            ),
+            allowedRoots = listOf("/primary/Download")
+        )
+        assertEquals(1, plan.allowed.size)
+        assertEquals("/primary/Download/in.txt", plan.allowed[0].path)
+        assertEquals(1, plan.blocked.size)
+    }
+
+    @Test fun backend_sortCycleCoversAllOrdersWithLabels() {
+        var sort = FileSort.NAME_ASC
+        val seen = LinkedHashSet<FileSort>()
+        repeat(FileSort.values().size) {
+            seen.add(sort)
+            sort = sort.next()
+        }
+        assertEquals(FileSort.values().toSet(), seen)
+        assertEquals(FileSort.NAME_ASC, sort)
+        assertTrue(FileSort.values().all { it.label.isNotBlank() })
+    }
+
+    @Test fun backend_sortBySizeModifiedAndBytesByKind() {
+        val entries = listOf(
+            file("/sdcard/a.jpg", 10, ageDays = 5),
+            file("/sdcard/b.mp4", 30, ageDays = 1),
+            file("/sdcard/c.pdf", 20, ageDays = 10),
+            file("/sdcard/d.jpg", 5, ageDays = 1)
+        )
+        assertEquals("b.mp4", FileManagerBackend.sort(entries, FileSort.SIZE_DESC)[0].name)
+        assertEquals("d.jpg", FileManagerBackend.sort(entries, FileSort.SIZE_ASC)[0].name)
+        assertEquals("b.mp4", FileManagerBackend.sort(entries, FileSort.MODIFIED_DESC)[0].name)
+        assertEquals("c.pdf", FileManagerBackend.sort(entries, FileSort.MODIFIED_ASC)[0].name)
+        val byKind = FileManagerBackend.bytesByKind(entries)
+        assertEquals(15L, byKind[FileKind.IMAGE])
+        assertEquals(30L, byKind[FileKind.VIDEO])
+        assertEquals(20L, byKind[FileKind.DOCUMENT])
+    }
 }

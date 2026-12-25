@@ -13,7 +13,9 @@ import android.os.StatFs
 import android.os.SystemClock
 import android.provider.Settings
 import android.provider.Telephony
+import android.text.Editable
 import android.text.InputType
+import android.text.TextWatcher
 import android.text.TextUtils
 import android.view.Gravity
 import android.view.View
@@ -27,6 +29,7 @@ import android.widget.ProgressBar
 import android.widget.Spinner
 import android.widget.TextView
 import android.widget.Toast
+import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
@@ -38,12 +41,14 @@ import com.brinworks.filecheck.engine.AiCandidate
 import com.brinworks.filecheck.engine.AppFinding
 import com.brinworks.filecheck.engine.AppJudge
 import com.brinworks.filecheck.engine.AppRecord
+import com.brinworks.filecheck.engine.AppUsageEntry
 import com.brinworks.filecheck.engine.AppReport
 import com.brinworks.filecheck.engine.ApkJudgement
 import com.brinworks.filecheck.engine.AtomicCancellation
 import com.brinworks.filecheck.engine.Ev
 import com.brinworks.filecheck.engine.ExtractedLink
 import com.brinworks.filecheck.engine.FileResult
+import com.brinworks.filecheck.engine.FileSort
 import com.brinworks.filecheck.engine.FileState
 import com.brinworks.filecheck.engine.Issue
 import com.brinworks.filecheck.engine.Limits
@@ -67,6 +72,7 @@ import com.brinworks.filecheck.engine.SignatureSet
 import com.brinworks.filecheck.engine.StepKind
 import com.brinworks.filecheck.engine.StepOutcome
 import com.brinworks.filecheck.engine.Tone
+import com.brinworks.filecheck.engine.UnusedAppHelper
 import com.brinworks.filecheck.engine.formatByteSize
 import com.brinworks.filecheck.engine.formatCount
 import com.brinworks.filecheck.engine.formatDate
@@ -94,6 +100,7 @@ import com.brinworks.filecheck.engine.FileManagerBackend
 import com.brinworks.filecheck.engine.JunkItem
 import com.brinworks.filecheck.engine.JunkScanner
 import com.brinworks.filecheck.platform.SafFileOps
+import com.brinworks.filecheck.platform.UsageStatsSource
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.chip.Chip
 import com.google.android.material.chip.ChipGroup
@@ -244,20 +251,53 @@ class MainActivity : AppCompatActivity() {
     private lateinit var tabCleaner: TextView
     private lateinit var tabAntivirus: TextView
     private lateinit var tabFiles: TextView
+    private lateinit var bottomNav: View
     private var dashThreats = 0
     private var dashCautions = 0
     private var dashScanned = false
+    private var lastScanAt = 0L
 
     // V4 클리너
     private lateinit var btnCleanerPick: MaterialButton
     private lateinit var btnCleanerDelete: MaterialButton
+    private lateinit var btnCleanerSelectAll: TextView
     private lateinit var tvCleanerNote: TextView
     private lateinit var cleanerList: LinearLayout
+    private lateinit var btnCleanerUnused: MaterialButton
+    private lateinit var tvCleanerUnusedNote: TextView
+    private lateinit var cleanerUnusedList: LinearLayout
     private var cleanerTreeUri: Uri? = null
     private var cleanerEntries: List<Pair<FileEntry, String>> = emptyList()
     private val cleanerSelected = mutableSetOf<String>()
     private val cleanerChecks = mutableMapOf<String, CheckBox>()
     private var cleanerBusy = false
+    private var cleanerAllSelected = false
+    private var cleanerUnusedBusy = false
+    private var pendingUsageAccess = false
+    private var pendingUnusedRefresh = false
+
+    // V4 파일 관리
+    private lateinit var filesBrowserBox: View
+    private lateinit var btnFilesBrowse: MaterialButton
+    private lateinit var btnFilesFolder: MaterialButton
+    private lateinit var btnFilesApk: MaterialButton
+    private lateinit var tvFilesPath: TextView
+    private lateinit var btnFilesUp: TextView
+    private lateinit var btnFilesSort: TextView
+    private lateinit var etFilesSearch: EditText
+    private lateinit var tvFilesSummary: TextView
+    private lateinit var btnFilesSelectAll: TextView
+    private lateinit var btnFilesDelete: MaterialButton
+    private lateinit var filesList: LinearLayout
+    private lateinit var tvFilesEmpty: TextView
+    private var filesTreeUri: Uri? = null
+    private val filesDirStack = ArrayDeque<Pair<String, String>>()
+    private var filesNodes: List<Pair<FileEntry, String>> = emptyList()
+    private val filesSelected = mutableSetOf<String>()
+    private var filesSort = FileSort.NAME_ASC
+    private var filesSearchResults = false
+    private var filesBusy = false
+    private var filesSearchJob: Job? = null
 
     private val cleanerTreeLauncher =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
@@ -275,6 +315,29 @@ class MainActivity : AppCompatActivity() {
             }
             cleanerTreeUri = uri
             runCleanerScan(uri)
+        }
+
+    private val filesTreeLauncher =
+        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
+            val uri = res.data?.data
+            if (res.resultCode != RESULT_OK || uri == null) {
+                toast(getString(R.string.files_pick_cancelled))
+                return@registerForActivityResult
+            }
+            try {
+                contentResolver.takePersistableUriPermission(
+                    uri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                )
+            } catch (_: Exception) {
+            }
+            filesTreeUri = uri
+            filesDirStack.clear()
+            filesDirStack.addLast(SafFileOps.treeRootDocId(uri) to SafFileOps.treeRootName(uri))
+            filesSelected.clear()
+            etFilesSearch.setText("")
+            filesBrowserBox.visibility = View.VISIBLE
+            refreshFilesBrowser()
         }
 
     private val apkPicker =
@@ -369,11 +432,35 @@ class MainActivity : AppCompatActivity() {
             }
         }
         btnCleanerDelete.setOnClickListener { confirmCleanerDelete() }
-        findViewById<View>(R.id.btnFilesFolder).setOnClickListener { openFolderPicker() }
-        findViewById<View>(R.id.btnFilesApk).setOnClickListener {
+        btnCleanerSelectAll.setOnClickListener { toggleCleanerSelectAll() }
+        btnCleanerUnused.setOnClickListener { onFindUnusedClicked() }
+        btnFilesBrowse.setOnClickListener { openFilesTreePicker() }
+        btnFilesFolder.setOnClickListener { openFolderPicker() }
+        btnFilesApk.setOnClickListener {
             lastScanMode = ScanMode.APK
             apkPicker.launch(arrayOf("*/*"))
         }
+        btnFilesUp.setOnClickListener { filesGoUp() }
+        btnFilesSort.setOnClickListener { cycleFilesSort() }
+        btnFilesSelectAll.setOnClickListener { toggleFilesSelectAll() }
+        btnFilesDelete.setOnClickListener { confirmFilesDelete() }
+        etFilesSearch.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+            override fun afterTextChanged(s: Editable?) { onFilesSearchChanged(s?.toString().orEmpty()) }
+        })
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                when (currentScreen) {
+                    Screen.CLEANER, Screen.FILES, Screen.START, Screen.RESULT -> showScreen(Screen.DASHBOARD)
+                    Screen.PROGRESS -> cancelScan()
+                    else -> {
+                        isEnabled = false
+                        onBackPressedDispatcher.onBackPressed()
+                    }
+                }
+            }
+        })
         btnExport.setOnClickListener { showExportDialog() }
         tvIncreaseLine.setOnClickListener { if (increases.isNotEmpty()) showIncreasesDialog() }
 
@@ -394,6 +481,11 @@ class MainActivity : AppCompatActivity() {
             applyResultFilter()
         }
         tvResultEmpty.setOnClickListener(null)
+
+        dashScanned = WatchPrefs.scanDone(this)
+        dashThreats = WatchPrefs.lastScanThreats(this)
+        dashCautions = WatchPrefs.lastScanCautions(this)
+        lastScanAt = WatchPrefs.lastScanAt(this)
 
         showScreen(Screen.DASHBOARD)
         refreshWatchUi()
@@ -418,6 +510,17 @@ class MainActivity : AppCompatActivity() {
                 WatchPrefs.setSmsWatchEnabled(this, false)
                 toast(getString(R.string.watch_sms_denied))
             }
+        }
+        if (pendingUsageAccess) {
+            pendingUsageAccess = false
+            if (UsageStatsSource.hasUsageAccess(this)) {
+                runUnusedScan()
+            } else {
+                toast(getString(R.string.cleaner_unused_access_denied))
+            }
+        } else if (pendingUnusedRefresh && currentScreen == Screen.CLEANER && UsageStatsSource.hasUsageAccess(this)) {
+            pendingUnusedRefresh = false
+            runUnusedScan()
         }
         refreshWatchUi()
         if (currentScreen == Screen.DASHBOARD) refreshDashboard()
@@ -497,8 +600,27 @@ class MainActivity : AppCompatActivity() {
         tabFiles = findViewById(R.id.tabFiles)
         btnCleanerPick = findViewById(R.id.btnCleanerPick)
         btnCleanerDelete = findViewById(R.id.btnCleanerDelete)
+        btnCleanerSelectAll = findViewById(R.id.btnCleanerSelectAll)
         tvCleanerNote = findViewById(R.id.tvCleanerNote)
         cleanerList = findViewById(R.id.cleanerList)
+        btnCleanerUnused = findViewById(R.id.btnCleanerUnused)
+        tvCleanerUnusedNote = findViewById(R.id.tvCleanerUnusedNote)
+        cleanerUnusedList = findViewById(R.id.cleanerUnusedList)
+
+        bottomNav = findViewById(R.id.bottomNav)
+        filesBrowserBox = findViewById(R.id.filesBrowserBox)
+        btnFilesBrowse = findViewById(R.id.btnFilesBrowse)
+        btnFilesFolder = findViewById(R.id.btnFilesFolder)
+        btnFilesApk = findViewById(R.id.btnFilesApk)
+        tvFilesPath = findViewById(R.id.tvFilesPath)
+        btnFilesUp = findViewById(R.id.btnFilesUp)
+        btnFilesSort = findViewById(R.id.btnFilesSort)
+        etFilesSearch = findViewById(R.id.etFilesSearch)
+        tvFilesSummary = findViewById(R.id.tvFilesSummary)
+        btnFilesSelectAll = findViewById(R.id.btnFilesSelectAll)
+        btnFilesDelete = findViewById(R.id.btnFilesDelete)
+        filesList = findViewById(R.id.filesList)
+        tvFilesEmpty = findViewById(R.id.tvFilesEmpty)
     }
 
     private fun showScreen(screen: Screen) {
@@ -509,6 +631,7 @@ class MainActivity : AppCompatActivity() {
         sectionStart.visibility = if (screen == Screen.START) View.VISIBLE else View.GONE
         sectionProgress.visibility = if (screen == Screen.PROGRESS) View.VISIBLE else View.GONE
         sectionResult.visibility = if (screen == Screen.RESULT) View.VISIBLE else View.GONE
+        bottomNav.visibility = if (screen == Screen.PROGRESS) View.GONE else View.VISIBLE
         if (screen != Screen.PROGRESS) {
             uiTickerJob?.cancel()
             uiTickerJob = null
@@ -549,10 +672,10 @@ class MainActivity : AppCompatActivity() {
             }
             dashScanned -> {
                 tvDashStatus.text = getString(R.string.dash_status_none)
-                tvDashStatusNote.text = getString(R.string.dash_status_checked_note)
+                tvDashStatusNote.text = getString(R.string.dash_status_checked_note, formatDateTime(lastScanAt))
             }
             else -> {
-                tvDashStatus.text = getString(R.string.dash_status_none)
+                tvDashStatus.text = getString(R.string.dash_status_unscanned)
                 tvDashStatusNote.text = getString(R.string.dash_status_none_note)
             }
         }
@@ -1137,7 +1260,7 @@ class MainActivity : AppCompatActivity() {
             }
             cleanerBusy = false
             if (result == null) {
-                tvCleanerNote.text = getString(R.string.cleaner_pick_cancelled)
+                tvCleanerNote.text = getString(R.string.cleaner_scan_failed)
                 return@launch
             }
             cleanerEntries = result.first
@@ -1147,23 +1270,37 @@ class MainActivity : AppCompatActivity() {
 
     private fun renderCleaner(junk: List<JunkItem>, dups: List<com.brinworks.filecheck.engine.DuplicateGroup>) {
         cleanerList.removeAllViews()
+        cleanerChecks.clear()
+        cleanerSelected.clear()
+        cleanerAllSelected = false
+        btnCleanerSelectAll.visibility = View.GONE
+        btnCleanerSelectAll.text = getString(R.string.cleaner_select_all)
+        btnCleanerDelete.visibility = View.GONE
         val docByPath = cleanerEntries.associate { it.first.path to it.second }
-        val sb = StringBuilder()
         if (junk.isEmpty() && dups.isEmpty()) {
-            tvCleanerNote.text = "정리 후보 파일이 없습니다."
+            tvCleanerNote.text = getString(R.string.cleaner_none_found)
             return
         }
+        val parts = ArrayList<String>()
         if (junk.isNotEmpty()) {
-            sb.append("정리 후보 ${junk.size}개(")
-                .append(ByteFormat.human(junk.sumOf { it.entry.sizeBytes })).append(")")
+            parts.add(
+                getString(
+                    R.string.cleaner_summary_junk,
+                    junk.size,
+                    ByteFormat.human(junk.sumOf { it.entry.sizeBytes })
+                )
+            )
         }
         if (dups.isNotEmpty()) {
-            if (sb.isNotEmpty()) sb.append(" · ")
-            sb.append("중복 ${dups.size}묶음(")
-                .append(ByteFormat.human(dups.sumOf { it.reclaimableBytes })).append(")")
+            parts.add(
+                getString(
+                    R.string.cleaner_summary_dup,
+                    dups.size,
+                    ByteFormat.human(dups.sumOf { it.reclaimableBytes })
+                )
+            )
         }
-        sb.append("을 찾았습니다. 삭제할 항목만 고르시면 됩니다.")
-        tvCleanerNote.text = sb.toString()
+        tvCleanerNote.text = parts.joinToString(" · ") + getString(R.string.cleaner_summary_tail)
 
         if (junk.isNotEmpty()) {
             cleanerList.addView(cleanerHeader(getString(R.string.cleaner_junk_header)))
@@ -1171,6 +1308,12 @@ class MainActivity : AppCompatActivity() {
         }
         if (dups.isNotEmpty()) {
             cleanerList.addView(cleanerHeader(getString(R.string.cleaner_dup_header)))
+            val keepNote = TextView(this)
+            keepNote.text = getString(R.string.cleaner_dup_keep_note)
+            keepNote.textSize = 12f
+            keepNote.setTextColor(ContextCompat.getColor(this, R.color.muted))
+            keepNote.setPadding(0, 0, 0, dpCleaner(4))
+            cleanerList.addView(keepNote)
             for (g in dups) {
                 for (f in g.files) {
                     if (f.path == g.suggestedKeep.path) continue
@@ -1178,6 +1321,7 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         }
+        btnCleanerSelectAll.visibility = View.VISIBLE
         btnCleanerDelete.visibility = View.VISIBLE
         btnCleanerDelete.text = getString(R.string.cleaner_btn_delete)
     }
@@ -1205,6 +1349,10 @@ class MainActivity : AppCompatActivity() {
         cb.setTextColor(ContextCompat.getColor(this, R.color.navy))
         cb.setOnCheckedChangeListener { _, checked ->
             if (checked) cleanerSelected.add(docId) else cleanerSelected.remove(docId)
+            if (!checked && cleanerAllSelected) {
+                cleanerAllSelected = false
+                btnCleanerSelectAll.text = getString(R.string.cleaner_select_all)
+            }
         }
         val sub = TextView(this)
         sub.text = sentence
@@ -1215,6 +1363,16 @@ class MainActivity : AppCompatActivity() {
         row.addView(sub)
         cleanerChecks[docId] = cb
         cleanerList.addView(row)
+    }
+
+    private fun toggleCleanerSelectAll() {
+        if (cleanerChecks.isEmpty()) return
+        cleanerAllSelected = !cleanerAllSelected
+        val target = cleanerAllSelected
+        for (cb in cleanerChecks.values) cb.isChecked = target
+        if (target) cleanerSelected.addAll(cleanerChecks.keys) else cleanerSelected.clear()
+        btnCleanerSelectAll.text =
+            getString(if (target) R.string.cleaner_select_none else R.string.cleaner_select_all)
     }
 
     private fun confirmCleanerDelete() {
@@ -1239,7 +1397,11 @@ class MainActivity : AppCompatActivity() {
         val docByPath = cleanerEntries.associate { it.first.path to it.second }
         scope.launch {
             val sentence = withContext(Dispatchers.IO) {
-                val plan = FileManagerBackend.planDelete(selected, allowedRoots = emptyList(), allowDirectories = false)
+                val plan = FileManagerBackend.planDelete(
+                    selected,
+                    allowedRoots = listOf(SafFileOps.rootPath(treeUri)),
+                    allowDirectories = false
+                )
                 val res = FileManagerBackend.executeDeletePlan(plan, userConfirmed = true) { path ->
                     val doc = docByPath[path] ?: return@executeDeletePlan false
                     SafFileOps.delete(this@MainActivity, treeUri, doc)
@@ -1250,6 +1412,360 @@ class MainActivity : AppCompatActivity() {
             toast(sentence)
             cleanerSelected.clear()
             runCleanerScan(treeUri)
+        }
+    }
+
+    // ---------- V4 미사용 앱 ----------
+
+    private fun onFindUnusedClicked() {
+        if (cleanerUnusedBusy) return
+        if (!UsageStatsSource.hasUsageAccess(this)) {
+            pendingUsageAccess = true
+            AlertDialog.Builder(this)
+                .setTitle(R.string.cleaner_unused_access_title)
+                .setMessage(R.string.cleaner_unused_access_msg)
+                .setPositiveButton(R.string.cleaner_unused_access_open) { _, _ -> openUsageAccessSettings() }
+                .setNegativeButton(R.string.dialog_close) { _, _ -> pendingUsageAccess = false }
+                .show()
+            return
+        }
+        runUnusedScan()
+    }
+
+    private fun openUsageAccessSettings() {
+        try {
+            startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS, Uri.parse("package:$packageName")))
+        } catch (_: Exception) {
+            try {
+                startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
+            } catch (_: Exception) {
+                toast(getString(R.string.cleaner_unused_access_denied))
+            }
+        }
+    }
+
+    private fun runUnusedScan() {
+        if (cleanerUnusedBusy) return
+        cleanerUnusedBusy = true
+        cleanerUnusedList.removeAllViews()
+        tvCleanerUnusedNote.visibility = View.VISIBLE
+        tvCleanerUnusedNote.text = getString(R.string.cleaner_unused_scanning)
+        scope.launch {
+            val found = withContext(Dispatchers.IO) {
+                try {
+                    val entries: List<AppUsageEntry> =
+                        UsageStatsSource.collectAppUsage(this@MainActivity)
+                    UnusedAppHelper.findUnused(entries, System.currentTimeMillis())
+                } catch (_: Exception) {
+                    null
+                }
+            }
+            cleanerUnusedBusy = false
+            if (found == null) {
+                tvCleanerUnusedNote.text = getString(R.string.cleaner_unused_access_denied)
+                return@launch
+            }
+            renderUnusedApps(found)
+        }
+    }
+
+    private fun renderUnusedApps(items: List<com.brinworks.filecheck.engine.UnusedAppItem>) {
+        cleanerUnusedList.removeAllViews()
+        tvCleanerUnusedNote.visibility = View.VISIBLE
+        if (items.isEmpty()) {
+            tvCleanerUnusedNote.text = getString(R.string.cleaner_unused_none)
+            return
+        }
+        tvCleanerUnusedNote.text = getString(R.string.cleaner_unused_summary, items.size)
+        for (item in items) {
+            val row = LinearLayout(this)
+            row.orientation = LinearLayout.VERTICAL
+            row.setPadding(0, dpCleaner(8), 0, dpCleaner(8))
+            val title = TextView(this)
+            title.text = item.app.label
+            title.textSize = 15f
+            title.setTextColor(ContextCompat.getColor(this, R.color.navy))
+            title.setTypeface(null, android.graphics.Typeface.BOLD)
+            val sub = TextView(this)
+            sub.text = getString(
+                R.string.cleaner_unused_item,
+                item.unusedDays.toInt(),
+                if (item.app.installedAtMillis > 0) formatDate(item.app.installedAtMillis) else "-"
+            )
+            sub.textSize = 12f
+            sub.setTextColor(ContextCompat.getColor(this, R.color.muted))
+
+            val btnRow = LinearLayout(this)
+            btnRow.orientation = LinearLayout.HORIZONTAL
+            btnRow.setPadding(0, dpCleaner(4), 0, 0)
+            val btnInfo = smallOutlineButton(getString(R.string.cleaner_unused_btn_info)) {
+                openAppInfo(item.app.packageName)
+            }
+            val btnUninstall = smallOutlineButton(getString(R.string.cleaner_unused_btn_uninstall)) {
+                openUninstall(item.app.packageName)
+            }
+            val lp1 = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            val lp2 = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            lp2.marginStart = dpCleaner(8)
+            btnRow.addView(btnInfo, lp1)
+            btnRow.addView(btnUninstall, lp2)
+
+            row.addView(title)
+            row.addView(sub)
+            row.addView(btnRow)
+            cleanerUnusedList.addView(row)
+        }
+    }
+
+    private fun smallOutlineButton(label: String, onClick: () -> Unit): MaterialButton {
+        return MaterialButton(this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
+            text = label
+            textSize = 13f
+            isAllCaps = false
+            minWidth = 0
+            insetTop = 0
+            insetBottom = 0
+            cornerRadius = dpCleaner(12)
+            setOnClickListener { onClick() }
+        }
+    }
+
+    private fun openAppInfo(pkg: String) {
+        pendingUnusedRefresh = true
+        val spec = UnusedAppHelper.appSettingsIntent(pkg)
+        try {
+            startActivity(Intent(spec.action).setData(Uri.parse(spec.dataUri)))
+        } catch (_: Exception) {
+            toast(getString(R.string.cleaner_unused_uninstall_failed))
+        }
+    }
+
+    private fun openUninstall(pkg: String) {
+        pendingUnusedRefresh = true
+        val spec = UnusedAppHelper.uninstallIntent(pkg)
+        try {
+            startActivity(Intent(spec.action).setData(Uri.parse(spec.dataUri)))
+        } catch (_: Exception) {
+            toast(getString(R.string.cleaner_unused_uninstall_failed))
+            openAppInfo(pkg)
+        }
+    }
+
+    // ---------- V4 파일 관리 ----------
+
+    private fun openFilesTreePicker() {
+        if (filesBusy) return
+        try {
+            filesTreeLauncher.launch(
+                Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).addFlags(
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                        Intent.FLAG_GRANT_WRITE_URI_PERMISSION or
+                        Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION
+                )
+            )
+        } catch (_: Exception) {
+            toast(getString(R.string.files_pick_cancelled))
+        }
+    }
+
+    private fun onFilesSearchChanged(text: String) {
+        if (filesTreeUri == null || filesBrowserBox.visibility != View.VISIBLE) return
+        filesSearchJob?.cancel()
+        filesSearchJob = scope.launch {
+            delay(300)
+            if (etFilesSearch.text.toString().trim() == text.trim()) refreshFilesBrowser()
+        }
+    }
+
+    private fun refreshFilesBrowser() {
+        val tree = filesTreeUri ?: return
+        if (filesDirStack.isEmpty() || filesBusy) return
+        filesBusy = true
+        val dirId = filesDirStack.last().first
+        val query = etFilesSearch.text.toString().trim()
+        val searching = query.isNotEmpty()
+        filesSearchResults = searching
+        scope.launch {
+            val nodes = withContext(Dispatchers.IO) {
+                try {
+                    if (searching) {
+                        SafFileOps.listEntries(this@MainActivity, tree, startDocId = dirId)
+                    } else {
+                        SafFileOps.listChildren(this@MainActivity, tree, dirId)
+                    }
+                } catch (_: Exception) {
+                    null
+                }
+            }
+            filesBusy = false
+            if (nodes == null) {
+                filesNodes = emptyList()
+                renderFiles(searching, query, null)
+                return@launch
+            }
+            filesNodes = nodes
+            val alive = nodes.filter { !it.first.isDirectory }.map { it.second }.toSet()
+            filesSelected.retainAll(alive)
+            renderFiles(searching, query, nodes)
+        }
+    }
+
+    private fun renderFiles(
+        searching: Boolean,
+        query: String,
+        raw: List<Pair<FileEntry, String>>?
+    ) {
+        filesList.removeAllViews()
+        val nodes = raw ?: filesNodes
+        tvFilesPath.text = filesDirStack.joinToString(" › ") { it.second }
+        val canUp = filesDirStack.size > 1
+        btnFilesUp.isEnabled = canUp
+        btnFilesUp.alpha = if (canUp) 1f else 0.35f
+        btnFilesSort.text = getString(R.string.files_sort, filesSort.label)
+
+        val sortedEntries = FileManagerBackend.sort(nodes.map { it.first }, filesSort)
+        val byPath = nodes.associateBy { it.first.path }
+        val sorted = sortedEntries.mapNotNull { byPath[it.path] }
+        val dirs = sorted.count { it.first.isDirectory }
+        val files = sorted.filter { !it.first.isDirectory }
+        val totalBytes = files.sumOf { it.first.sizeBytes }
+        tvFilesSummary.text = if (searching) {
+            getString(R.string.files_summary_search, query, files.size, ByteFormat.human(totalBytes))
+        } else {
+            getString(R.string.files_summary, dirs, files.size, ByteFormat.human(totalBytes))
+        }
+
+        if (sorted.isEmpty()) {
+            tvFilesEmpty.visibility = View.VISIBLE
+            tvFilesEmpty.text = getString(if (searching) R.string.files_empty_search else R.string.files_empty)
+        } else {
+            tvFilesEmpty.visibility = View.GONE
+        }
+
+        for ((entry, docId) in sorted) {
+            if (entry.isDirectory) {
+                val row = TextView(this)
+                row.text = "📁 ${entry.name}"
+                row.textSize = 15f
+                row.setTextColor(ContextCompat.getColor(this, R.color.navy))
+                row.setPadding(dpCleaner(4), dpCleaner(12), dpCleaner(4), dpCleaner(12))
+                row.isClickable = true
+                row.setBackgroundResource(android.R.drawable.list_selector_background)
+                row.setOnClickListener {
+                    filesDirStack.addLast(docId to entry.name)
+                    filesSelected.clear()
+                    etFilesSearch.setText("")
+                    refreshFilesBrowser()
+                }
+                filesList.addView(row)
+            } else {
+                val row = LinearLayout(this)
+                row.orientation = LinearLayout.VERTICAL
+                val cb = CheckBox(this)
+                cb.text = "${entry.name} · ${ByteFormat.human(entry.sizeBytes)}"
+                cb.textSize = 14f
+                cb.setTextColor(ContextCompat.getColor(this, R.color.navy))
+                cb.isChecked = docId in filesSelected
+                cb.setOnCheckedChangeListener { _, checked ->
+                    if (checked) filesSelected.add(docId) else filesSelected.remove(docId)
+                    updateFilesSelectionUi()
+                }
+                val sub = TextView(this)
+                sub.text = getString(
+                    R.string.files_modified,
+                    FileManagerBackend.kindOf(entry).label,
+                    if (entry.modifiedAtMillis > 0) formatDate(entry.modifiedAtMillis) else "-"
+                )
+                sub.textSize = 12f
+                sub.setTextColor(ContextCompat.getColor(this, R.color.muted))
+                sub.setPadding(dpCleaner(32), 0, 0, dpCleaner(4))
+                row.addView(cb)
+                row.addView(sub)
+                filesList.addView(row)
+            }
+        }
+        updateFilesSelectionUi()
+    }
+
+    private fun updateFilesSelectionUi() {
+        val visibleFileIds = filesNodes.filter { !it.first.isDirectory }.map { it.second }.toSet()
+        val allSelected = visibleFileIds.isNotEmpty() && filesSelected.containsAll(visibleFileIds)
+        btnFilesSelectAll.text =
+            getString(if (allSelected) R.string.files_select_none else R.string.files_select_all)
+        btnFilesSelectAll.visibility = if (visibleFileIds.isEmpty()) View.GONE else View.VISIBLE
+        btnFilesDelete.visibility = if (visibleFileIds.isEmpty()) View.GONE else View.VISIBLE
+        btnFilesDelete.text = if (filesSelected.isEmpty()) {
+            getString(R.string.files_delete)
+        } else {
+            getString(R.string.files_delete) + " (${filesSelected.size})"
+        }
+    }
+
+    private fun filesGoUp() {
+        if (filesDirStack.size <= 1) return
+        filesDirStack.removeLast()
+        filesSelected.clear()
+        etFilesSearch.setText("")
+        refreshFilesBrowser()
+    }
+
+    private fun cycleFilesSort() {
+        filesSort = filesSort.next()
+        renderFiles(filesSearchResults, etFilesSearch.text.toString().trim(), filesNodes)
+    }
+
+    private fun toggleFilesSelectAll() {
+        val visible = filesNodes.filter { !it.first.isDirectory }.map { it.second }
+        if (visible.isEmpty()) return
+        if (filesSelected.containsAll(visible)) {
+            filesSelected.removeAll(visible.toSet())
+        } else {
+            filesSelected.addAll(visible)
+        }
+        renderFiles(filesSearchResults, etFilesSearch.text.toString().trim(), filesNodes)
+    }
+
+    private fun confirmFilesDelete() {
+        val tree = filesTreeUri ?: return
+        if (filesSelected.isEmpty()) {
+            toast(getString(R.string.files_none_selected))
+            return
+        }
+        val selected = filesNodes.filter { !it.first.isDirectory && it.second in filesSelected }.map { it.first }
+        if (selected.isEmpty()) {
+            toast(getString(R.string.files_none_selected))
+            return
+        }
+        val total = selected.sumOf { it.sizeBytes }
+        AlertDialog.Builder(this)
+            .setTitle(R.string.files_confirm_title)
+            .setMessage(getString(R.string.files_confirm_msg, selected.size, ByteFormat.human(total)))
+            .setPositiveButton(R.string.cleaner_delete_btn) { _, _ -> executeFilesDelete(tree, selected) }
+            .setNegativeButton(R.string.dialog_close, null)
+            .show()
+    }
+
+    private fun executeFilesDelete(tree: Uri, selected: List<FileEntry>) {
+        if (filesBusy) return
+        filesBusy = true
+        val docByPath = filesNodes.associate { it.first.path to it.second }
+        scope.launch {
+            val sentence = withContext(Dispatchers.IO) {
+                val plan = FileManagerBackend.planDelete(
+                    selected,
+                    allowedRoots = listOf(SafFileOps.rootPath(tree)),
+                    allowDirectories = false
+                )
+                val res = FileManagerBackend.executeDeletePlan(plan, userConfirmed = true) { path ->
+                    val doc = docByPath[path] ?: return@executeDeletePlan false
+                    SafFileOps.delete(this@MainActivity, tree, doc)
+                }
+                res.sentence
+            }
+            filesBusy = false
+            toast(sentence)
+            filesSelected.clear()
+            refreshFilesBrowser()
         }
     }
 
@@ -1509,7 +2025,7 @@ class MainActivity : AppCompatActivity() {
             contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
         } catch (_: Exception) {
         }
-        val isSingle = currentScreen == Screen.START
+        val isSingle = currentScreen == Screen.START || currentScreen == Screen.FILES
         if (isSingle) {
             WatchPrefs.setLastApkUri(this, uri.toString())
             lastScanMode = ScanMode.APK
@@ -1899,6 +2415,8 @@ class MainActivity : AppCompatActivity() {
         dashThreats = totalThreats
         dashCautions = totalCautions
         dashScanned = true
+        lastScanAt = System.currentTimeMillis()
+        WatchPrefs.setLastScan(this, lastScanAt, totalThreats, totalCautions)
         resultHeadline = ResultSummary.headline(totalThreats, incompleteAny)
         val summaryKind = if (list.count { it.executed } > 1) StepKind.APK else dominantKind
         resultSecondary = if (incompleteAny) {

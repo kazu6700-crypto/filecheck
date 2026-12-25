@@ -4,8 +4,6 @@ import android.content.Context
 import android.net.Uri
 import android.provider.DocumentsContract
 import com.brinworks.filecheck.engine.FileEntry
-import com.brinworks.filecheck.platform.FileHashing
-import java.io.FileInputStream
 
 /**
  * V4 클리너·파일 탭에서 쓰는 SAF 기반 파일 열거·해시·삭제 도우미입니다.
@@ -15,19 +13,76 @@ import java.io.FileInputStream
 object SafFileOps {
 
     private const val FLAG_VIRTUAL_DOCUMENT = 0x200
-    private const val FLAG_SUPPORTS_DELETE = 0x40
 
-    /** 폴더 하나를 재귀로 훑어 FileEntry 목록과 문서 id 표를 돌려줍니다. */
+    /** 고른 폴더(트리)의 최상위 문서 id입니다. 예: "primary:Download" */
+    fun treeRootDocId(treeUri: Uri): String = DocumentsContract.getTreeDocumentId(treeUri)
+
+    /** 고른 폴더의 최상위 경로 표기입니다. 예: "/primary/Download" */
+    fun rootPath(treeUri: Uri): String = "/" + treeRootDocId(treeUri).replace(':', '/')
+
+    /** 고른 폴더의 표시 이름입니다. 예: "Download" */
+    fun treeRootName(treeUri: Uri): String {
+        val id = treeRootDocId(treeUri)
+        return id.substringAfter(':', id).substringAfterLast('/').ifBlank { id }
+    }
+
+    /** 폴더 하나의 바로 아래 자식(폴더 포함)을 돌려줍니다. */
+    fun listChildren(
+        context: Context,
+        treeUri: Uri,
+        dirDocId: String
+    ): List<Pair<FileEntry, String>> {
+        val out = ArrayList<Pair<FileEntry, String>>()
+        val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, dirDocId)
+        val projection = arrayOf(
+            DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+            DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+            DocumentsContract.Document.COLUMN_MIME_TYPE,
+            DocumentsContract.Document.COLUMN_SIZE,
+            DocumentsContract.Document.COLUMN_LAST_MODIFIED,
+            DocumentsContract.Document.COLUMN_FLAGS
+        )
+        try {
+            context.contentResolver.query(childrenUri, projection, null, null, null)?.use { c ->
+                while (c.moveToNext()) {
+                    val id = c.getString(0) ?: continue
+                    val name = c.getString(1) ?: continue
+                    val mime = c.getString(2) ?: ""
+                    val size = if (c.isNull(3)) 0L else c.getLong(3)
+                    val modified = if (c.isNull(4)) 0L else c.getLong(4)
+                    val flags = if (c.isNull(5)) 0 else c.getInt(5)
+                    val isDir = mime == DocumentsContract.Document.MIME_TYPE_DIR
+                    if (!isDir && (flags and FLAG_VIRTUAL_DOCUMENT) != 0) continue
+                    out.add(
+                        FileEntry(
+                            path = pathOf(id, name),
+                            name = name,
+                            sizeBytes = size,
+                            modifiedAtMillis = modified,
+                            isDirectory = isDir
+                        ) to id
+                    )
+                }
+            }
+        } catch (_: Exception) {
+            // 읽지 못한 폴더는 빈 목록으로 둡니다.
+        }
+        return out
+    }
+
+    /**
+     * 폴더 하나를 재귀로 훑어 파일(폴더 제외) FileEntry 목록과 문서 id 표를 돌려줍니다.
+     * startDocId를 주면 그 폴더 아래만 훑습니다(파일 탭 검색에 사용).
+     */
     fun listEntries(
         context: Context,
         treeUri: Uri,
-        maxNodes: Int = 3000
+        maxNodes: Int = 3000,
+        startDocId: String = treeRootDocId(treeUri)
     ): List<Pair<FileEntry, String>> {
-        val resolver = context.contentResolver
-        val rootId = DocumentsContract.getTreeDocumentId(treeUri)
         val out = ArrayList<Pair<FileEntry, String>>()
         val queue = ArrayDeque<String>()
-        queue.add(rootId)
+        queue.add(startDocId)
         var visited = 0
         while (queue.isNotEmpty() && visited < maxNodes) {
             val dirId = queue.removeFirst()
@@ -41,7 +96,7 @@ object SafFileOps {
                 DocumentsContract.Document.COLUMN_FLAGS
             )
             try {
-                resolver.query(childrenUri, projection, null, null, null)?.use { c ->
+                context.contentResolver.query(childrenUri, projection, null, null, null)?.use { c ->
                     while (c.moveToNext() && visited < maxNodes) {
                         val id = c.getString(0) ?: continue
                         val name = c.getString(1) ?: continue

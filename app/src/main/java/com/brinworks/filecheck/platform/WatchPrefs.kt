@@ -8,6 +8,10 @@ object WatchPrefs {
     private const val KEY_REALTIME = "realtime_enabled"
     private const val KEY_SMS_WATCH = "sms_link_watch_enabled"
     private const val KEY_LAST_APK_URI = "last_apk_uri"
+    private const val KEY_SCAN_DONE = "last_scan_done"
+    private const val KEY_SCAN_AT = "last_scan_at"
+    private const val KEY_SCAN_THREATS = "last_scan_threats"
+    private const val KEY_SCAN_CAUTIONS = "last_scan_cautions"
 
     private fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
@@ -27,5 +31,23 @@ object WatchPrefs {
 
     fun setLastApkUri(context: Context, uri: String?) {
         prefs(context).edit().putString(KEY_LAST_APK_URI, uri).apply()
+    }
+
+    /** 마지막 검사 결과 요약입니다. 값이 없으면 False입니다. */
+    fun scanDone(context: Context): Boolean = prefs(context).getBoolean(KEY_SCAN_DONE, false)
+
+    fun lastScanAt(context: Context): Long = prefs(context).getLong(KEY_SCAN_AT, 0L)
+
+    fun lastScanThreats(context: Context): Int = prefs(context).getInt(KEY_SCAN_THREATS, 0)
+
+    fun lastScanCautions(context: Context): Int = prefs(context).getInt(KEY_SCAN_CAUTIONS, 0)
+
+    fun setLastScan(context: Context, atMillis: Long, threats: Int, cautions: Int) {
+        prefs(context).edit()
+            .putBoolean(KEY_SCAN_DONE, true)
+            .putLong(KEY_SCAN_AT, atMillis)
+            .putInt(KEY_SCAN_THREATS, threats)
+            .putInt(KEY_SCAN_CAUTIONS, cautions)
+            .apply()
     }
 }

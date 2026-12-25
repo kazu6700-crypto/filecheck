@@ -18,6 +18,11 @@
     <!-- 문자 검사 > 최근 문자 훑기를 사용자가 직접 선택했을 때만 요청하는 권한입니다. -->
     <uses-permission android:name="android.permission.READ_SMS" />
 
+    <!-- 클리너 > 미사용 앱 찾기: 사용자가 ‘사용 정보 접근’을 허용한 경우에만 사용 기록을 기기 안에서 읽습니다. -->
+    <uses-permission
+        android:name="android.permission.PACKAGE_USAGE_STATS"
+        tools:ignore="ProtectedPermissions" />
+
     <application
         android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"

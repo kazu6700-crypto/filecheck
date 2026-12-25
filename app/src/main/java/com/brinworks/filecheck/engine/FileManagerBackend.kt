@@ -10,8 +10,16 @@ package com.brinworks.filecheck.engine
  * 정크·중복 등 사용자가 고른 정리 항목 전용입니다.
  */
 
-enum class FileSort {
-    NAME_ASC, NAME_DESC, SIZE_DESC, SIZE_ASC, MODIFIED_DESC, MODIFIED_ASC
+enum class FileSort(val label: String) {
+    NAME_ASC("이름 ↑"), NAME_DESC("이름 ↓"),
+    SIZE_DESC("크기 ↓"), SIZE_ASC("크기 ↑"),
+    MODIFIED_DESC("수정 최신"), MODIFIED_ASC("수정 오래됨");
+
+    /** 정렬 버튼을 누를 때 다음 기준으로 돌아갑니다. */
+    fun next(): FileSort {
+        val all = values()
+        return all[(ordinal + 1) % all.size]
+    }
 }
 
 enum class FileKind(val label: String) {
