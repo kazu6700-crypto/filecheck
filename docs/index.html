@@ -3,13 +3,17 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>브린가드 · 모바일 시큐리티 (BRINGUARD) V3</title>
+<title>브린가드 · 모바일 시큐리티 (BRINGUARD) V3.1</title>
+<link rel="icon" type="image/png" href="logo.png">
+<link rel="apple-touch-icon" href="logo.png">
 <style>
   :root { --navy:#1F2A44; --navy2:#141C2F; --bg:#F5F6F8; --surface:#FFFFFF; --text:#1B2230; --muted:#5D6675; --line:#E3E6EB; --accent:#8B7CF6; --accent-deep:#5B4BC4; --accent-soft:#ECE8FD; --caution:#8A6A1F; }
   * { box-sizing: border-box; }
   body { margin:0; background:var(--bg); color:var(--text); font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Apple SD Gothic Neo","Malgun Gothic",sans-serif; line-height:1.6; }
   .wrap { max-width:600px; margin:0 auto; padding:44px 22px 64px; }
   .sub { color:var(--muted); font-size:12px; letter-spacing:.1em; }
+  .hero { display:flex; align-items:center; gap:16px; }
+  .logo { flex:0 0 auto; width:96px; height:96px; border-radius:22px; background:#FFFFFF; border:1px solid var(--line); padding:3px; object-fit:contain; }
   h1 { margin:4px 0 0; color:var(--navy); font-size:34px; letter-spacing:-.01em; }
   h1 small { display:inline-block; margin-left:10px; font-size:13px; font-weight:600; color:var(--muted); letter-spacing:.08em; vertical-align:middle; }
   .v2 { display:inline-block; margin-left:8px; padding:2px 8px; background:var(--accent-soft); color:var(--accent-deep); border-radius:999px; font-size:11px; font-weight:700; letter-spacing:.04em; vertical-align:middle; }
@@ -40,15 +44,25 @@
 </head>
 <body>
 <div class="wrap">
-  <div class="sub">모바일 시큐리티 · BRINGUARD</div>
-  <h1>브린가드<small>BRINGUARD</small><span class="v2">V3</span></h1>
+  <header class="hero">
+    <img class="logo" src="logo.png" alt="브린가드 로고" width="96" height="96">
+    <div>
+      <div class="sub">모바일 시큐리티 · BRINGUARD</div>
+      <h1>브린가드<small>BRINGUARD</small><span class="v2">V3.1</span></h1>
+    </div>
+  </header>
   <p class="lead">설치된 어플과 APK 파일의 해시를 알려진 악성코드 목록과 대조하고, 설치 시각·설치 경로·권한을 근거로 보여 드립니다. 파일 내용과 문자 본문은 외부로 보내지 않습니다.</p>
 
-  <a class="btn" href="filecheck.apk">앱 설치 파일 내려받기 (filecheck.apk · V3)</a>
-  <div class="meta">버전 3.0.0 (versionCode 3) · SHA-256: <span id="apkSha">filecheck.apk.sha256 파일 참조</span></div>
+  <a class="btn" href="filecheck.apk">앱 설치 파일 내려받기 (filecheck.apk · V3.1)</a>
+  <div class="meta">버전 3.1.0 (versionCode 4) · SHA-256: <span id="apkSha">filecheck.apk.sha256 파일 참조</span></div>
 
   <div class="card changes">
-    <h2>V3에서 바뀐 점</h2>
+    <h2>V3.1에서 바뀐 점</h2>
+    <ul>
+      <li><b>새 로고를 적용했습니다.</b> 초록 리본 방패와 B 마크, 그 아래 ‘ANTI VIRUS’ 문구가 들어간 승인 로고를 앱 아이콘(원형·스쿼클 마스크 대응)과 이 설치 페이지에 반영했습니다.</li>
+      <li><b>패키지명과 서명은 V3와 같습니다.</b> 기존 브린가드 V3 위에 그대로 덮어 설치됩니다.</li>
+    </ul>
+    <h2 style="margin-top:14px">V3에서 바뀐 점</h2>
     <ul>
       <li><b>이름을 브린가드(BRINGUARD)로 바꿨습니다.</b> 백신온(VACCINE ON) V2에서 이어서 개발합니다.</li>
       <li><b>판정을 3단으로 정리했습니다.</b> 확정은 알려진 악성코드 해시와 일치할 때만입니다. 권한 보유·스토어 밖 설치·민감 권한 조합은 ‘참고’ 근거로만 보여 드립니다.</li>
@@ -148,7 +162,7 @@
     <p class="muted" style="margin-top:8px;font-size:12px">출처: OpenPhish community feed (무료 공개 피드) — 앱에 내장하고 하루 한 번 갱신합니다.</p>
   </div>
 
-  <div class="meta" style="margin-top:26px">브린웍스 BRINWORKS · 패키지 com.brinworks.filecheck · v3.0.0 · Android 8.0 이상(API 26+) · 단위 테스트 107개</div>
+  <div class="meta" style="margin-top:26px">브린웍스 BRINWORKS · 패키지 com.brinworks.filecheck · v3.1.0 · Android 8.0 이상(API 26+) · 단위 테스트 107개</div>
 </div>
 <script>
 (function(){

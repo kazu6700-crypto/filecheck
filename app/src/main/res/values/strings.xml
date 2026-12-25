@@ -4,7 +4,7 @@
     <string name="app_name">브린가드</string>
     <string name="app_name_en">BRINGUARD</string>
     <string name="app_subtitle">모바일 시큐리티</string>
-    <string name="app_version">3.0.0</string>
+    <string name="app_version">3.1.0</string>
 
     <!-- 첫 화면 -->
     <string name="start_headline">폰을 한 번에 확인합니다.</string>

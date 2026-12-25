@@ -1,6 +1,6 @@
 # 브린가드 (BRINGUARD) — 모바일 시큐리티
 
-브린웍스(BRINWORKS) 안드로이드 앱. 패키지명 `com.brinworks.filecheck` · **V3 (versionCode 3, versionName 3.0.0)**. 옛 이름 `백신온 (VACCINE ON)`.
+브린웍스(BRINWORKS) 안드로이드 앱. 패키지명 `com.brinworks.filecheck` · **V3.1 (versionCode 4, versionName 3.1.0)**. 옛 이름 `백신온 (VACCINE ON)`.
 
 - 설치 페이지: https://kazu6700-crypto.github.io/filecheck/
 - APK: https://kazu6700-crypto.github.io/filecheck/filecheck.apk
@@ -14,6 +14,13 @@
 - 표시 이름은 `브린가드`, 부제는 `모바일 시큐리티`, 영문 표기는 `BRINGUARD`.
 - 이 앱은 일반 백신 제품이 아니다. "안전", "감염", "치료" 같은 보장성·공포성 문구를 쓰지 않는다. "알려진 악성코드 해시 N건 대조 · 미탐 가능 있음"을 함께 표시한다.
 - 모든 문구는 `~입니다 / ~습니다` 체.
+
+## V3.1에서 바뀐 점
+
+0. **새 로고 적용** — 승인된 초록 리본 방패+B, 아래 ‘ANTI VIRUS’ 문구 로고(`docs/logo.png`, 원본 `bringuard_logo_big_text.png`)를 앱 런처 아이콘과 설치 페이지에 반영했다.
+   - 어댑티브 아이콘: 흰 배경(`#FFFFFF`) + `mipmap-*dpi/ic_launcher_foreground.png`(108dp 캔버스). 로고 내용 높이 52dp(48.1%)로 배치해 66dp 안전원·72dp 원형/스쿼클/라운드 사각 마스크에서 방패 꼭대기와 ‘ANTI VIRUS’ 글자가 잘리지 않는다.
+   - 레거시 아이콘: `ic_launcher.png`(흰 사각) · `ic_launcher_round.png`(흰 원, 원 밖 투명), 내용 68%.
+   - 패키지명·앱 이름(`브린가드`)·서명 키(`debug.keystore`, SHA-256 `d9eb63cd…2466`)는 V3와 같은 그대로라 V3 위에 덮어 설치된다.
 
 ## V3에서 바뀐 점
 
