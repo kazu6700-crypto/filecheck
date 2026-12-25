@@ -2,7 +2,7 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:background="@color/surface"
+    android:background="?attr/g_surface"
     android:orientation="vertical">
 
     <LinearLayout
@@ -36,7 +36,7 @@
                 android:layout_height="wrap_content"
                 android:ellipsize="end"
                 android:maxLines="2"
-                android:textColor="@color/text_primary"
+                android:textColor="?attr/g_text_primary"
                 android:textSize="15sp"
                 android:textStyle="bold" />
 
@@ -47,7 +47,7 @@
                 android:layout_marginTop="2dp"
                 android:ellipsize="end"
                 android:maxLines="2"
-                android:textColor="@color/muted"
+                android:textColor="?attr/g_muted"
                 android:textSize="12sp" />
 
             <TextView
@@ -56,7 +56,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="4dp"
                 android:lineSpacingMultiplier="1.18"
-                android:textColor="@color/text_primary"
+                android:textColor="?attr/g_text_primary"
                 android:textSize="13sp" />
         </LinearLayout>
 
@@ -67,7 +67,7 @@
             android:layout_marginStart="8dp"
             android:layout_marginTop="2dp"
             android:text="▸"
-            android:textColor="@color/muted"
+            android:textColor="?attr/g_muted"
             android:textSize="14sp" />
     </LinearLayout>
 
@@ -79,12 +79,12 @@
         android:paddingStart="36dp"
         android:paddingEnd="16dp"
         android:paddingBottom="12dp"
-        android:textColor="@color/muted"
+        android:textColor="?attr/g_muted"
         android:textSize="13sp"
         android:visibility="gone" />
 
     <View
         android:layout_width="match_parent"
         android:layout_height="1dp"
-        android:background="@color/divider" />
+        android:background="?attr/g_divider" />
 </LinearLayout>

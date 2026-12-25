@@ -61,13 +61,14 @@ class ResultAdapter : RecyclerView.Adapter<ResultAdapter.VH>() {
         holder.tvSubtitle.visibility = if (item.subtitle.isBlank()) View.GONE else View.VISIBLE
         holder.tvVerdict.text = item.verdictShort
 
-        val colorRes = when (item.category) {
-            ResultCategory.THREAT -> R.color.navy
-            ResultCategory.CAUTION -> R.color.caution
-            ResultCategory.INFO -> R.color.accent
-            ResultCategory.NORMAL -> R.color.dot_idle
+        val colors = ThemeColorsProvider.of(ctx)
+        val color = when (item.category) {
+            ResultCategory.THREAT -> colors.navy
+            ResultCategory.CAUTION -> colors.caution
+            ResultCategory.INFO -> colors.accent
+            ResultCategory.NORMAL -> colors.dotIdle
         }
-        holder.dot.backgroundTintList = ColorStateList.valueOf(ContextCompat.getColor(ctx, colorRes))
+        holder.dot.backgroundTintList = ColorStateList.valueOf(color)
 
         val isOpen = expanded.contains(item.id)
         holder.tvDetails.visibility = if (isOpen) View.VISIBLE else View.GONE

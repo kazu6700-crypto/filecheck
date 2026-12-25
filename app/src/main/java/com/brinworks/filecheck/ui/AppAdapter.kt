@@ -46,8 +46,9 @@ class AppAdapter(private val onClick: (AppFinding) -> Unit) :
         } else {
             a.evidence.joinToString("\n") { "· ${it.text}" }
         }
-        val colorRes = if (a.flagged) R.color.accent_amber else R.color.dot_idle
-        holder.dot.backgroundTintList = ColorStateList.valueOf(ContextCompat.getColor(ctx, colorRes))
+        val colors = ThemeColorsProvider.of(ctx)
+        val color = if (a.flagged) colors.caution else colors.dotIdle
+        holder.dot.backgroundTintList = ColorStateList.valueOf(color)
         holder.itemView.setOnClickListener { onClick(a) }
     }
 }

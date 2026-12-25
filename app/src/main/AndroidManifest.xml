@@ -5,6 +5,10 @@
     <!-- 시그니처·피싱 목록(HTTPS) 받기와 선택한 AI 판정 호출에만 사용합니다. 파일·문자 내용을 외부로 보내지 않습니다. -->
     <uses-permission android:name="android.permission.INTERNET" />
 
+    <!-- V5: 홈 화면의 Wi-Fi 암호화 점검에만 쓰는 일반 권한입니다. 위치 권한을 새로 요청하지 않으며 VPN은 제공하지 않습니다. -->
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+
     <!-- 설치된 앱 목록·요청 권한·서명·설치 출처를 PackageManager로 조회하기 위한 권한입니다. -->
     <uses-permission
         android:name="android.permission.QUERY_ALL_PACKAGES"

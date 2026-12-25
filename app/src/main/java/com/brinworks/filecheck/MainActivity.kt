@@ -1,6 +1,8 @@
 package com.brinworks.filecheck
 
 import android.Manifest
+import android.animation.ObjectAnimator
+import android.animation.PropertyValuesHolder
 import android.animation.ValueAnimator
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -20,12 +22,16 @@ import android.text.TextUtils
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.view.animation.AccelerateDecelerateInterpolator
 import android.view.animation.DecelerateInterpolator
 import android.widget.ArrayAdapter
 import android.widget.CheckBox
 import android.widget.EditText
+import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ProgressBar
+import android.widget.ScrollView
 import android.widget.Spinner
 import android.widget.TextView
 import android.widget.Toast
@@ -37,6 +43,9 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import com.brinworks.filecheck.engine.ActivityEvent
+import com.brinworks.filecheck.engine.ActivityKind
+import com.brinworks.filecheck.engine.ActivityTimeline
 import com.brinworks.filecheck.engine.AiCandidate
 import com.brinworks.filecheck.engine.AppFinding
 import com.brinworks.filecheck.engine.AppJudge
@@ -48,6 +57,18 @@ import com.brinworks.filecheck.engine.AtomicCancellation
 import com.brinworks.filecheck.engine.Ev
 import com.brinworks.filecheck.engine.ExtractedLink
 import com.brinworks.filecheck.engine.FileResult
+import com.brinworks.filecheck.engine.GuardianCharacter
+import com.brinworks.filecheck.engine.GuardianHomeState
+import com.brinworks.filecheck.engine.GuardianMessages
+import com.brinworks.filecheck.engine.GuardianProfile
+import com.brinworks.filecheck.engine.GuardianTheme
+import com.brinworks.filecheck.engine.ProtectionMedal
+import com.brinworks.filecheck.engine.ProtectionState
+import com.brinworks.filecheck.engine.ScanTrendAggregator
+import com.brinworks.filecheck.engine.WifiAssessment
+import com.brinworks.filecheck.engine.WifiSecurityEvaluator
+import com.brinworks.filecheck.engine.WifiSnapshot
+import com.brinworks.filecheck.engine.WifiTransport
 import com.brinworks.filecheck.engine.FileSort
 import com.brinworks.filecheck.engine.FileState
 import com.brinworks.filecheck.engine.Issue
@@ -81,7 +102,9 @@ import com.brinworks.filecheck.engine.title
 import com.brinworks.filecheck.platform.AiAdvisor
 import com.brinworks.filecheck.platform.ApkFileInspector
 import com.brinworks.filecheck.platform.AppInventory
+import com.brinworks.filecheck.platform.CharacterPrefs
 import com.brinworks.filecheck.platform.FileHashing
+import com.brinworks.filecheck.platform.GuardianHistoryStore
 import com.brinworks.filecheck.platform.LinkCheckService
 import com.brinworks.filecheck.platform.Notifications
 import com.brinworks.filecheck.platform.PermissionStore
@@ -89,10 +112,15 @@ import com.brinworks.filecheck.platform.PhishingRepository
 import com.brinworks.filecheck.platform.RealtimeWatchService
 import com.brinworks.filecheck.platform.SafSource
 import com.brinworks.filecheck.platform.SignatureRepository
+import com.brinworks.filecheck.platform.ThemePrefs
 import com.brinworks.filecheck.platform.WatchPrefs
+import com.brinworks.filecheck.platform.WifiSecuritySource
 import com.brinworks.filecheck.ui.Anim
 import com.brinworks.filecheck.ui.Labels as UiLabels
 import com.brinworks.filecheck.ui.ResultAdapter
+import com.brinworks.filecheck.ui.ScanTrendView
+import com.brinworks.filecheck.ui.ThemeColors
+import com.brinworks.filecheck.ui.ThemeColorsProvider
 import com.brinworks.filecheck.engine.ByteFormat
 import com.brinworks.filecheck.engine.DuplicateFinder
 import com.brinworks.filecheck.engine.FileEntry
@@ -237,16 +265,11 @@ class MainActivity : AppCompatActivity() {
     private lateinit var sectionDashboard: View
     private lateinit var sectionCleaner: View
     private lateinit var sectionFiles: View
-    private lateinit var tvDashStatus: TextView
-    private lateinit var tvDashStatusNote: TextView
     private lateinit var tvDashStoragePct: TextView
     private lateinit var tvDashStorageFree: TextView
     private lateinit var tvDashStorageTotal: TextView
     private lateinit var progressStorage: ProgressBar
     private lateinit var btnDashScan: MaterialButton
-    private lateinit var cardCleaner: View
-    private lateinit var cardAntivirus: View
-    private lateinit var cardFiles: View
     private lateinit var tabHome: TextView
     private lateinit var tabCleaner: TextView
     private lateinit var tabAntivirus: TextView
@@ -256,6 +279,53 @@ class MainActivity : AppCompatActivity() {
     private var dashCautions = 0
     private var dashScanned = false
     private var lastScanAt = 0L
+
+    // V5 가디언 홈(Phone Guardian × Avast) · 치료 애니메이션 · 가디언 설정
+    private lateinit var btnCharacterQuick: TextView
+    private lateinit var statusPill: View
+    private lateinit var tvPillMark: TextView
+    private lateinit var tvPillTitle: TextView
+    private lateinit var tvPillWifi: TextView
+    private lateinit var tvPillCipher: TextView
+    private lateinit var tvSpeechBubble: TextView
+    private lateinit var heroCard: View
+    private lateinit var ivHero: ImageView
+    private lateinit var tvHeroBadge: TextView
+    private lateinit var tileScan: View
+    private lateinit var tvTileScanStatus: TextView
+    private lateinit var tileSms: View
+    private lateinit var switchTileSms: MaterialSwitch
+    private lateinit var tvTileSmsStatus: TextView
+    private lateinit var tileWifi: View
+    private lateinit var tvTileWifiStatus: TextView
+    private lateinit var tileCleaner: View
+    private lateinit var tvTileCleanerStatus: TextView
+    private lateinit var tvMedalTier: TextView
+    private lateinit var tvMedalSymbol: TextView
+    private lateinit var tvMedalProgress: TextView
+    private lateinit var tvMedalNext: TextView
+    private lateinit var progressMedal: ProgressBar
+    private lateinit var tvTrendSummary: TextView
+    private lateinit var scanTrendView: ScanTrendView
+    private lateinit var timelineBox: LinearLayout
+    private lateinit var ivProgressBadge: ImageView
+    private lateinit var viewHealGlow: View
+    private lateinit var tvProgressHeal: TextView
+    private var palette: ThemeColors? = null
+    private var lastWifiAssessment: WifiAssessment? = null
+    private var pendingSmsWarning: SmsWarning? = null
+    private var healFound = false
+    private var healFloat: ObjectAnimator? = null
+    private var healGlowPulse: ObjectAnimator? = null
+
+    /** 위험한 문자 링크 경고 대화상자에 넘기는 값. */
+    private data class SmsWarning(
+        val host: String,
+        val path: String,
+        val type: String,
+        val basis: String,
+        val reason: String
+    )
 
     // V4 클리너
     private lateinit var btnCleanerPick: MaterialButton
@@ -379,8 +449,11 @@ class MainActivity : AppCompatActivity() {
         }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        // V5: 고른 테마(기본 민트 · 다크 네이비 · 오렌지 · 스카이 블루)를 화면 구성 전에 적용합니다.
+        setTheme(ThemePrefs.themeRes(this))
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
+        palette = null
         bindViews()
         repository = SignatureRepository(applicationContext)
         phishingRepository = PhishingRepository(applicationContext)
@@ -393,6 +466,7 @@ class MainActivity : AppCompatActivity() {
         rvResults.adapter = resultAdapter
 
         btnSettings.setOnClickListener { showSettingsDialog() }
+        btnCharacterQuick.setOnClickListener { showGuardianSettingsDialog() }
         btnFullScan.setOnClickListener { startFullScan() }
         btnAppScan.setOnClickListener { startAppScan() }
         btnApkScan.setOnClickListener {
@@ -410,9 +484,15 @@ class MainActivity : AppCompatActivity() {
             refreshWatchUi()
         }
         btnDashScan.setOnClickListener { startFullScan() }
-        cardCleaner.setOnClickListener { showScreen(Screen.CLEANER) }
-        cardAntivirus.setOnClickListener { showScreen(Screen.START) }
-        cardFiles.setOnClickListener { showScreen(Screen.FILES) }
+        tileCleaner.setOnClickListener { showScreen(Screen.CLEANER) }
+        tileScan.setOnClickListener { showScreen(Screen.START) }
+        tileSms.setOnClickListener { showScreen(Screen.START) }
+        tileWifi.setOnClickListener { runWifiCheck() }
+        switchTileSms.setOnCheckedChangeListener { _, checked ->
+            if (!suppressWatchToggle) onSmsToggled(checked)
+        }
+        tvMedalProgress.setOnClickListener { }
+        tvMedalNext.setOnClickListener { }
         tabHome.setOnClickListener { showScreen(Screen.DASHBOARD) }
         tabCleaner.setOnClickListener { showScreen(Screen.CLEANER) }
         tabAntivirus.setOnClickListener { showScreen(Screen.START) }
@@ -529,6 +609,7 @@ class MainActivity : AppCompatActivity() {
     override fun onDestroy() {
         scanJob?.cancel()
         uiTickerJob?.cancel()
+        if (::ivProgressBadge.isInitialized) stopHealAnimation()
         scope.cancel()
         super.onDestroy()
     }
@@ -584,16 +665,41 @@ class MainActivity : AppCompatActivity() {
         sectionDashboard = findViewById(R.id.sectionDashboard)
         sectionCleaner = findViewById(R.id.sectionCleaner)
         sectionFiles = findViewById(R.id.sectionFiles)
-        tvDashStatus = findViewById(R.id.tvDashStatus)
-        tvDashStatusNote = findViewById(R.id.tvDashStatusNote)
         tvDashStoragePct = findViewById(R.id.tvDashStoragePct)
         tvDashStorageFree = findViewById(R.id.tvDashStorageFree)
         tvDashStorageTotal = findViewById(R.id.tvDashStorageTotal)
         progressStorage = findViewById(R.id.progressStorage)
         btnDashScan = findViewById(R.id.btnDashScan)
-        cardCleaner = findViewById(R.id.cardCleaner)
-        cardAntivirus = findViewById(R.id.cardAntivirus)
-        cardFiles = findViewById(R.id.cardFiles)
+        btnCharacterQuick = findViewById(R.id.btnCharacterQuick)
+        statusPill = findViewById(R.id.statusPill)
+        tvPillMark = findViewById(R.id.tvPillMark)
+        tvPillTitle = findViewById(R.id.tvPillTitle)
+        tvPillWifi = findViewById(R.id.tvPillWifi)
+        tvPillCipher = findViewById(R.id.tvPillCipher)
+        tvSpeechBubble = findViewById(R.id.tvSpeechBubble)
+        heroCard = findViewById(R.id.heroCard)
+        ivHero = findViewById(R.id.ivHero)
+        tvHeroBadge = findViewById(R.id.tvHeroBadge)
+        tileScan = findViewById(R.id.tileScan)
+        tvTileScanStatus = findViewById(R.id.tvTileScanStatus)
+        tileSms = findViewById(R.id.tileSms)
+        switchTileSms = findViewById(R.id.switchTileSms)
+        tvTileSmsStatus = findViewById(R.id.tvTileSmsStatus)
+        tileWifi = findViewById(R.id.tileWifi)
+        tvTileWifiStatus = findViewById(R.id.tvTileWifiStatus)
+        tileCleaner = findViewById(R.id.tileCleaner)
+        tvTileCleanerStatus = findViewById(R.id.tvTileCleanerStatus)
+        tvMedalTier = findViewById(R.id.tvMedalTier)
+        tvMedalSymbol = findViewById(R.id.tvMedalSymbol)
+        tvMedalProgress = findViewById(R.id.tvMedalProgress)
+        tvMedalNext = findViewById(R.id.tvMedalNext)
+        progressMedal = findViewById(R.id.progressMedal)
+        tvTrendSummary = findViewById(R.id.tvTrendSummary)
+        scanTrendView = findViewById(R.id.scanTrendView)
+        timelineBox = findViewById(R.id.timelineBox)
+        ivProgressBadge = findViewById(R.id.ivProgressBadge)
+        viewHealGlow = findViewById(R.id.viewHealGlow)
+        tvProgressHeal = findViewById(R.id.tvProgressHeal)
         tabHome = findViewById(R.id.tabHome)
         tabCleaner = findViewById(R.id.tabCleaner)
         tabAntivirus = findViewById(R.id.tabAntivirus)
@@ -623,6 +729,8 @@ class MainActivity : AppCompatActivity() {
         tvFilesEmpty = findViewById(R.id.tvFilesEmpty)
     }
 
+    private fun pal(): ThemeColors = palette ?: ThemeColorsProvider.of(this).also { palette = it }
+
     private fun showScreen(screen: Screen) {
         currentScreen = screen
         sectionDashboard.visibility = if (screen == Screen.DASHBOARD) View.VISIBLE else View.GONE
@@ -635,6 +743,7 @@ class MainActivity : AppCompatActivity() {
         if (screen != Screen.PROGRESS) {
             uiTickerJob?.cancel()
             uiTickerJob = null
+            if (::ivProgressBadge.isInitialized) stopHealAnimation()
         }
         highlightTab(screen)
         if (screen == Screen.DASHBOARD) refreshDashboard()
@@ -649,35 +758,250 @@ class MainActivity : AppCompatActivity() {
             else -> -1
         }
         val tabs = listOf(tabHome, tabCleaner, tabAntivirus, tabFiles)
+        val c = pal()
         tabs.forEachIndexed { i, tv ->
-            tv.setTextColor(ContextCompat.getColor(this, if (i == active) R.color.navy else R.color.muted))
+            tv.setTextColor(if (i == active) c.accent else c.muted)
             tv.setTypeface(null, if (i == active) android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL)
         }
     }
 
+    // ---------- V5 가디언 홈 ----------
+
     private fun refreshDashboard() {
+        refreshWifiState(manual = false)
+        updateGuardianHero()
         updateDashStatus()
         updateStorageGauge()
+        updateMedalCard()
+        updateTrendCard()
+        renderTimeline()
+    }
+
+    private fun updateGuardianHero() {
+        val character = CharacterPrefs.character(this)
+        val isChani = character == GuardianCharacter.MALE_CHANI
+        ivHero.setImageResource(if (isChani) R.drawable.guardian_chani_dog else R.drawable.guardian_rani_dog)
+        ivHero.contentDescription = getString(if (isChani) R.string.hero_chani_desc else R.string.hero_rani_desc)
+        btnCharacterQuick.text = character.optionLabel
+    }
+
+    /** 기기에서 읽은 실제 Wi-Fi 연결 정보로 점검 결과를 갱신합니다. VPN 보호를 주장하지 않습니다. */
+    private fun refreshWifiState(manual: Boolean) {
+        val assessment = WifiSecurityEvaluator.assess(WifiSecuritySource.snapshot(this))
+        lastWifiAssessment = assessment
+        if (::tvTileWifiStatus.isInitialized) tvTileWifiStatus.text = assessment.shortLabel
+        if (manual) {
+            val now = System.currentTimeMillis()
+            GuardianHistoryStore.setLastWifiCheck(this, assessment.headline, now)
+            GuardianHistoryStore.addEvent(
+                this,
+                ActivityEvent(
+                    now,
+                    ActivityKind.WIFI,
+                    "Wi-Fi 암호화 점검",
+                    "${assessment.networkName} · ${assessment.headline}"
+                )
+            )
+            toast(getString(R.string.wifi_check_toast, assessment.networkName, assessment.headline))
+        }
+    }
+
+    private fun runWifiCheck() {
+        refreshWifiState(manual = true)
+        updateDashStatus()
+        renderTimeline()
     }
 
     private fun updateDashStatus() {
-        when {
-            dashThreats > 0 -> {
-                tvDashStatus.text = getString(R.string.dash_status_threat, dashThreats)
-                tvDashStatusNote.text = getString(R.string.dash_status_threat_note)
+        val character = CharacterPrefs.character(this)
+        val wifi = lastWifiAssessment ?: WifiSecurityEvaluator.assess(WifiSnapshot(WifiTransport.OFFLINE))
+        val lastLabel = if (lastScanAt > 0L) formatDateTime(lastScanAt) else "-"
+        val copy = GuardianMessages.homeCopy(
+            GuardianHomeState(character, dashScanned, dashThreats, dashCautions, wifi, smsAlert = false),
+            lastLabel
+        )
+        val c = pal()
+        val isDarkTheme = ThemeColorsProvider.readableOn(c.bg) == android.graphics.Color.WHITE
+        val pillBg = when (copy.state) {
+            ProtectionState.PROTECTED -> c.accent
+            ProtectionState.CAUTION -> if (isDarkTheme) c.caution else 0xFFB86A0B.toInt()
+            ProtectionState.NEEDS_SCAN -> if (isDarkTheme) 0xFF2A425E.toInt() else 0xFF5E7186.toInt()
+        }
+        val onPill = ThemeColorsProvider.readableOn(pillBg)
+        statusPill.backgroundTintList = ColorStateList.valueOf(pillBg)
+        tvPillTitle.setTextColor(onPill)
+        tvPillWifi.setTextColor(ThemeColorsProvider.withAlpha(onPill, 0xD9))
+        tvPillMark.setTextColor(onPill)
+        tvPillTitle.text = copy.pillTitle
+        tvPillWifi.text = copy.pillWifiLine
+        tvPillCipher.text = wifi.headline
+        tvSpeechBubble.text = copy.speech
+        tvHeroBadge.text = copy.heroBadge
+
+        tvTileScanStatus.text = when {
+            !dashScanned -> getString(R.string.tile_scan_never)
+            dashThreats + dashCautions > 0 -> getString(R.string.tile_scan_result, dashThreats, dashCautions)
+            else -> getString(R.string.tile_scan_done, formatDateTime(lastScanAt))
+        }
+        tvTileWifiStatus.text = wifi.shortLabel
+    }
+
+    private fun updateMedalCard() {
+        val history = GuardianHistoryStore.load(this)
+        val days = ProtectionMedal.daysBetween(history.firstScanAtMillis, System.currentTimeMillis())
+        val medal = ProtectionMedal.evaluate(history.totalScans, days)
+        tvMedalTier.text = medal.tier.label
+        tvMedalSymbol.text = medal.tier.symbol
+        tvMedalProgress.text = medal.progressLine
+        tvMedalNext.text = medal.nextLine
+        progressMedal.progress = (medal.fraction * 1000f).toInt().coerceIn(0, 1000)
+    }
+
+    private fun updateTrendCard() {
+        val history = GuardianHistoryStore.load(this)
+        val today = ScanTrendAggregator.epochDayOf(System.currentTimeMillis())
+        val trend = ScanTrendAggregator.aggregate(history.daily, today)
+        scanTrendView.setEmptyHint(getString(R.string.trend_empty_hint))
+        scanTrendView.setTrend(trend, pal())
+        tvTrendSummary.text = getString(R.string.trend_summary, trend.totalScans, trend.totalDetections)
+    }
+
+    private fun renderTimeline() {
+        timelineBox.removeAllViews()
+        val events = ActivityTimeline.todayEvents(GuardianHistoryStore.load(this), System.currentTimeMillis())
+        if (events.isEmpty()) {
+            addTimelineEmptyRow()
+            return
+        }
+        for (e in events.take(8)) timelineBox.addView(buildTimelineRow(e))
+        if (events.size > 8) {
+            val more = TextView(this).apply {
+                text = getString(R.string.timeline_more, events.size - 8)
+                textSize = 11f
+                setTextColor(pal().muted)
+                setPadding(0, dp(6), 0, 0)
             }
-            dashCautions > 0 -> {
-                tvDashStatus.text = getString(R.string.dash_status_caution, dashCautions)
-                tvDashStatusNote.text = getString(R.string.dash_status_caution_note)
+            timelineBox.addView(more)
+        }
+    }
+
+    private fun addTimelineEmptyRow() {
+        val c = pal()
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, dp(4), 0, dp(4))
+        }
+        val iv = ImageView(this).apply {
+            setImageResource(R.drawable.guardian_robot_dog_badge)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            contentDescription = getString(R.string.heal_badge_desc)
+        }
+        row.addView(iv, LinearLayout.LayoutParams(dp(56), dp(56)))
+        val tv = TextView(this).apply {
+            text = ActivityTimeline.emptyMessage()
+            textSize = 12f
+            setTextColor(c.muted)
+            setLineSpacing(0f, 1.2f)
+            setPadding(dp(8), 0, 0, 0)
+        }
+        row.addView(tv, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        timelineBox.addView(row)
+    }
+
+    private fun buildTimelineRow(e: ActivityEvent): View {
+        val c = pal()
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            isBaselineAligned = false
+        }
+        val time = TextView(this).apply {
+            text = ActivityTimeline.timeLabel(e.atMillis)
+            textSize = 11f
+            setTextColor(c.muted)
+            setPadding(0, dp(4), 0, 0)
+        }
+        row.addView(time, LinearLayout.LayoutParams(dp(38), LinearLayout.LayoutParams.WRAP_CONTENT))
+        val rail = FrameLayout(this)
+        val line = View(this).apply {
+            setBackgroundResource(R.drawable.bg_timeline_line)
+            layoutParams = FrameLayout.LayoutParams(dp(2), FrameLayout.LayoutParams.MATCH_PARENT, Gravity.CENTER_HORIZONTAL)
+        }
+        rail.addView(line)
+        val dot = View(this).apply {
+            setBackgroundResource(R.drawable.bg_timeline_dot)
+            layoutParams = FrameLayout.LayoutParams(dp(10), dp(10), Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply {
+                topMargin = dp(7)
             }
-            dashScanned -> {
-                tvDashStatus.text = getString(R.string.dash_status_none)
-                tvDashStatusNote.text = getString(R.string.dash_status_checked_note, formatDateTime(lastScanAt))
+        }
+        rail.addView(dot)
+        row.addView(rail, LinearLayout.LayoutParams(dp(16), LinearLayout.LayoutParams.MATCH_PARENT))
+        val textCol = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(8), dp(1), 0, dp(8))
+        }
+        val title = TextView(this).apply {
+            text = "[${e.kind.label}] ${e.title}"
+            textSize = 13f
+            setTextColor(c.navy)
+            setTypeface(typeface, android.graphics.Typeface.BOLD)
+        }
+        textCol.addView(title)
+        if (e.detail.isNotBlank()) {
+            val detail = TextView(this).apply {
+                text = e.detail
+                textSize = 11f
+                setTextColor(c.muted)
+                setLineSpacing(0f, 1.15f)
             }
-            else -> {
-                tvDashStatus.text = getString(R.string.dash_status_unscanned)
-                tvDashStatusNote.text = getString(R.string.dash_status_none_note)
-            }
+            textCol.addView(detail)
+        }
+        row.addView(textCol, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        return row
+    }
+
+    /** 검사 중 로봇 가디언 배지가 둥실 떠오르며 빛나는 애니메이션입니다. */
+    private fun startHealAnimation() {
+        stopHealAnimation()
+        healFound = false
+        tvProgressHeal.text = GuardianMessages.HEAL_SCANNING
+        ivProgressBadge.alpha = 0f
+        ivProgressBadge.translationY = 0f
+        ivProgressBadge.animate().alpha(1f).setDuration(220).start()
+        healFloat = ObjectAnimator.ofFloat(ivProgressBadge, View.TRANSLATION_Y, 0f, -dp(8).toFloat()).apply {
+            duration = 1400L
+            repeatCount = ValueAnimator.INFINITE
+            repeatMode = ValueAnimator.REVERSE
+            interpolator = AccelerateDecelerateInterpolator()
+            start()
+        }
+        healGlowPulse = ObjectAnimator.ofPropertyValuesHolder(
+            viewHealGlow,
+            PropertyValuesHolder.ofFloat(View.SCALE_X, 0.88f, 1.15f),
+            PropertyValuesHolder.ofFloat(View.SCALE_Y, 0.88f, 1.15f),
+            PropertyValuesHolder.ofFloat(View.ALPHA, 0.18f, 0.45f)
+        ).apply {
+            duration = 1400L
+            repeatCount = ValueAnimator.INFINITE
+            repeatMode = ValueAnimator.REVERSE
+            interpolator = AccelerateDecelerateInterpolator()
+            start()
+        }
+    }
+
+    private fun stopHealAnimation() {
+        healFloat?.cancel()
+        healFloat = null
+        healGlowPulse?.cancel()
+        healGlowPulse = null
+        if (::ivProgressBadge.isInitialized) {
+            ivProgressBadge.animate().cancel()
+            ivProgressBadge.translationY = 0f
+        }
+        if (::viewHealGlow.isInitialized) {
+            viewHealGlow.scaleX = 1f
+            viewHealGlow.scaleY = 1f
+            viewHealGlow.alpha = 0.22f
         }
     }
 
@@ -692,6 +1016,7 @@ class MainActivity : AppCompatActivity() {
             tvDashStoragePct.text = "$pct%"
             tvDashStorageTotal.text = getString(R.string.dash_storage_total, formatByteSize(total), formatByteSize(used))
             progressStorage.progress = (pct * 10).coerceIn(0, 1000)
+            tvTileCleanerStatus.text = getString(R.string.tile_cleaner_status, formatByteSize(free), pct)
         } catch (_: Exception) {
             tvDashStorageFree.text = getString(R.string.dash_storage_loading)
         }
@@ -712,10 +1037,12 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showLinkVerdictDialog(host: String, path: String, type: String, basis: String, reason: String) {
+        if (type == LinkVerdictType.LISTED.name || type == LinkVerdictType.AI_CAUTION.name) {
+            showSmsRiskWarningDialog(SmsWarning(host, path, type, basis, reason))
+            return
+        }
         val display = if (path.isEmpty()) host else "$host$path"
         val verdict = when (type) {
-            LinkVerdictType.LISTED.name -> "확인된 위협 · 알려진 피싱 도메인 목록과 일치합니다."
-            LinkVerdictType.AI_CAUTION.name -> "주의 · AI 추정입니다."
             LinkVerdictType.WHITELISTED.name -> "정상 도메인 목록에 있는 주소입니다."
             else -> "확인 안 됨 · 알려진 목록에서 찾지 못했습니다."
         }
@@ -724,14 +1051,34 @@ class MainActivity : AppCompatActivity() {
         sb.append("판정: ").append(verdict).append("\n")
         sb.append("근거: ").append(basis)
         if (reason.isNotBlank()) sb.append(" — ").append(reason)
-        if (type == LinkVerdictType.AI_CAUTION.name) {
-            sb.append("\n\n").append(getString(R.string.link_ai_scope))
-        }
         sb.append("\n\n").append(getString(R.string.link_not_open_note))
         AlertDialog.Builder(this)
             .setTitle(R.string.link_dialog_title)
             .setMessage(sb.toString())
             .setPositiveButton(R.string.dialog_close, null)
+            .show()
+    }
+
+    /** Avast 스타일 고가시성 경고 대화상자: 위험한 문자 링크를 크게 알립니다. */
+    private fun showSmsRiskWarningDialog(w: SmsWarning) {
+        val view = layoutInflater.inflate(R.layout.dialog_sms_warning, null)
+        val display = if (w.path.isEmpty()) w.host else "${w.host}${w.path}"
+        view.findViewById<TextView>(R.id.tvWarningLink).text = display
+        val verdict = when (w.type) {
+            LinkVerdictType.LISTED.name -> "알려진 피싱 도메인 목록과 일치합니다."
+            LinkVerdictType.AI_CAUTION.name -> "AI 추정입니다. ${w.reason}"
+            else -> w.reason
+        }
+        val detail = buildString {
+            append("판정: ").append(verdict).append("\n")
+            append("근거: ").append(w.basis)
+            if (w.reason.isNotBlank() && w.type != LinkVerdictType.AI_CAUTION.name) append(" — ").append(w.reason)
+            if (w.type == LinkVerdictType.AI_CAUTION.name) append("\n").append(getString(R.string.link_ai_scope))
+        }
+        view.findViewById<TextView>(R.id.tvWarningDetail).text = detail
+        AlertDialog.Builder(this)
+            .setView(view)
+            .setPositiveButton(R.string.dialog_confirm, null)
             .show()
     }
 
@@ -821,11 +1168,18 @@ class MainActivity : AppCompatActivity() {
 
         val smsOn = WatchPrefs.smsWatchEnabled(this) && isNotificationListenerEnabled()
         switchSmsWatch.isChecked = smsOn
+        switchTileSms.isChecked = smsOn
+        val smsStatus = when {
+            smsOn -> getString(R.string.tile_sms_on)
+            WatchPrefs.smsWatchEnabled(this) -> getString(R.string.tile_sms_need_access)
+            else -> getString(R.string.tile_sms_off)
+        }
         tvSmsWatchStatus.text = when {
             smsOn -> getString(R.string.watch_sms_on)
             WatchPrefs.smsWatchEnabled(this) -> getString(R.string.watch_sms_need_access)
             else -> getString(R.string.watch_sms_off)
         }
+        tvTileSmsStatus.text = smsStatus
         suppressWatchToggle = false
     }
 
@@ -957,7 +1311,9 @@ class MainActivity : AppCompatActivity() {
         progressBar.progress = 0
         btnCancel.isEnabled = true
         btnCancel.text = getString(R.string.progress_cancel)
+        pendingSmsWarning = null
         showScreen(Screen.PROGRESS)
+        startHealAnimation()
         startUiTicker()
     }
 
@@ -1064,6 +1420,10 @@ class MainActivity : AppCompatActivity() {
         if (tvProgressBytes.text.toString() != bytes) tvProgressBytes.text = bytes
         for (n in names) appendStreamLine(n)
         for (c in cards) addFoundCard(c)
+        if (cards.isNotEmpty() && !healFound) {
+            healFound = true
+            tvProgressHeal.text = GuardianMessages.healingLine(true)
+        }
     }
 
     private fun animateProgressTo(target: Int) {
@@ -1082,7 +1442,7 @@ class MainActivity : AppCompatActivity() {
         val tv = TextView(this)
         tv.text = "· $name"
         tv.textSize = 12f
-        tv.setTextColor(ContextCompat.getColor(this, R.color.muted))
+        tv.setTextColor(pal().muted)
         tv.maxLines = 1
         tv.ellipsize = TextUtils.TruncateAt.MIDDLE
         tv.includeFontPadding = false
@@ -1110,12 +1470,12 @@ class MainActivity : AppCompatActivity() {
         val tag = TextView(this).apply {
             text = c.tag
             textSize = 11f
-            setTextColor(ContextCompat.getColor(this@MainActivity, if (c.threat) R.color.navy else R.color.caution))
+            setTextColor(if (c.threat) pal().navy else pal().caution)
         }
         val title = TextView(this).apply {
             text = c.title
             textSize = 13f
-            setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_primary))
+            setTextColor(pal().textPrimary)
             setTypeface(typeface, android.graphics.Typeface.BOLD)
             maxLines = 1
             ellipsize = TextUtils.TruncateAt.END
@@ -1123,7 +1483,7 @@ class MainActivity : AppCompatActivity() {
         val reason = TextView(this).apply {
             text = c.reason
             textSize = 12f
-            setTextColor(ContextCompat.getColor(this@MainActivity, R.color.muted))
+            setTextColor(pal().muted)
             maxLines = 2
             ellipsize = TextUtils.TruncateAt.END
         }
@@ -1143,6 +1503,7 @@ class MainActivity : AppCompatActivity() {
         activeCancel?.isCancelled = true
         btnCancel.isEnabled = false
         btnCancel.text = getString(R.string.progress_canceling)
+        tvProgressHeal.text = GuardianMessages.HEAL_CANCELLING
     }
 
     private fun rescanLast() {
@@ -1265,6 +1626,16 @@ class MainActivity : AppCompatActivity() {
             }
             cleanerEntries = result.first
             renderCleaner(result.second.items, result.third.groups)
+            GuardianHistoryStore.addEvent(
+                this@MainActivity,
+                ActivityEvent(
+                    System.currentTimeMillis(),
+                    ActivityKind.CLEANER,
+                    "정리 후보 확인",
+                    "정리 후보 ${result.second.items.size}개 · 중복 ${result.third.groups.size}묶음"
+                )
+            )
+            if (currentScreen == Screen.DASHBOARD) renderTimeline()
         }
     }
 
@@ -1311,7 +1682,7 @@ class MainActivity : AppCompatActivity() {
             val keepNote = TextView(this)
             keepNote.text = getString(R.string.cleaner_dup_keep_note)
             keepNote.textSize = 12f
-            keepNote.setTextColor(ContextCompat.getColor(this, R.color.muted))
+            keepNote.setTextColor(pal().muted)
             keepNote.setPadding(0, 0, 0, dpCleaner(4))
             cleanerList.addView(keepNote)
             for (g in dups) {
@@ -1329,7 +1700,7 @@ class MainActivity : AppCompatActivity() {
     private fun cleanerHeader(title: String): TextView {
         val tv = TextView(this)
         tv.text = title
-        tv.setTextColor(ContextCompat.getColor(this, R.color.navy))
+        tv.setTextColor(pal().navy)
         tv.textSize = 14f
         tv.setTypeface(null, android.graphics.Typeface.BOLD)
         tv.setPadding(0, dpCleaner(14), 0, dpCleaner(6))
@@ -1346,7 +1717,7 @@ class MainActivity : AppCompatActivity() {
         val cb = CheckBox(this)
         cb.text = "${entry.name} · ${ByteFormat.human(entry.sizeBytes)}"
         cb.textSize = 14f
-        cb.setTextColor(ContextCompat.getColor(this, R.color.navy))
+        cb.setTextColor(pal().navy)
         cb.setOnCheckedChangeListener { _, checked ->
             if (checked) cleanerSelected.add(docId) else cleanerSelected.remove(docId)
             if (!checked && cleanerAllSelected) {
@@ -1357,7 +1728,7 @@ class MainActivity : AppCompatActivity() {
         val sub = TextView(this)
         sub.text = sentence
         sub.textSize = 12f
-        sub.setTextColor(ContextCompat.getColor(this, R.color.muted))
+        sub.setTextColor(pal().muted)
         sub.setPadding(dpCleaner(32), 0, 0, dpCleaner(4))
         row.addView(cb)
         row.addView(sub)
@@ -1410,6 +1781,10 @@ class MainActivity : AppCompatActivity() {
             }
             cleanerBusy = false
             toast(sentence)
+            GuardianHistoryStore.addEvent(
+                this@MainActivity,
+                ActivityEvent(System.currentTimeMillis(), ActivityKind.CLEANER, "파일 정리", sentence)
+            )
             cleanerSelected.clear()
             runCleanerScan(treeUri)
         }
@@ -1466,6 +1841,16 @@ class MainActivity : AppCompatActivity() {
                 return@launch
             }
             renderUnusedApps(found)
+            GuardianHistoryStore.addEvent(
+                this@MainActivity,
+                ActivityEvent(
+                    System.currentTimeMillis(),
+                    ActivityKind.CLEANER,
+                    "미사용 앱 확인",
+                    "90일 넘게 사용하지 않은 앱 ${found.size}개"
+                )
+            )
+            if (currentScreen == Screen.DASHBOARD) renderTimeline()
         }
     }
 
@@ -1484,7 +1869,7 @@ class MainActivity : AppCompatActivity() {
             val title = TextView(this)
             title.text = item.app.label
             title.textSize = 15f
-            title.setTextColor(ContextCompat.getColor(this, R.color.navy))
+            title.setTextColor(pal().navy)
             title.setTypeface(null, android.graphics.Typeface.BOLD)
             val sub = TextView(this)
             sub.text = getString(
@@ -1493,7 +1878,7 @@ class MainActivity : AppCompatActivity() {
                 if (item.app.installedAtMillis > 0) formatDate(item.app.installedAtMillis) else "-"
             )
             sub.textSize = 12f
-            sub.setTextColor(ContextCompat.getColor(this, R.color.muted))
+            sub.setTextColor(pal().muted)
 
             val btnRow = LinearLayout(this)
             btnRow.orientation = LinearLayout.HORIZONTAL
@@ -1647,7 +2032,7 @@ class MainActivity : AppCompatActivity() {
                 val row = TextView(this)
                 row.text = "📁 ${entry.name}"
                 row.textSize = 15f
-                row.setTextColor(ContextCompat.getColor(this, R.color.navy))
+                row.setTextColor(pal().navy)
                 row.setPadding(dpCleaner(4), dpCleaner(12), dpCleaner(4), dpCleaner(12))
                 row.isClickable = true
                 row.setBackgroundResource(android.R.drawable.list_selector_background)
@@ -1664,7 +2049,7 @@ class MainActivity : AppCompatActivity() {
                 val cb = CheckBox(this)
                 cb.text = "${entry.name} · ${ByteFormat.human(entry.sizeBytes)}"
                 cb.textSize = 14f
-                cb.setTextColor(ContextCompat.getColor(this, R.color.navy))
+                cb.setTextColor(pal().navy)
                 cb.isChecked = docId in filesSelected
                 cb.setOnCheckedChangeListener { _, checked ->
                     if (checked) filesSelected.add(docId) else filesSelected.remove(docId)
@@ -1677,7 +2062,7 @@ class MainActivity : AppCompatActivity() {
                     if (entry.modifiedAtMillis > 0) formatDate(entry.modifiedAtMillis) else "-"
                 )
                 sub.textSize = 12f
-                sub.setTextColor(ContextCompat.getColor(this, R.color.muted))
+                sub.setTextColor(pal().muted)
                 sub.setPadding(dpCleaner(32), 0, 0, dpCleaner(4))
                 row.addView(cb)
                 row.addView(sub)
@@ -2136,7 +2521,7 @@ class MainActivity : AppCompatActivity() {
             text = getString(R.string.sms_dialog_info)
             textSize = 12f
             setLineSpacing(0f, 1.2f)
-            setTextColor(ContextCompat.getColor(this@MainActivity, R.color.muted))
+            setTextColor(pal().muted)
         }
         val et = EditText(this).apply {
             hint = getString(R.string.sms_paste_hint)
@@ -2267,6 +2652,23 @@ class MainActivity : AppCompatActivity() {
             }
         }
         updateUi(count = results.size, fraction = 1f, target = "${results.size}개 링크 확인", path = sourceLabel)
+        val warnedList = results.filter { it.verdict.shouldWarn }
+            .sortedBy { if (it.verdict.type == LinkVerdictType.LISTED) 0 else 1 }
+        val firstWarned = warnedList.firstOrNull()
+        pendingSmsWarning = firstWarned?.let {
+            SmsWarning(it.link.host, it.link.path, it.verdict.type.name, it.verdict.basis, it.verdict.reasonWithReference)
+        }
+        withContext(Dispatchers.IO) {
+            GuardianHistoryStore.addEvent(
+                this@MainActivity,
+                ActivityEvent(
+                    System.currentTimeMillis(),
+                    ActivityKind.LINK,
+                    "문자 링크 ${results.size}개 확인",
+                    if (firstWarned != null) "주의 ${warnedList.size}개 · 열기 전에 확인하시면 됩니다." else "위험 요소 없음"
+                )
+            )
+        }
         val items = ArrayList<ResultItem>()
         for (r in results) {
             val v = r.verdict
@@ -2388,6 +2790,7 @@ class MainActivity : AppCompatActivity() {
         updateUi(fraction = 1f)
         tvProgressPercent.text = "100%"
         animateProgressTo(1000)
+        if (!cancelled) tvProgressHeal.text = GuardianMessages.HEAL_FINISHING
         streamBox.animate().alpha(0f).setDuration(170).start()
         foundBox.animate().alpha(0f).setDuration(170).start()
         delay(190)
@@ -2445,6 +2848,19 @@ class MainActivity : AppCompatActivity() {
         updateHero(animate = true)
 
         showScreen(Screen.RESULT)
+        // 실제 검사 기록을 기기에만 쌓습니다(보호 메달 · 최근 7일 막대 · 오늘의 활동).
+        GuardianHistoryStore.recordScan(
+            this,
+            lastScanAt,
+            totalThreats,
+            totalCautions,
+            "위협 $totalThreats · 주의 $totalCautions"
+        )
+        val warned = pendingSmsWarning
+        if (warned != null && list.any { it.kind == StepKind.LINK && it.executed }) {
+            pendingSmsWarning = null
+            showSmsRiskWarningDialog(warned)
+        }
         rvResults.scrollToPosition(0)
         Anim.fadeInUp(tvVerdict, 0, 8f, 240)
         Anim.fadeInUp(tvVerdictNote, 35, 8f, 240)
@@ -2511,13 +2927,13 @@ class MainActivity : AppCompatActivity() {
 
     private fun styleStepChip(b: MaterialButton, selected: Boolean) {
         if (selected) {
-            b.backgroundTintList = ColorStateList.valueOf(ContextCompat.getColor(this, R.color.accent_soft))
-            b.setTextColor(ContextCompat.getColor(this, R.color.accent_deep))
-            b.strokeColor = ColorStateList.valueOf(ContextCompat.getColor(this, R.color.accent))
+            b.backgroundTintList = ColorStateList.valueOf(pal().accentSoft)
+            b.setTextColor(pal().accentDeep)
+            b.strokeColor = ColorStateList.valueOf(pal().accent)
         } else {
             b.backgroundTintList = ColorStateList.valueOf(android.graphics.Color.TRANSPARENT)
-            b.setTextColor(ContextCompat.getColor(this, R.color.muted))
-            b.strokeColor = ColorStateList.valueOf(ContextCompat.getColor(this, R.color.divider))
+            b.setTextColor(pal().muted)
+            b.strokeColor = ColorStateList.valueOf(pal().divider)
         }
     }
 
@@ -2702,9 +3118,10 @@ class MainActivity : AppCompatActivity() {
             text = sb.toString()
             textSize = 13f
             setLineSpacing(0f, 1.25f)
-            setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_primary))
+            setTextColor(pal().textPrimary)
         }
         ll.addView(msg)
+        ll.addView(settingsButton(getString(R.string.settings_btn_guardian)) { showGuardianSettingsDialog() })
         ll.addView(settingsButton(getString(R.string.settings_btn_ai)) { showAiSettingsDialog() })
         ll.addView(settingsButton(getString(R.string.settings_btn_sig_refresh)) { refreshSignature(auto = false) })
         ll.addView(settingsButton(getString(R.string.settings_btn_phishing_refresh)) { refreshPhishing() })
@@ -2713,6 +3130,173 @@ class MainActivity : AppCompatActivity() {
         AlertDialog.Builder(this)
             .setTitle(R.string.settings_title)
             .setView(ll)
+            .setPositiveButton(R.string.settings_btn_close, null)
+            .show()
+    }
+
+    /** V5 가디언 설정: 남자 · 차니 / 여자 · 라니 캐릭터 선택과 테마 색상 네 가지를 고릅니다. */
+    private fun showGuardianSettingsDialog() {
+        val c = pal()
+        val ll = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(6), dp(20), dp(4))
+        }
+        var dialog: AlertDialog? = null
+
+        val section = { label: String ->
+            TextView(this).apply {
+                text = label
+                textSize = 14f
+                setTypeface(typeface, android.graphics.Typeface.BOLD)
+                setTextColor(pal().navy)
+                setPadding(0, dp(10), 0, dp(4))
+            }
+        }
+        val note = { label: String ->
+            TextView(this).apply {
+                text = label
+                textSize = 12f
+                setTextColor(c.muted)
+                setLineSpacing(0f, 1.2f)
+            }
+        }
+
+        ll.addView(section(getString(R.string.guardian_character_section)))
+        ll.addView(note(getString(R.string.guardian_character_note)))
+
+        var selectedChar = CharacterPrefs.character(this)
+        val charCards = LinkedHashMap<GuardianCharacter, LinearLayout>()
+        val charRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(0, dp(10), 0, 0)
+        }
+        for (character in GuardianCharacter.entries) {
+            val isChani = GuardianProfile.artworkFor(character) == GuardianProfile.Artwork.CHANI_WITH_DOG
+            val card = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER_HORIZONTAL
+                setPadding(dp(8), dp(10), dp(8), dp(10))
+                isClickable = true
+                isFocusable = true
+                clipToOutline = true
+            }
+            val iv = ImageView(this).apply {
+                setImageResource(if (isChani) R.drawable.guardian_chani_dog else R.drawable.guardian_rani_dog)
+                scaleType = ImageView.ScaleType.FIT_CENTER
+                contentDescription = getString(if (isChani) R.string.hero_chani_desc else R.string.hero_rani_desc)
+            }
+            card.addView(iv, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(92)))
+            val label = TextView(this).apply {
+                text = character.optionLabel
+                textSize = 13f
+                setTypeface(typeface, android.graphics.Typeface.BOLD)
+                setTextColor(pal().navy)
+                gravity = Gravity.CENTER_HORIZONTAL
+                setPadding(0, dp(6), 0, 0)
+            }
+            card.addView(label)
+            card.setOnClickListener {
+                selectedChar = character
+                CharacterPrefs.setCharacter(this, character)
+                for ((k, v) in charCards) {
+                    v.background = ContextCompat.getDrawable(
+                        this,
+                        if (k == selectedChar) R.drawable.bg_choice_selected else R.drawable.bg_card
+                    )
+                }
+                refreshDashboard()
+            }
+            val lp = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            if (!isChani) lp.marginStart = dp(10)
+            charRow.addView(card, lp)
+            charCards[character] = card
+        }
+        for ((k, v) in charCards) {
+            v.background = ContextCompat.getDrawable(
+                this,
+                if (k == selectedChar) R.drawable.bg_choice_selected else R.drawable.bg_card
+            )
+        }
+        ll.addView(charRow)
+
+        ll.addView(section(getString(R.string.guardian_theme_section)))
+        ll.addView(note(getString(R.string.guardian_theme_note)))
+        val selectedTheme = ThemePrefs.theme(this)
+        val themeCards = LinkedHashMap<GuardianTheme, LinearLayout>()
+        val themeGrid = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(0, dp(10), 0, 0)
+        }
+        for (rowThemes in GuardianTheme.entries.chunked(2)) {
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { bottomMargin = dp(8) }
+            }
+            for ((index, theme) in rowThemes.withIndex()) {
+                val card = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    setPadding(dp(10), dp(10), dp(10), dp(10))
+                    isClickable = true
+                    isFocusable = true
+                    clipToOutline = true
+                }
+                val swatch = View(this).apply {
+                    background = ContextCompat.getDrawable(this@MainActivity, R.drawable.bg_swatch)
+                    backgroundTintList = ColorStateList.valueOf(theme.swatchArgb.toInt())
+                }
+                card.addView(swatch, LinearLayout.LayoutParams(dp(22), dp(22)))
+                val tv = TextView(this).apply {
+                    text = theme.label
+                    textSize = 13f
+                    setTypeface(typeface, android.graphics.Typeface.BOLD)
+                    setTextColor(pal().navy)
+                    setPadding(dp(8), 0, 0, 0)
+                }
+                card.addView(tv)
+                card.setOnClickListener {
+                    if (theme != ThemePrefs.theme(this)) {
+                        ThemePrefs.setTheme(this, theme)
+                        toast("${theme.label} 테마를 적용했습니다.")
+                        dialog?.dismiss()
+                        recreate()
+                    }
+                }
+                val lp = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                if (index == 1) lp.marginStart = dp(8)
+                row.addView(card, lp)
+                themeCards[theme] = card
+            }
+            if (rowThemes.size == 1) {
+                row.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f).apply { marginStart = dp(8) })
+            }
+            themeGrid.addView(row)
+        }
+        for ((k, v) in themeCards) {
+            v.background = ContextCompat.getDrawable(
+                this,
+                if (k == selectedTheme) R.drawable.bg_choice_selected else R.drawable.bg_card
+            )
+        }
+        ll.addView(themeGrid)
+
+        ll.addView(
+            TextView(this).apply {
+                text = getString(R.string.guardian_settings_info)
+                textSize = 11f
+                setTextColor(c.muted)
+                setLineSpacing(0f, 1.2f)
+                setPadding(0, dp(6), 0, 0)
+            }
+        )
+
+        val scroll = ScrollView(this).apply { addView(ll) }
+        dialog = AlertDialog.Builder(this)
+            .setTitle(R.string.guardian_settings_title)
+            .setView(scroll)
             .setPositiveButton(R.string.settings_btn_close, null)
             .show()
     }
@@ -2771,7 +3355,7 @@ class MainActivity : AppCompatActivity() {
                 "무료 한도가 있는 API 키를 직접 발급받아 넣어 주세요. 유료 가입은 하지 마세요. 키는 이 기기에만 저장되며 GitHub나 브린웍스로 보내지 않습니다. 비워 두면 AI 추정 없이 규칙 판정만 합니다."
             textSize = 12f
             setLineSpacing(0f, 1.2f)
-            setTextColor(ContextCompat.getColor(this@MainActivity, R.color.muted))
+            setTextColor(pal().muted)
         }
         val sp = Spinner(this).apply {
             adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, labels)

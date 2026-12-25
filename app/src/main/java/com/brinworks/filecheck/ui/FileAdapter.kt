@@ -45,13 +45,14 @@ class FileAdapter(private val onClick: (FileResult) -> Unit) :
         holder.tvTags.text = Labels.tagSummary(f)
         holder.tvSize.text = f.sizeBytes?.let { formatByteSize(it) } ?: ""
 
-        val colorRes = when {
-            f.signatureMatch || f.isApkUnsigned -> R.color.navy
-            f.hasMismatch -> R.color.accent_amber
-            f.state != FileState.CHECKED -> R.color.dot_idle
-            else -> R.color.dot_idle
+        val colors = ThemeColorsProvider.of(ctx)
+        val color = when {
+            f.signatureMatch || f.isApkUnsigned -> colors.navy
+            f.hasMismatch -> colors.caution
+            f.state != FileState.CHECKED -> colors.dotIdle
+            else -> colors.dotIdle
         }
-        val tint = ColorStateList.valueOf(ContextCompat.getColor(ctx, colorRes))
+        val tint = ColorStateList.valueOf(color)
         holder.dot.backgroundTintList = tint
         holder.itemView.setOnClickListener { onClick(f) }
     }

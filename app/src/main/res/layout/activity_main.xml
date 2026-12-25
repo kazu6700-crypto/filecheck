@@ -3,7 +3,7 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/bg"
+    android:background="?attr/g_bg"
     android:orientation="vertical">
 
     <!-- 상단 바 -->
@@ -25,7 +25,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="@string/app_name"
-                android:textColor="@color/navy"
+                android:textColor="?attr/g_navy"
                 android:textSize="18sp"
                 android:textStyle="bold" />
 
@@ -34,9 +34,23 @@
                 android:layout_height="wrap_content"
                 android:letterSpacing="0.08"
                 android:text="@string/app_subtitle"
-                android:textColor="@color/muted"
+                android:textColor="?attr/g_muted"
                 android:textSize="11sp" />
         </LinearLayout>
+
+        <TextView
+            android:id="@+id/btnCharacterQuick"
+            android:layout_width="wrap_content"
+            android:layout_height="32dp"
+            android:layout_marginEnd="4dp"
+            android:background="@drawable/bg_chip_soft"
+            android:gravity="center"
+            android:paddingStart="12dp"
+            android:paddingEnd="12dp"
+            android:text="@string/character_chip_default"
+            android:textColor="?attr/g_accent_deep"
+            android:textSize="12sp"
+            android:textStyle="bold" />
 
         <TextView
             android:id="@+id/btnSettings"
@@ -47,7 +61,7 @@
             android:paddingStart="12dp"
             android:paddingEnd="12dp"
             android:text="설정"
-            android:textColor="@color/muted"
+            android:textColor="?attr/g_muted"
             android:textSize="14sp" />
     </LinearLayout>
 
@@ -56,7 +70,7 @@
         android:layout_height="0dp"
         android:layout_weight="1">
 
-        <!-- ===== 홈 대시보드 ===== -->
+        <!-- ===== 홈 대시보드 (V5: Phone Guardian × Avast + 로봇 가디언) ===== -->
         <ScrollView
             android:id="@+id/sectionDashboard"
             android:layout_width="match_parent"
@@ -67,57 +81,526 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
-                android:paddingStart="20dp"
-                android:paddingTop="8dp"
-                android:paddingEnd="20dp"
+                android:paddingStart="16dp"
+                android:paddingTop="6dp"
+                android:paddingEnd="16dp"
                 android:paddingBottom="24dp">
 
-                <!-- 보호 상태 카드 -->
+                <!-- 상단 보호 상태 알약 -->
+                <LinearLayout
+                    android:id="@+id/statusPill"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:background="@drawable/bg_pill"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingStart="16dp"
+                    android:paddingTop="12dp"
+                    android:paddingEnd="14dp"
+                    android:paddingBottom="12dp">
+
+                    <TextView
+                        android:id="@+id/tvPillMark"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="●"
+                        android:textColor="#FFFFFF"
+                        android:textSize="12sp" />
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="8dp"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            android:id="@+id/tvPillTitle"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/pill_needs_scan"
+                            android:textColor="#FFFFFF"
+                            android:textSize="16sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:id="@+id/tvPillWifi"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="1dp"
+                            android:ellipsize="end"
+                            android:maxLines="1"
+                            android:text="@string/pill_wifi_loading"
+                            android:textColor="#F2FFFFFF"
+                            android:textSize="11sp" />
+                    </LinearLayout>
+
+                    <TextView
+                        android:id="@+id/tvPillCipher"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="8dp"
+                        android:background="@drawable/bg_hero_badge"
+                        android:paddingStart="10dp"
+                        android:paddingTop="5dp"
+                        android:paddingEnd="10dp"
+                        android:paddingBottom="5dp"
+                        android:text="@string/pill_wifi_loading"
+                        android:textColor="#12302B"
+                        android:textSize="11sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
+
+                <!-- 가디언 말풍선 -->
+                <TextView
+                    android:id="@+id/tvSpeechBubble"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:background="@drawable/bg_speech_bubble"
+                    android:lineSpacingMultiplier="1.25"
+                    android:padding="14dp"
+                    android:text="@string/speech_default"
+                    android:textColor="?attr/g_navy"
+                    android:textSize="13sp" />
+
+                <!-- 히어로: 차니/라니 + 램프의 요정 로봇 가디언 -->
+                <FrameLayout
+                    android:id="@+id/heroCard"
+                    android:layout_width="match_parent"
+                    android:layout_height="256dp"
+                    android:layout_marginTop="12dp"
+                    android:background="@drawable/bg_hero_frame"
+                    android:clipToOutline="true">
+
+                    <ImageView
+                        android:id="@+id/ivHero"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:contentDescription="@string/hero_chani_desc"
+                        android:scaleType="fitCenter"
+                        android:src="@drawable/guardian_chani_dog" />
+
+                    <TextView
+                        android:id="@+id/tvHeroBadge"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_gravity="top|start"
+                        android:layout_margin="12dp"
+                        android:background="@drawable/bg_hero_badge"
+                        android:paddingStart="12dp"
+                        android:paddingTop="6dp"
+                        android:paddingEnd="12dp"
+                        android:paddingBottom="6dp"
+                        android:text="@string/hero_badge_waiting"
+                        android:textColor="#12302B"
+                        android:textSize="11sp"
+                        android:textStyle="bold" />
+                </FrameLayout>
+
+                <!-- 스마트 검사 실행 (Avast 스타일 주 버튼) -->
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnDashScan"
+                    android:layout_width="match_parent"
+                    android:layout_height="60dp"
+                    android:layout_marginTop="12dp"
+                    android:backgroundTint="?attr/g_accent"
+                    android:text="@string/dash_smart_scan"
+                    android:textColor="?attr/g_on_accent"
+                    android:textSize="18sp"
+                    android:textStyle="bold"
+                    app:cornerRadius="20dp" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:gravity="center_horizontal"
+                    android:text="@string/dash_heal_note"
+                    android:textColor="?attr/g_muted"
+                    android:textSize="12sp" />
+
+                <!-- 2×2 기능 타일 -->
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:background="@drawable/bg_card"
-                    android:orientation="vertical"
-                    android:padding="18dp">
+                    android:layout_marginTop="16dp"
+                    android:orientation="horizontal">
 
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:letterSpacing="0.08"
-                        android:text="@string/dash_status_label"
-                        android:textColor="@color/accent_deep"
-                        android:textSize="12sp"
-                        android:textStyle="bold" />
+                    <LinearLayout
+                        android:id="@+id/tileScan"
+                        android:layout_width="0dp"
+                        android:layout_height="108dp"
+                        android:layout_weight="1"
+                        android:background="@drawable/bg_card"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:orientation="vertical"
+                        android:padding="14dp">
 
-                    <TextView
-                        android:id="@+id/tvDashStatus"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="6dp"
-                        android:text="@string/dash_status_none"
-                        android:textColor="@color/navy"
-                        android:textSize="24sp"
-                        android:textStyle="bold" />
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="●"
+                            android:textColor="?attr/g_accent"
+                            android:textSize="11sp" />
 
-                    <TextView
-                        android:id="@+id/tvDashStatusNote"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="4dp"
-                        android:lineSpacingMultiplier="1.2"
-                        android:text="@string/dash_status_none_note"
-                        android:textColor="@color/muted"
-                        android:textSize="13sp" />
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="4dp"
+                            android:text="@string/tile_scan_title"
+                            android:textColor="?attr/g_navy"
+                            android:textSize="14sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:id="@+id/tvTileScanStatus"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="4dp"
+                            android:lineSpacingMultiplier="1.15"
+                            android:text="@string/tile_scan_never"
+                            android:textColor="?attr/g_muted"
+                            android:textSize="11sp" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:id="@+id/tileSms"
+                        android:layout_width="0dp"
+                        android:layout_height="108dp"
+                        android:layout_marginStart="10dp"
+                        android:layout_weight="1"
+                        android:background="@drawable/bg_card"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:orientation="vertical"
+                        android:paddingStart="14dp"
+                        android:paddingTop="10dp"
+                        android:paddingEnd="6dp"
+                        android:paddingBottom="10dp">
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal">
+
+                            <TextView
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="1"
+                                android:text="@string/tile_sms_title"
+                                android:textColor="?attr/g_navy"
+                                android:textSize="14sp"
+                                android:textStyle="bold" />
+
+                            <com.google.android.material.materialswitch.MaterialSwitch
+                                android:id="@+id/switchTileSms"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content" />
+                        </LinearLayout>
+
+                        <TextView
+                            android:id="@+id/tvTileSmsStatus"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="2dp"
+                            android:lineSpacingMultiplier="1.15"
+                            android:text="@string/tile_sms_off"
+                            android:textColor="?attr/g_muted"
+                            android:textSize="11sp" />
+                    </LinearLayout>
                 </LinearLayout>
 
-                <!-- 저장공간 게이지 -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:orientation="horizontal">
+
+                    <LinearLayout
+                        android:id="@+id/tileWifi"
+                        android:layout_width="0dp"
+                        android:layout_height="108dp"
+                        android:layout_weight="1"
+                        android:background="@drawable/bg_card"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:orientation="vertical"
+                        android:padding="14dp">
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="●"
+                            android:textColor="?attr/g_accent"
+                            android:textSize="11sp" />
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="4dp"
+                            android:text="@string/tile_wifi_title"
+                            android:textColor="?attr/g_navy"
+                            android:textSize="14sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:id="@+id/tvTileWifiStatus"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="4dp"
+                            android:lineSpacingMultiplier="1.15"
+                            android:text="@string/tile_wifi_loading"
+                            android:textColor="?attr/g_muted"
+                            android:textSize="11sp" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:id="@+id/tileCleaner"
+                        android:layout_width="0dp"
+                        android:layout_height="108dp"
+                        android:layout_marginStart="10dp"
+                        android:layout_weight="1"
+                        android:background="@drawable/bg_card"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:orientation="vertical"
+                        android:padding="14dp">
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="●"
+                            android:textColor="?attr/g_accent"
+                            android:textSize="11sp" />
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="4dp"
+                            android:text="@string/tile_cleaner_title"
+                            android:textColor="?attr/g_navy"
+                            android:textSize="14sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:id="@+id/tvTileCleanerStatus"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="4dp"
+                            android:lineSpacingMultiplier="1.15"
+                            android:text="@string/tile_cleaner_loading"
+                            android:textColor="?attr/g_muted"
+                            android:textSize="11sp" />
+                    </LinearLayout>
+                </LinearLayout>
+
+                <!-- 보호 메달 -->
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="12dp"
                     android:background="@drawable/bg_card"
                     android:orientation="vertical"
-                    android:padding="18dp">
+                    android:padding="16dp">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:letterSpacing="0.08"
+                            android:text="@string/medal_title"
+                            android:textColor="?attr/g_accent_deep"
+                            android:textSize="12sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:id="@+id/tvMedalTier"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/medal_bronze"
+                            android:textColor="?attr/g_navy"
+                            android:textSize="14sp"
+                            android:textStyle="bold" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="10dp"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            android:id="@+id/tvMedalSymbol"
+                            android:layout_width="56dp"
+                            android:layout_height="56dp"
+                            android:background="@drawable/bg_medal_symbol"
+                            android:gravity="center"
+                            android:text="🥉"
+                            android:textSize="26sp" />
+
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="12dp"
+                            android:layout_weight="1"
+                            android:orientation="vertical">
+
+                            <TextView
+                                android:id="@+id/tvMedalProgress"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:text="@string/medal_progress_default"
+                                android:textColor="?attr/g_navy"
+                                android:textSize="15sp"
+                                android:textStyle="bold" />
+
+                            <TextView
+                                android:id="@+id/tvMedalNext"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="2dp"
+                                android:lineSpacingMultiplier="1.15"
+                                android:text="@string/medal_next_default"
+                                android:textColor="?attr/g_muted"
+                                android:textSize="12sp" />
+                        </LinearLayout>
+                    </LinearLayout>
+
+                    <ProgressBar
+                        android:id="@+id/progressMedal"
+                        style="?android:attr/progressBarStyleHorizontal"
+                        android:layout_width="match_parent"
+                        android:layout_height="8dp"
+                        android:layout_marginTop="12dp"
+                        android:max="1000"
+                        android:progress="0"
+                        android:progressDrawable="@drawable/progress_bar" />
+                </LinearLayout>
+
+                <!-- 최근 7일 검사 기록 (미니 막대그래프) -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:background="@drawable/bg_card"
+                    android:orientation="vertical"
+                    android:padding="16dp">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:letterSpacing="0.08"
+                            android:text="@string/trend_title"
+                            android:textColor="?attr/g_accent_deep"
+                            android:textSize="12sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:id="@+id/tvTrendSummary"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/trend_summary_default"
+                            android:textColor="?attr/g_muted"
+                            android:textSize="11sp" />
+                    </LinearLayout>
+
+                    <com.brinworks.filecheck.ui.ScanTrendView
+                        android:id="@+id/scanTrendView"
+                        android:layout_width="match_parent"
+                        android:layout_height="128dp"
+                        android:layout_marginTop="8dp" />
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="●"
+                            android:textColor="?attr/g_accent"
+                            android:textSize="9sp" />
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="4dp"
+                            android:text="@string/trend_legend_scans"
+                            android:textColor="?attr/g_muted"
+                            android:textSize="11sp" />
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="12dp"
+                            android:text="●"
+                            android:textColor="?attr/g_danger"
+                            android:textSize="9sp" />
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="4dp"
+                            android:text="@string/trend_legend_detections"
+                            android:textColor="?attr/g_muted"
+                            android:textSize="11sp" />
+                    </LinearLayout>
+                </LinearLayout>
+
+                <!-- 오늘의 활동 타임라인 -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:background="@drawable/bg_card"
+                    android:orientation="vertical"
+                    android:padding="16dp">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:letterSpacing="0.08"
+                        android:text="@string/timeline_title"
+                        android:textColor="?attr/g_accent_deep"
+                        android:textSize="12sp"
+                        android:textStyle="bold" />
+
+                    <LinearLayout
+                        android:id="@+id/timelineBox"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:orientation="vertical" />
+                </LinearLayout>
+
+                <!-- 저장공간 -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:background="@drawable/bg_card"
+                    android:orientation="vertical"
+                    android:padding="16dp">
 
                     <LinearLayout
                         android:layout_width="match_parent"
@@ -131,7 +614,7 @@
                             android:layout_weight="1"
                             android:letterSpacing="0.08"
                             android:text="@string/dash_storage_label"
-                            android:textColor="@color/accent_deep"
+                            android:textColor="?attr/g_accent_deep"
                             android:textSize="12sp"
                             android:textStyle="bold" />
 
@@ -140,7 +623,7 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:text="0%"
-                            android:textColor="@color/muted"
+                            android:textColor="?attr/g_muted"
                             android:textSize="12sp" />
                     </LinearLayout>
 
@@ -148,10 +631,10 @@
                         android:id="@+id/tvDashStorageFree"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="6dp"
+                        android:layout_marginTop="4dp"
                         android:text="@string/dash_storage_loading"
-                        android:textColor="@color/navy"
-                        android:textSize="20sp"
+                        android:textColor="?attr/g_navy"
+                        android:textSize="18sp"
                         android:textStyle="bold" />
 
                     <ProgressBar
@@ -159,7 +642,7 @@
                         style="?android:attr/progressBarStyleHorizontal"
                         android:layout_width="match_parent"
                         android:layout_height="8dp"
-                        android:layout_marginTop="10dp"
+                        android:layout_marginTop="8dp"
                         android:max="1000"
                         android:progress="0"
                         android:progressDrawable="@drawable/progress_bar" />
@@ -169,127 +652,8 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="6dp"
-                        android:textColor="@color/muted"
+                        android:textColor="?attr/g_muted"
                         android:textSize="12sp" />
-                </LinearLayout>
-
-                <!-- 원터치 스캔 -->
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btnDashScan"
-                    android:layout_width="match_parent"
-                    android:layout_height="64dp"
-                    android:layout_marginTop="14dp"
-                    android:backgroundTint="@color/navy"
-                    android:text="@string/dash_scan_btn"
-                    android:textColor="@color/on_navy"
-                    android:textSize="18sp"
-                    android:textStyle="bold"
-                    app:cornerRadius="20dp" />
-
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="6dp"
-                    android:gravity="center_horizontal"
-                    android:text="@string/dash_scan_desc"
-                    android:textColor="@color/muted"
-                    android:textSize="12sp" />
-
-                <!-- 기능 카드 그리드 -->
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="16dp"
-                    android:orientation="horizontal">
-
-                    <LinearLayout
-                        android:id="@+id/cardCleaner"
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:background="@drawable/bg_card"
-                        android:clickable="true"
-                        android:focusable="true"
-                        android:orientation="vertical"
-                        android:padding="14dp">
-
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="@string/tab_cleaner"
-                            android:textColor="@color/navy"
-                            android:textSize="15sp"
-                            android:textStyle="bold" />
-
-                        <TextView
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="4dp"
-                            android:lineSpacingMultiplier="1.2"
-                            android:text="@string/dash_card_cleaner_desc"
-                            android:textColor="@color/muted"
-                            android:textSize="12sp" />
-                    </LinearLayout>
-
-                    <LinearLayout
-                        android:id="@+id/cardAntivirus"
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_marginStart="10dp"
-                        android:layout_weight="1"
-                        android:background="@drawable/bg_card"
-                        android:clickable="true"
-                        android:focusable="true"
-                        android:orientation="vertical"
-                        android:padding="14dp">
-
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="@string/tab_antivirus"
-                            android:textColor="@color/navy"
-                            android:textSize="15sp"
-                            android:textStyle="bold" />
-
-                        <TextView
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="4dp"
-                            android:lineSpacingMultiplier="1.2"
-                            android:text="@string/dash_card_antivirus_desc"
-                            android:textColor="@color/muted"
-                            android:textSize="12sp" />
-                    </LinearLayout>
-
-                    <LinearLayout
-                        android:id="@+id/cardFiles"
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_marginStart="10dp"
-                        android:layout_weight="1"
-                        android:background="@drawable/bg_card"
-                        android:clickable="true"
-                        android:focusable="true"
-                        android:orientation="vertical"
-                        android:padding="14dp">
-
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="@string/tab_files"
-                            android:textColor="@color/navy"
-                            android:textSize="15sp"
-                            android:textStyle="bold" />
-
-                        <TextView
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="4dp"
-                            android:lineSpacingMultiplier="1.2"
-                            android:text="@string/dash_card_files_desc"
-                            android:textColor="@color/muted"
-                            android:textSize="12sp" />
-                    </LinearLayout>
                 </LinearLayout>
             </LinearLayout>
         </ScrollView>
@@ -315,7 +679,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:text="@string/cleaner_title"
-                    android:textColor="@color/navy"
+                    android:textColor="?attr/g_navy"
                     android:textSize="22sp"
                     android:textStyle="bold" />
 
@@ -325,7 +689,7 @@
                     android:layout_marginTop="6dp"
                     android:lineSpacingMultiplier="1.25"
                     android:text="@string/cleaner_desc"
-                    android:textColor="@color/muted"
+                    android:textColor="?attr/g_muted"
                     android:textSize="13sp" />
 
                 <com.google.android.material.button.MaterialButton
@@ -333,9 +697,9 @@
                     android:layout_width="match_parent"
                     android:layout_height="52dp"
                     android:layout_marginTop="16dp"
-                    android:backgroundTint="@color/navy"
+                    android:backgroundTint="?attr/g_navy"
                     android:text="@string/cleaner_btn_pick"
-                    android:textColor="@color/on_navy"
+                    android:textColor="?attr/g_on_navy"
                     android:textSize="15sp"
                     app:cornerRadius="16dp" />
 
@@ -348,7 +712,7 @@
                     android:lineSpacingMultiplier="1.25"
                     android:padding="14dp"
                     android:text="@string/cleaner_preparing"
-                    android:textColor="@color/accent_deep"
+                    android:textColor="?attr/g_accent_deep"
                     android:textSize="13sp" />
 
                 <LinearLayout
@@ -367,7 +731,7 @@
                         android:paddingStart="10dp"
                         android:paddingEnd="10dp"
                         android:text="@string/cleaner_select_all"
-                        android:textColor="@color/accent_deep"
+                        android:textColor="?attr/g_accent_deep"
                         android:textSize="13sp"
                         android:textStyle="bold"
                         android:visibility="gone" />
@@ -384,9 +748,9 @@
                     android:layout_width="match_parent"
                     android:layout_height="52dp"
                     android:layout_marginTop="14dp"
-                    android:backgroundTint="@color/navy"
+                    android:backgroundTint="?attr/g_navy"
                     android:text="@string/cleaner_btn_delete"
-                    android:textColor="@color/on_navy"
+                    android:textColor="?attr/g_on_navy"
                     android:textSize="15sp"
                     android:visibility="gone"
                     app:cornerRadius="16dp" />
@@ -396,14 +760,14 @@
                     android:layout_width="match_parent"
                     android:layout_height="1dp"
                     android:layout_marginTop="22dp"
-                    android:background="@color/divider" />
+                    android:background="?attr/g_divider" />
 
                 <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="18dp"
                     android:text="@string/cleaner_unused_header"
-                    android:textColor="@color/navy"
+                    android:textColor="?attr/g_navy"
                     android:textSize="18sp"
                     android:textStyle="bold" />
 
@@ -413,7 +777,7 @@
                     android:layout_marginTop="6dp"
                     android:lineSpacingMultiplier="1.25"
                     android:text="@string/cleaner_unused_desc"
-                    android:textColor="@color/muted"
+                    android:textColor="?attr/g_muted"
                     android:textSize="13sp" />
 
                 <com.google.android.material.button.MaterialButton
@@ -423,11 +787,11 @@
                     android:layout_height="48dp"
                     android:layout_marginTop="12dp"
                     android:text="@string/cleaner_unused_btn"
-                    android:textColor="@color/navy"
+                    android:textColor="?attr/g_navy"
                     android:textSize="14sp"
                     app:backgroundTint="@android:color/transparent"
                     app:cornerRadius="14dp"
-                    app:strokeColor="@color/divider" />
+                    app:strokeColor="?attr/g_divider" />
 
                 <TextView
                     android:id="@+id/tvCleanerUnusedNote"
@@ -435,7 +799,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="10dp"
                     android:lineSpacingMultiplier="1.25"
-                    android:textColor="@color/muted"
+                    android:textColor="?attr/g_muted"
                     android:textSize="12sp"
                     android:visibility="gone" />
 
@@ -469,7 +833,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:text="@string/files_title"
-                    android:textColor="@color/navy"
+                    android:textColor="?attr/g_navy"
                     android:textSize="22sp"
                     android:textStyle="bold" />
 
@@ -479,7 +843,7 @@
                     android:layout_marginTop="6dp"
                     android:lineSpacingMultiplier="1.25"
                     android:text="@string/files_desc"
-                    android:textColor="@color/muted"
+                    android:textColor="?attr/g_muted"
                     android:textSize="13sp" />
 
                 <com.google.android.material.button.MaterialButton
@@ -487,9 +851,9 @@
                     android:layout_width="match_parent"
                     android:layout_height="52dp"
                     android:layout_marginTop="16dp"
-                    android:backgroundTint="@color/navy"
+                    android:backgroundTint="?attr/g_navy"
                     android:text="@string/files_btn_browse"
-                    android:textColor="@color/on_navy"
+                    android:textColor="?attr/g_on_navy"
                     android:textSize="15sp"
                     app:cornerRadius="16dp" />
 
@@ -506,11 +870,11 @@
                         android:layout_height="48dp"
                         android:layout_weight="1"
                         android:text="@string/files_btn_folder"
-                        android:textColor="@color/navy"
+                        android:textColor="?attr/g_navy"
                         android:textSize="14sp"
                         app:backgroundTint="@android:color/transparent"
                         app:cornerRadius="14dp"
-                        app:strokeColor="@color/divider" />
+                        app:strokeColor="?attr/g_divider" />
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/btnFilesApk"
@@ -520,11 +884,11 @@
                         android:layout_marginStart="10dp"
                         android:layout_weight="1"
                         android:text="@string/files_btn_apk"
-                        android:textColor="@color/navy"
+                        android:textColor="?attr/g_navy"
                         android:textSize="14sp"
                         app:backgroundTint="@android:color/transparent"
                         app:cornerRadius="14dp"
-                        app:strokeColor="@color/divider" />
+                        app:strokeColor="?attr/g_divider" />
                 </LinearLayout>
 
                 <LinearLayout
@@ -539,7 +903,7 @@
                         android:id="@+id/tvFilesPath"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:textColor="@color/navy"
+                        android:textColor="?attr/g_navy"
                         android:textSize="15sp"
                         android:textStyle="bold" />
 
@@ -555,8 +919,8 @@
                         android:maxLines="1"
                         android:paddingStart="14dp"
                         android:paddingEnd="14dp"
-                        android:textColor="@color/navy"
-                        android:textColorHint="@color/muted"
+                        android:textColor="?attr/g_navy"
+                        android:textColorHint="?attr/g_muted"
                         android:textSize="14sp" />
 
                     <LinearLayout
@@ -574,7 +938,7 @@
                             android:paddingStart="6dp"
                             android:paddingEnd="12dp"
                             android:text="@string/files_up"
-                            android:textColor="@color/accent_deep"
+                            android:textColor="?attr/g_accent_deep"
                             android:textSize="13sp"
                             android:textStyle="bold" />
 
@@ -592,7 +956,7 @@
                             android:paddingStart="12dp"
                             android:paddingEnd="6dp"
                             android:text="@string/files_sort"
-                            android:textColor="@color/accent_deep"
+                            android:textColor="?attr/g_accent_deep"
                             android:textSize="13sp"
                             android:textStyle="bold" />
                     </LinearLayout>
@@ -602,7 +966,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="2dp"
-                        android:textColor="@color/muted"
+                        android:textColor="?attr/g_muted"
                         android:textSize="12sp" />
 
                     <LinearLayout
@@ -621,7 +985,7 @@
                             android:paddingStart="6dp"
                             android:paddingEnd="10dp"
                             android:text="@string/files_select_all"
-                            android:textColor="@color/accent_deep"
+                            android:textColor="?attr/g_accent_deep"
                             android:textSize="13sp"
                             android:textStyle="bold" />
 
@@ -631,9 +995,9 @@
                             android:layout_height="44dp"
                             android:layout_marginStart="8dp"
                             android:layout_weight="1"
-                            android:backgroundTint="@color/navy"
+                            android:backgroundTint="?attr/g_navy"
                             android:text="@string/files_delete"
-                            android:textColor="@color/on_navy"
+                            android:textColor="?attr/g_on_navy"
                             android:textSize="14sp"
                             app:cornerRadius="12dp" />
                     </LinearLayout>
@@ -651,7 +1015,7 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="10dp"
                         android:text="@string/files_empty"
-                        android:textColor="@color/muted"
+                        android:textColor="?attr/g_muted"
                         android:textSize="13sp"
                         android:visibility="gone" />
                 </LinearLayout>
@@ -663,7 +1027,7 @@
                     android:layout_marginTop="14dp"
                     android:lineSpacingMultiplier="1.25"
                     android:text="@string/files_note"
-                    android:textColor="@color/muted"
+                    android:textColor="?attr/g_muted"
                     android:textSize="12sp" />
             </LinearLayout>
         </ScrollView>
@@ -690,7 +1054,7 @@
                     android:layout_height="wrap_content"
                     android:letterSpacing="0.08"
                     android:text="@string/start_subtitle"
-                    android:textColor="@color/muted"
+                    android:textColor="?attr/g_muted"
                     android:textSize="12sp" />
 
                 <TextView
@@ -698,7 +1062,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="4dp"
                     android:text="@string/start_headline"
-                    android:textColor="@color/navy"
+                    android:textColor="?attr/g_navy"
                     android:textSize="26sp"
                     android:textStyle="bold" />
 
@@ -708,7 +1072,7 @@
                     android:layout_marginTop="10dp"
                     android:lineSpacingMultiplier="1.25"
                     android:text="@string/what_it_does"
-                    android:textColor="@color/muted"
+                    android:textColor="?attr/g_muted"
                     android:textSize="14sp" />
 
                 <!-- 주 버튼: 전체 검사 -->
@@ -717,9 +1081,9 @@
                     android:layout_width="match_parent"
                     android:layout_height="68dp"
                     android:layout_marginTop="22dp"
-                    android:backgroundTint="@color/navy"
+                    android:backgroundTint="?attr/g_navy"
                     android:text="@string/start_btn_full_scan"
-                    android:textColor="@color/on_navy"
+                    android:textColor="?attr/g_on_navy"
                     android:textSize="20sp"
                     android:textStyle="bold"
                     app:cornerRadius="18dp" />
@@ -730,7 +1094,7 @@
                     android:layout_marginTop="7dp"
                     android:gravity="center_horizontal"
                     android:text="@string/start_btn_full_scan_desc"
-                    android:textColor="@color/muted"
+                    android:textColor="?attr/g_muted"
                     android:textSize="12sp" />
 
                 <!-- 보조 버튼 3개: 작은 칩 한 줄 -->
@@ -750,11 +1114,11 @@
                         android:paddingStart="4dp"
                         android:paddingEnd="4dp"
                         android:text="@string/start_btn_app_scan"
-                        android:textColor="@color/navy"
+                        android:textColor="?attr/g_navy"
                         android:textSize="14sp"
                         app:backgroundTint="@android:color/transparent"
                         app:cornerRadius="12dp"
-                        app:strokeColor="@color/divider" />
+                        app:strokeColor="?attr/g_divider" />
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/btnApkScan"
@@ -767,11 +1131,11 @@
                         android:paddingStart="4dp"
                         android:paddingEnd="4dp"
                         android:text="@string/start_btn_apk_scan"
-                        android:textColor="@color/navy"
+                        android:textColor="?attr/g_navy"
                         android:textSize="14sp"
                         app:backgroundTint="@android:color/transparent"
                         app:cornerRadius="12dp"
-                        app:strokeColor="@color/divider" />
+                        app:strokeColor="?attr/g_divider" />
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/btnSmsScan"
@@ -784,11 +1148,11 @@
                         android:paddingStart="4dp"
                         android:paddingEnd="4dp"
                         android:text="@string/start_btn_sms_scan"
-                        android:textColor="@color/navy"
+                        android:textColor="?attr/g_navy"
                         android:textSize="14sp"
                         app:backgroundTint="@android:color/transparent"
                         app:cornerRadius="12dp"
-                        app:strokeColor="@color/divider" />
+                        app:strokeColor="?attr/g_divider" />
                 </LinearLayout>
 
                 <TextView
@@ -797,7 +1161,7 @@
                     android:layout_marginTop="8dp"
                     android:lineSpacingMultiplier="1.2"
                     android:text="@string/start_chips_note"
-                    android:textColor="@color/muted"
+                    android:textColor="?attr/g_muted"
                     android:textSize="12sp" />
 
                 <!-- 감시 토글 2개 -->
@@ -814,7 +1178,7 @@
                         android:layout_height="wrap_content"
                         android:letterSpacing="0.08"
                         android:text="@string/watch_title"
-                        android:textColor="@color/accent_deep"
+                        android:textColor="?attr/g_accent_deep"
                         android:textSize="12sp"
                         android:textStyle="bold" />
 
@@ -835,7 +1199,7 @@
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:text="@string/watch_realtime_title"
-                                android:textColor="@color/text_primary"
+                                android:textColor="?attr/g_text_primary"
                                 android:textSize="15sp"
                                 android:textStyle="bold" />
 
@@ -845,7 +1209,7 @@
                                 android:layout_marginTop="2dp"
                                 android:lineSpacingMultiplier="1.2"
                                 android:text="@string/watch_realtime_desc"
-                                android:textColor="@color/muted"
+                                android:textColor="?attr/g_muted"
                                 android:textSize="12sp" />
                         </LinearLayout>
 
@@ -862,7 +1226,7 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="4dp"
                         android:text="@string/watch_realtime_off"
-                        android:textColor="@color/muted"
+                        android:textColor="?attr/g_muted"
                         android:textSize="12sp" />
 
                     <View
@@ -870,7 +1234,7 @@
                         android:layout_height="1dp"
                         android:layout_marginTop="12dp"
                         android:layout_marginBottom="12dp"
-                        android:background="@color/divider" />
+                        android:background="?attr/g_divider" />
 
                     <LinearLayout
                         android:layout_width="match_parent"
@@ -888,7 +1252,7 @@
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:text="@string/watch_sms_title"
-                                android:textColor="@color/text_primary"
+                                android:textColor="?attr/g_text_primary"
                                 android:textSize="15sp"
                                 android:textStyle="bold" />
 
@@ -898,7 +1262,7 @@
                                 android:layout_marginTop="2dp"
                                 android:lineSpacingMultiplier="1.2"
                                 android:text="@string/watch_sms_desc"
-                                android:textColor="@color/muted"
+                                android:textColor="?attr/g_muted"
                                 android:textSize="12sp" />
                         </LinearLayout>
 
@@ -915,7 +1279,7 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="4dp"
                         android:text="@string/watch_sms_off"
-                        android:textColor="@color/muted"
+                        android:textColor="?attr/g_muted"
                         android:textSize="12sp" />
 
                     <TextView
@@ -923,7 +1287,7 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="10dp"
                         android:text="@string/watch_toggles_note"
-                        android:textColor="@color/muted"
+                        android:textColor="?attr/g_muted"
                         android:textSize="11sp" />
                 </LinearLayout>
 
@@ -933,7 +1297,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="22dp"
                     android:text="@string/start_sig_loading"
-                    android:textColor="@color/text_primary"
+                    android:textColor="?attr/g_text_primary"
                     android:textSize="13sp" />
 
                 <TextView
@@ -941,7 +1305,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="4dp"
-                    android:textColor="@color/muted"
+                    android:textColor="?attr/g_muted"
                     android:textSize="12sp" />
 
                 <TextView
@@ -949,7 +1313,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="6dp"
-                    android:textColor="@color/muted"
+                    android:textColor="?attr/g_muted"
                     android:textSize="12sp" />
             </LinearLayout>
         </ScrollView>
@@ -966,6 +1330,41 @@
             android:paddingBottom="18dp"
             android:visibility="gone">
 
+            <!-- 로봇 가디언 치료 애니메이션 -->
+            <FrameLayout
+                android:layout_width="match_parent"
+                android:layout_height="132dp">
+
+                <View
+                    android:id="@+id/viewHealGlow"
+                    android:layout_width="104dp"
+                    android:layout_height="104dp"
+                    android:layout_gravity="center"
+                    android:alpha="0.22"
+                    android:background="@drawable/bg_heal_glow" />
+
+                <ImageView
+                    android:id="@+id/ivProgressBadge"
+                    android:layout_width="124dp"
+                    android:layout_height="124dp"
+                    android:layout_gravity="center"
+                    android:contentDescription="@string/heal_badge_desc"
+                    android:scaleType="fitCenter"
+                    android:src="@drawable/guardian_robot_dog_badge" />
+            </FrameLayout>
+
+            <TextView
+                android:id="@+id/tvProgressHeal"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="12dp"
+                android:gravity="center_horizontal"
+                android:lineSpacingMultiplier="1.2"
+                android:text="@string/heal_scanning"
+                android:textColor="?attr/g_accent_deep"
+                android:textSize="13sp"
+                android:textStyle="bold" />
+
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -979,7 +1378,7 @@
                     android:layout_weight="1"
                     android:letterSpacing="0.04"
                     android:text="@string/progress_starting"
-                    android:textColor="@color/accent_deep"
+                    android:textColor="?attr/g_accent_deep"
                     android:textSize="13sp"
                     android:textStyle="bold" />
 
@@ -988,7 +1387,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="0%"
-                    android:textColor="@color/muted"
+                    android:textColor="?attr/g_muted"
                     android:textSize="13sp" />
             </LinearLayout>
 
@@ -999,8 +1398,8 @@
                 android:layout_marginTop="6dp"
                 android:includeFontPadding="false"
                 android:text="0"
-                android:textColor="@color/navy"
-                android:textSize="54sp"
+                android:textColor="?attr/g_navy"
+                android:textSize="40sp"
                 android:textStyle="bold" />
 
             <TextView
@@ -1008,7 +1407,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:text="@string/progress_count_app"
-                android:textColor="@color/muted"
+                android:textColor="?attr/g_muted"
                 android:textSize="12sp" />
 
             <TextView
@@ -1018,7 +1417,7 @@
                 android:layout_marginTop="14dp"
                 android:ellipsize="end"
                 android:maxLines="1"
-                android:textColor="@color/navy"
+                android:textColor="?attr/g_navy"
                 android:textSize="19sp"
                 android:textStyle="bold" />
 
@@ -1029,7 +1428,7 @@
                 android:layout_marginTop="2dp"
                 android:ellipsize="middle"
                 android:maxLines="1"
-                android:textColor="@color/muted"
+                android:textColor="?attr/g_muted"
                 android:textSize="12sp" />
 
             <ProgressBar
@@ -1047,7 +1446,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="4dp"
-                android:textColor="@color/muted"
+                android:textColor="?attr/g_muted"
                 android:textSize="11sp" />
 
             <LinearLayout
@@ -1063,7 +1462,7 @@
                 android:layout_marginTop="14dp"
                 android:letterSpacing="0.06"
                 android:text="@string/progress_stream_label"
-                android:textColor="@color/muted"
+                android:textColor="?attr/g_muted"
                 android:textSize="11sp" />
 
             <FrameLayout
@@ -1094,9 +1493,9 @@
                 android:layout_gravity="center_horizontal"
                 android:layout_marginTop="12dp"
                 android:text="@string/progress_cancel"
-                android:textColor="@color/navy"
+                android:textColor="?attr/g_navy"
                 app:backgroundTint="@android:color/transparent"
-                app:strokeColor="@color/divider" />
+                app:strokeColor="?attr/g_divider" />
         </LinearLayout>
 
         <!-- ===== 결과 화면 ===== -->
@@ -1121,7 +1520,7 @@
                     android:id="@+id/tvVerdict"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:textColor="@color/navy"
+                    android:textColor="?attr/g_navy"
                     android:textSize="27sp"
                     android:textStyle="bold" />
 
@@ -1131,7 +1530,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="3dp"
                     android:lineSpacingMultiplier="1.2"
-                    android:textColor="@color/muted"
+                    android:textColor="?attr/g_muted"
                     android:textSize="13sp" />
 
                 <TextView
@@ -1140,7 +1539,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
                     android:lineSpacingMultiplier="1.2"
-                    android:textColor="@color/accent_deep"
+                    android:textColor="?attr/g_accent_deep"
                     android:textSize="14sp" />
 
                 <LinearLayout
@@ -1162,7 +1561,7 @@
                             android:layout_height="wrap_content"
                             android:includeFontPadding="false"
                             android:text="0"
-                            android:textColor="@color/navy"
+                            android:textColor="?attr/g_navy"
                             android:textSize="44sp"
                             android:textStyle="bold" />
 
@@ -1171,7 +1570,7 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="2dp"
-                            android:textColor="@color/muted"
+                            android:textColor="?attr/g_muted"
                             android:textSize="12sp" />
                     </LinearLayout>
 
@@ -1182,7 +1581,7 @@
                         android:layout_weight="1"
                         android:gravity="end"
                         android:lineSpacingMultiplier="1.25"
-                        android:textColor="@color/muted"
+                        android:textColor="?attr/g_muted"
                         android:textSize="12sp" />
                 </LinearLayout>
 
@@ -1192,7 +1591,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="4dp"
                     android:text="@string/partial_note"
-                    android:textColor="@color/caution"
+                    android:textColor="?attr/g_caution"
                     android:textSize="11sp"
                     android:visibility="gone" />
 
@@ -1217,7 +1616,7 @@
                     android:background="@drawable/bg_accent_card"
                     android:lineSpacingMultiplier="1.2"
                     android:padding="12dp"
-                    android:textColor="@color/accent_deep"
+                    android:textColor="?attr/g_accent_deep"
                     android:textSize="13sp"
                     android:visibility="gone" />
 
@@ -1287,7 +1686,7 @@
                     android:lineSpacingMultiplier="1.25"
                     android:padding="24dp"
                     android:text="@string/verdict_list_empty"
-                    android:textColor="@color/muted"
+                    android:textColor="?attr/g_muted"
                     android:textSize="14sp"
                     android:visibility="gone" />
             </FrameLayout>
@@ -1311,11 +1710,11 @@
                     android:paddingStart="4dp"
                     android:paddingEnd="4dp"
                     android:text="@string/btn_export"
-                    android:textColor="@color/navy"
+                    android:textColor="?attr/g_navy"
                     android:textSize="13sp"
                     app:backgroundTint="@android:color/transparent"
                     app:cornerRadius="12dp"
-                    app:strokeColor="@color/divider" />
+                    app:strokeColor="?attr/g_divider" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btnRescan"
@@ -1323,12 +1722,12 @@
                     android:layout_height="44dp"
                     android:layout_marginStart="8dp"
                     android:layout_weight="1"
-                    android:backgroundTint="@color/navy"
+                    android:backgroundTint="?attr/g_navy"
                     android:minWidth="0dp"
                     android:paddingStart="4dp"
                     android:paddingEnd="4dp"
                     android:text="@string/btn_rescan"
-                    android:textColor="@color/on_navy"
+                    android:textColor="?attr/g_on_navy"
                     android:textSize="13sp"
                     app:cornerRadius="12dp" />
 
@@ -1343,11 +1742,11 @@
                     android:paddingStart="4dp"
                     android:paddingEnd="4dp"
                     android:text="@string/btn_home"
-                    android:textColor="@color/navy"
+                    android:textColor="?attr/g_navy"
                     android:textSize="13sp"
                     app:backgroundTint="@android:color/transparent"
                     app:cornerRadius="12dp"
-                    app:strokeColor="@color/divider" />
+                    app:strokeColor="?attr/g_divider" />
             </LinearLayout>
         </LinearLayout>
     </FrameLayout>
@@ -1357,7 +1756,7 @@
         android:id="@+id/bottomNav"
         android:layout_width="match_parent"
         android:layout_height="60dp"
-        android:background="@color/surface"
+        android:background="?attr/g_surface"
         android:orientation="horizontal">
 
         <TextView
@@ -1367,7 +1766,7 @@
             android:layout_weight="1"
             android:gravity="center"
             android:text="@string/tab_home"
-            android:textColor="@color/navy"
+            android:textColor="?attr/g_navy"
             android:textSize="13sp"
             android:textStyle="bold" />
 
@@ -1378,7 +1777,7 @@
             android:layout_weight="1"
             android:gravity="center"
             android:text="@string/tab_cleaner"
-            android:textColor="@color/muted"
+            android:textColor="?attr/g_muted"
             android:textSize="13sp" />
 
         <TextView
@@ -1388,7 +1787,7 @@
             android:layout_weight="1"
             android:gravity="center"
             android:text="@string/tab_antivirus"
-            android:textColor="@color/muted"
+            android:textColor="?attr/g_muted"
             android:textSize="13sp" />
 
         <TextView
@@ -1398,7 +1797,7 @@
             android:layout_weight="1"
             android:gravity="center"
             android:text="@string/tab_files"
-            android:textColor="@color/muted"
+            android:textColor="?attr/g_muted"
             android:textSize="13sp" />
     </LinearLayout>
 </LinearLayout>

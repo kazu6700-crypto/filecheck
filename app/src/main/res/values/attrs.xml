@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- V5 테마 팔레트 속성: values/themes.xml의 네 가지 테마가 값을 정합니다. -->
+    <declare-styleable name="GuardianPalette">
+        <attr name="g_navy" format="color" />
+        <attr name="g_navy_dark" format="color" />
+        <attr name="g_on_navy" format="color" />
+        <attr name="g_bg" format="color" />
+        <attr name="g_surface" format="color" />
+        <attr name="g_text_primary" format="color" />
+        <attr name="g_muted" format="color" />
+        <attr name="g_divider" format="color" />
+        <attr name="g_accent" format="color" />
+        <attr name="g_accent_deep" format="color" />
+        <attr name="g_accent_soft" format="color" />
+        <attr name="g_caution" format="color" />
+        <attr name="g_caution_bg" format="color" />
+        <attr name="g_chip_bg" format="color" />
+        <attr name="g_dot_idle" format="color" />
+        <attr name="g_danger" format="color" />
+        <attr name="g_danger_soft" format="color" />
+        <attr name="g_on_accent" format="color" />
+        <attr name="g_on_accent_deep" format="color" />
+    </declare-styleable>
+</resources>

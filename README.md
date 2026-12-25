@@ -1,6 +1,6 @@
 # 브린가드 (BRINGUARD) — 모바일 시큐리티
 
-브린웍스(BRINWORKS) 안드로이드 앱. 패키지명 `com.brinworks.filecheck` · **V4 (versionCode 5, versionName 4.0.0)**. 옛 이름 `백신온 (VACCINE ON)`.
+브린웍스(BRINWORKS) 안드로이드 앱. 패키지명 `com.brinworks.filecheck` · **V5 (versionCode 6, versionName 5.0.0)**. 옛 이름 `백신온 (VACCINE ON)`.
 
 - 설치 페이지: https://kazu6700-crypto.github.io/filecheck/
 - APK: https://kazu6700-crypto.github.io/filecheck/filecheck.apk
@@ -16,6 +16,19 @@ V4의 클리너·파일 탭은 사용자가 고른 항목·파일만 확인 대�
 - 이 앱은 일반 백신 제품이 아니다. "안전", "감염", "치료" 같은 보장성·공포성 문구를 쓰지 않는다. "알려진 악성코드 해시 N건 대조 · 미탐 가능 있음"을 함께 표시한다.
 - 모든 문구는 `~입니다 / ~습니다` 체.
 - VPN은 넣지 않는다(서버 비용 0원 원칙).
+
+## V5에서 바뀐 점 (Phone Guardian × Avast + 램프의 요정 로봇 가디언)
+
+0. **가디언 캐릭터 선택** — 남자 **차니**(기본)와 여자 **라니** 중에서 홈 화면 가디언을 고른다(`GuardianProfile.kt` · `CharacterPrefs`). 상단 칩 또는 설정 대화상자에서 바로 바꾸며, 선탁은 기기 내부 SharedPreferences에만 저장된다. 두 캐릭터 모두 같은 흰색·슬레이트 회색 로봇 강아지 가디언과 함께 있다(`drawable-nodpi/guardian_chani_dog.jpg` · `guardian_rani_dog.jpg` · `guardian_robot_dog_badge.jpg`).
+1. **테마 네 가지** — 기본 민트 · 다크 네이비(Avast 스타일) · 오렌지 · 스카이 블루(`GuardianTheme.kt` · `ThemePrefs`). 색은 `values/themes.xml`의 테마 속성(`g_*`)으로 정의해 레이아웃·드로어블·코드가 같은 색을 쓰며, 설정에서 바꾸면 앱 전체에 적용된다.
+2. **홈 화면** — 상단 상태 알약(`보호 중입니다` / `주의가 필요합니다` / `검사가 필요합니다` + 실제 Wi-Fi 이름·암호화 배지), 가디언 말풍선, 차니/라니 + 로봇 가디언 히어로, `스마트 검사 실행` 주 버튼, 2×2 기능 타일(앱·파일 검사 · 문자 링크 감시 스위치 · Wi-Fi 암호화 점검 · 클리너), 보호 메달, 최근 7일 미니 막대그래프(`ScanTrendView`), `오늘의 활동` 타임라인, 저장공간 게이지.
+3. **Wi-Fi 암호화 점검** — 기기 안에서 읽은 연결 정보만으로 평가한다(`WifiSecurityEvaluator.kt` · `WifiSecuritySource`). WPA2/WPA3·개방형/WEP·확인 불가를 구분하고, SSID를 읽지 못하면 `Wi-Fi 연결됨`으로 표시한다. ACCESS_WIFI_STATE · ACCESS_NETWORK_STATE 일반 권한만 추가했다. **VPN 서버·유료 유출 DB 없음** — VPN 보호를 제공한다고 안내하지 않는다.
+4. **보호 메달** — 기기에 저장된 실제 검사 횟수 · 첫 검사 이후 날짜만으로 브론즈 → 실버(검사 3회 · 3일) → 골드(검사 7회 · 7일)를 계산한다(`ProtectionMedal.kt`). `검사 1/3회 · 첫 검사 후 0/3일`처럼 실제 진행만 보여 준다.
+5. **최근 7일 막대그래프 · 오늘의 활동** — `GuardianHistoryCodec`으로 기기에만 저장하는 하루 단위 검사/감지 기록과 활동 이벤트(최대 60건)를 `ScanTrendAggregator.kt` · `ActivityTimeline`으로 묶는다. 기록이 없으면 0 기준선만 그리며 감지 건수를 지어내지 않는다.
+6. **치료하는 느낌의 검사 화면** — 진행 화면에 로봇 가디언 배지가 둥실 떠오르며 빛나는 애니메이션과 `로봇 가디언이 기기를 꼼꼼히 살피고 치료하는 중입니다.` 문구를 보여 준다. 항목을 발견하면 `의심 항목을 발견했습니다. 바로 정리하실 수 있습니다.`로 바뀐다.
+7. **위험한 문자 링크 경고** — 피싱 목록 일치 · AI 추정 링크가 감지되면 Avast 스타일 큰 경고 대화상자(`위험한 문자 링크 감지`, 로봇 가디언 배지 포함)를 띄운다. 알림 제목도 `위험한 문자 링크 감지`로 바꿨다.
+8. **버전 · 테스트** — `versionCode 6` / `versionName 5.0.0`. 단위 테스트 **182개**(기존 129 + V5 신규 53: GuardianProfile 8 · ProtectionMedal 9 · WifiSecurityEvaluator 10 · ScanTrendAggregator 7 · GuardianMessages 10 · GuardianActivity 9). 서명 키(`debug.keystore`, SHA-256 `d9eb63cd…2466`) · 패키지명 · 앱 이름 · 기존 초록 방패 앱 아이콘은 그대로라 V4 위에 덮어 설치된다.
+9. **실기기 확인 필요** — 실제 Wi-Fi SSID·보안 방식(Android 12+ `WifiInfo.currentSecurityType`), SAF 폴더 선택·삭제, 사용 정보 접근, 실제 어플·APK 해시 검사, 문자 알림 접근, 테마별 글자 대비와 화면 배치. 이 환경엔 기기가 없어 단위 테스트·리소스 정적으로만 확인했다.
 
 ## V4에서 바뀐 점
 
@@ -129,7 +142,7 @@ LinkSanitizer 휴리스틱(단축 URL·IP 직접 호출·유사 도메인·APK �
 
 - Kotlin, AGP 8.5.2, Gradle 8.9, compileSdk/targetSdk 34, minSdk 26, JDK 17.
 - debug 서명은 저장소의 `debug.keystore`(공개용 Android debug key)를 사용한다.
-- JVM 단위 테스트 **129개**: 판정(화이트리스트·사이드로드·접근성·해시 일치), 설치 경로 변환, 권한 스냅샷 비교/JSON, 링크 추출·화이트리스트·쿼리스트링 제거·피싱 목록 일치, APK 사전 판정, 결과 요약·내보내기, 기존 형식·해시·스캔 엔진 테스트, 뮤린 모듈 테스트(TrustGuard 11 · LinkSanitizer 22 · V4 클리너 엔진 13), V3 통합 테스트(13).
+- JVM 단위 테스트 **182개**: V5 가디언 로직 53개(GuardianProfile · GuardianTheme 8, ProtectionMedal 9, WifiSecurityEvaluator 10, ScanTrendAggregator 7, GuardianMessages 10, GuardianActivity 9), 판정(화이트리스트·사이드로드·접근성·해시 일치), 설치 경로 변환, 권한 스냅샷 비교/JSON, 링크 추출·화이트리스트·쿼리스트링 제거·피싱 목록 일치, APK 사전 판정, 결과 요약·내보내기, 기존 형식·해시·스캔 엔진 테스트, 뮤린 모듈 테스트(TrustGuard 11 · LinkSanitizer 22 · V4 클리너 엔진 13), V3 통합 테스트(13).
 
 ## 매일 자동 갱신 (GitHub Actions 템플릿)
 

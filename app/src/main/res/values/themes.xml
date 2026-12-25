@@ -1,20 +1,162 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.FileCheck" parent="Theme.Material3.DayNight.NoActionBar">
-        <item name="colorPrimary">@color/navy</item>
-        <item name="colorOnPrimary">@color/on_navy</item>
-        <item name="colorPrimaryContainer">@color/accent_soft</item>
-        <item name="colorOnPrimaryContainer">@color/navy_dark</item>
-        <item name="colorSecondary">@color/accent_deep</item>
-        <item name="colorOnSecondary">@color/surface</item>
-        <item name="colorSurface">@color/surface</item>
-        <item name="colorOnSurface">@color/text_primary</item>
-        <item name="colorOnSurfaceVariant">@color/muted</item>
-        <item name="colorOutline">@color/divider</item>
-        <item name="android:windowBackground">@color/bg</item>
-        <item name="android:statusBarColor">@color/bg</item>
+    <!-- V5 기본 테마: 기본 민트 (로봇 가디언 민트빛 보호 화면) -->
+    <style name="Theme.FileCheck" parent="Theme.Material3.Light.NoActionBar">
+        <item name="g_navy">#12302B</item>
+        <item name="g_navy_dark">#0B211D</item>
+        <item name="g_on_navy">#FFFFFF</item>
+        <item name="g_bg">#F1F7F5</item>
+        <item name="g_surface">#FFFFFF</item>
+        <item name="g_text_primary">#1B2A27</item>
+        <item name="g_muted">#5C716B</item>
+        <item name="g_divider">#DCE9E4</item>
+        <item name="g_accent">#0F9B63</item>
+        <item name="g_accent_deep">#0A7047</item>
+        <item name="g_accent_soft">#DDF4EA</item>
+        <item name="g_caution">#8A6A1F</item>
+        <item name="g_caution_bg">#F6F1E3</item>
+        <item name="g_chip_bg">#E3F0EB</item>
+        <item name="g_dot_idle">#BFD3CC</item>
+        <item name="g_danger">#C62828</item>
+        <item name="g_danger_soft">#FDECEC</item>
+        <item name="g_on_accent">#FFFFFF</item>
+        <item name="g_on_accent_deep">#FFFFFF</item>
+
+        <item name="colorPrimary">#0F9B63</item>
+        <item name="colorOnPrimary">#FFFFFF</item>
+        <item name="colorPrimaryContainer">#DDF4EA</item>
+        <item name="colorOnPrimaryContainer">#0A7047</item>
+        <item name="colorSecondary">#0A7047</item>
+        <item name="colorOnSecondary">#FFFFFF</item>
+        <item name="colorSurface">#FFFFFF</item>
+        <item name="colorOnSurface">#1B2A27</item>
+        <item name="colorOnSurfaceVariant">#5C716B</item>
+        <item name="colorOutline">#DCE9E4</item>
+        <item name="colorError">#C62828</item>
+        <item name="android:windowBackground">#F1F7F5</item>
+        <item name="android:statusBarColor">#F1F7F5</item>
         <item name="android:windowLightStatusBar">true</item>
-        <item name="android:navigationBarColor">@color/bg</item>
-        <item name="android:colorBackground">@color/bg</item>
+        <item name="android:navigationBarColor">#F1F7F5</item>
+        <item name="android:colorBackground">#F1F7F5</item>
+    </style>
+
+    <!-- 다크 네이비 (Avast Mobile Security 스타일: 어두운 남색 + 선명한 상태 대비) -->
+    <style name="Theme.FileCheck.DarkNavy" parent="Theme.FileCheck">
+        <item name="g_navy">#EAF4FF</item>
+        <item name="g_navy_dark">#FFFFFF</item>
+        <item name="g_on_navy">#0A1624</item>
+        <item name="g_bg">#0A1624</item>
+        <item name="g_surface">#12233A</item>
+        <item name="g_text_primary">#E6F0FA</item>
+        <item name="g_muted">#93A9C0</item>
+        <item name="g_divider">#22364E</item>
+        <item name="g_accent">#39D98A</item>
+        <item name="g_accent_deep">#6FD0FF</item>
+        <item name="g_accent_soft">#16324A</item>
+        <item name="g_caution">#F5B94C</item>
+        <item name="g_caution_bg">#332A15</item>
+        <item name="g_chip_bg">#1B2E45</item>
+        <item name="g_dot_idle">#3A4E66</item>
+        <item name="g_danger">#FF6B6B</item>
+        <item name="g_danger_soft">#3A1B1F</item>
+        <item name="g_on_accent">#06231A</item>
+        <item name="g_on_accent_deep">#0A1624</item>
+
+        <item name="colorPrimary">#39D98A</item>
+        <item name="colorOnPrimary">#06231A</item>
+        <item name="colorPrimaryContainer">#16324A</item>
+        <item name="colorOnPrimaryContainer">#6FD0FF</item>
+        <item name="colorSecondary">#6FD0FF</item>
+        <item name="colorOnSecondary">#0A1624</item>
+        <item name="colorSurface">#12233A</item>
+        <item name="colorOnSurface">#E6F0FA</item>
+        <item name="colorOnSurfaceVariant">#93A9C0</item>
+        <item name="colorOutline">#22364E</item>
+        <item name="colorError">#FF6B6B</item>
+        <item name="android:windowBackground">#0A1624</item>
+        <item name="android:statusBarColor">#0A1624</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:navigationBarColor">#0A1624</item>
+        <item name="android:colorBackground">#0A1624</item>
+    </style>
+
+    <!-- 오렌지 -->
+    <style name="Theme.FileCheck.Orange" parent="Theme.FileCheck">
+        <item name="g_navy">#34221A</item>
+        <item name="g_navy_dark">#24150F</item>
+        <item name="g_on_navy">#FFFFFF</item>
+        <item name="g_bg">#FFF6EF</item>
+        <item name="g_surface">#FFFFFF</item>
+        <item name="g_text_primary">#2B1E17</item>
+        <item name="g_muted">#7A6A60</item>
+        <item name="g_divider">#F1E2D7</item>
+        <item name="g_accent">#C85A17</item>
+        <item name="g_accent_deep">#9E4510</item>
+        <item name="g_accent_soft">#FFE8D9</item>
+        <item name="g_caution">#8A6A1F</item>
+        <item name="g_caution_bg">#F6F1E3</item>
+        <item name="g_chip_bg">#F7E7DC</item>
+        <item name="g_dot_idle">#D8C4B8</item>
+        <item name="g_danger">#C62828</item>
+        <item name="g_danger_soft">#FDECEC</item>
+        <item name="g_on_accent">#FFFFFF</item>
+        <item name="g_on_accent_deep">#FFFFFF</item>
+
+        <item name="colorPrimary">#C85A17</item>
+        <item name="colorOnPrimary">#FFFFFF</item>
+        <item name="colorPrimaryContainer">#FFE8D9</item>
+        <item name="colorOnPrimaryContainer">#9E4510</item>
+        <item name="colorSecondary">#9E4510</item>
+        <item name="colorOnSecondary">#FFFFFF</item>
+        <item name="colorSurface">#FFFFFF</item>
+        <item name="colorOnSurface">#2B1E17</item>
+        <item name="colorOnSurfaceVariant">#7A6A60</item>
+        <item name="colorOutline">#F1E2D7</item>
+        <item name="colorError">#C62828</item>
+        <item name="android:windowBackground">#FFF6EF</item>
+        <item name="android:statusBarColor">#FFF6EF</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:navigationBarColor">#FFF6EF</item>
+        <item name="android:colorBackground">#FFF6EF</item>
+    </style>
+
+    <!-- 스카이 블루 -->
+    <style name="Theme.FileCheck.SkyBlue" parent="Theme.FileCheck">
+        <item name="g_navy">#102B42</item>
+        <item name="g_navy_dark">#0A1F30</item>
+        <item name="g_on_navy">#FFFFFF</item>
+        <item name="g_bg">#EFF6FD</item>
+        <item name="g_surface">#FFFFFF</item>
+        <item name="g_text_primary">#16293A</item>
+        <item name="g_muted">#5C7184</item>
+        <item name="g_divider">#D7E6F3</item>
+        <item name="g_accent">#1976C9</item>
+        <item name="g_accent_deep">#155FA0</item>
+        <item name="g_accent_soft">#DCEBFA</item>
+        <item name="g_caution">#8A6A1F</item>
+        <item name="g_caution_bg">#F6F1E3</item>
+        <item name="g_chip_bg">#DFECF8</item>
+        <item name="g_dot_idle">#B9CDDF</item>
+        <item name="g_danger">#C62828</item>
+        <item name="g_danger_soft">#FDECEC</item>
+        <item name="g_on_accent">#FFFFFF</item>
+        <item name="g_on_accent_deep">#FFFFFF</item>
+
+        <item name="colorPrimary">#1976C9</item>
+        <item name="colorOnPrimary">#FFFFFF</item>
+        <item name="colorPrimaryContainer">#DCEBFA</item>
+        <item name="colorOnPrimaryContainer">#155FA0</item>
+        <item name="colorSecondary">#155FA0</item>
+        <item name="colorOnSecondary">#FFFFFF</item>
+        <item name="colorSurface">#FFFFFF</item>
+        <item name="colorOnSurface">#16293A</item>
+        <item name="colorOnSurfaceVariant">#5C7184</item>
+        <item name="colorOutline">#D7E6F3</item>
+        <item name="colorError">#C62828</item>
+        <item name="android:windowBackground">#EFF6FD</item>
+        <item name="android:statusBarColor">#EFF6FD</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:navigationBarColor">#EFF6FD</item>
+        <item name="android:colorBackground">#EFF6FD</item>
     </style>
 </resources>
