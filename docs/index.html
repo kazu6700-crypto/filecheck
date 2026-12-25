@@ -241,7 +241,7 @@
     var el = document.getElementById('phishInfo');
     if (el) el.textContent = '피싱 도메인 ' + Number(d.count).toLocaleString() + '개 · 버전 ' + d.version + ' · 생성 ' + d.generated_at;
   }).catch(function(){});
-  fetch('filecheck.apk.sha256').then(function(r){ return r.text(); }).then(function(t){
+  fetch('filecheck.apk.sha256?ts=' + Date.now()).then(function(r){ return r.text(); }).then(function(t){
     var el = document.getElementById('apkSha');
     if (el && t.trim()) el.textContent = t.trim();
   }).catch(function(){});
