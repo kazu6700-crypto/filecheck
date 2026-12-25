@@ -1162,7 +1162,7 @@ class MainActivity : AppCompatActivity() {
             sb.append("중복 ${dups.size}묶음(")
                 .append(ByteFormat.human(dups.sumOf { it.reclaimableBytes })).append(")")
         }
-        sb.append("을 찾았습니다. 삭제할 항목만 골라 주세요.")
+        sb.append("을 찾았습니다. 삭제할 항목만 고르시면 됩니다.")
         tvCleanerNote.text = sb.toString()
 
         if (junk.isNotEmpty()) {

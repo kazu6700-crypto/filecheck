@@ -134,7 +134,7 @@ object Notifications {
         if (!canPost(context)) return
         ensureChannels(context)
         val display = if (path.isEmpty()) host else "$host$path"
-        val title = "이 문자에 있는 링크는 위험할 수 있습니다. 열지 마세요."
+        val title = "이 문자에 있는 링크는 주의가 필요합니다. 열기 전에 확인하시면 됩니다."
         val evidence = "근거: $basis — $reason"
         val extras = Intent().apply {
             putExtra(EXTRA_OPEN_LINK_VERDICT, true)

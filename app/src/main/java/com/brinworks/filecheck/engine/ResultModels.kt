@@ -83,7 +83,7 @@ object ResultSummary {
     fun secondary(cautions: Int, kind: StepKind, skippedAny: Boolean = false): String {
         val noun = if (kind == StepKind.APP) "주의 앱" else "주의"
         return when {
-            cautions > 0 -> "$noun ${cautions}개 · 단정이 아닌 주의 신호입니다. 아래 목록에서 근거를 확인해 주세요."
+            cautions > 0 -> "$noun ${cautions}개 · 단정이 아닌 주의 신호입니다. 아래 목록에서 근거를 확인하시면 됩니다."
             skippedAny -> "일부 단계는 건너뛰었습니다. 확인된 위협은 없습니다."
             kind == StepKind.APP -> "해시 목록에 없는 앱은 ‘위험’으로 단정하지 않습니다. 확인된 위협은 없습니다."
             else -> "확인된 위협은 없습니다. 알려진 목록에서 일치한 항목이 없습니다."
@@ -228,7 +228,7 @@ object ApkPrecheck {
                 }
             )
         )
-        lines.add(ResultLine("설치 출처", "설치 전 APK 파일입니다. 설치는 직접 해 주세요(앱은 설치하지 않습니다)."))
+        lines.add(ResultLine("설치 출처", "설치 전 APK 파일입니다. 설치는 직접 하시면 됩니다(앱은 설치하지 않습니다)."))
         if (publisher != null) lines.add(ResultLine("신뢰 게시자", "${publisher} 패키지입니다."))
         if (sensitivePerms.isNotEmpty()) {
             lines.add(ResultLine("요청 권한(참고)", sensitivePerms.joinToString(", ") { SENSITIVE.getValue(it) }))
