@@ -13,7 +13,7 @@
         android:gravity="center_vertical"
         android:orientation="horizontal"
         android:paddingStart="20dp"
-        android:paddingEnd="10dp">
+        android:paddingEnd="6dp">
 
         <LinearLayout
             android:layout_width="0dp"
@@ -39,17 +39,16 @@
         </LinearLayout>
 
         <TextView
-            android:id="@+id/btnCharacterQuick"
+            android:id="@+id/btnLog"
             android:layout_width="wrap_content"
-            android:layout_height="32dp"
-            android:layout_marginEnd="4dp"
-            android:background="@drawable/bg_chip_soft"
+            android:layout_height="40dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
             android:gravity="center"
             android:paddingStart="12dp"
             android:paddingEnd="12dp"
-            android:text="@string/character_chip_default"
+            android:text="@string/log_open_btn"
             android:textColor="?attr/g_accent_deep"
-            android:textSize="12sp"
+            android:textSize="14sp"
             android:textStyle="bold" />
 
         <TextView
@@ -60,7 +59,7 @@
             android:gravity="center"
             android:paddingStart="12dp"
             android:paddingEnd="12dp"
-            android:text="설정"
+            android:text="@string/btn_settings_short"
             android:textColor="?attr/g_muted"
             android:textSize="14sp" />
     </LinearLayout>
@@ -70,7 +69,7 @@
         android:layout_height="0dp"
         android:layout_weight="1">
 
-        <!-- ===== 홈 대시보드 (V5: Phone Guardian × Avast + 로봇 가디언) ===== -->
+        <!-- ===== V6 홈: 로봇 강아지 가디언 + 원형 전체 검사 버튼 + 보조 버튼 2개 ===== -->
         <ScrollView
             android:id="@+id/sectionDashboard"
             android:layout_width="match_parent"
@@ -84,7 +83,7 @@
                 android:paddingStart="16dp"
                 android:paddingTop="6dp"
                 android:paddingEnd="16dp"
-                android:paddingBottom="24dp">
+                android:paddingBottom="18dp">
 
                 <!-- 상단 보호 상태 알약 -->
                 <LinearLayout
@@ -164,22 +163,20 @@
                     android:textColor="?attr/g_navy"
                     android:textSize="13sp" />
 
-                <!-- 히어로: 차니/라니 + 램프의 요정 로봇 가디언 -->
+                <!-- 히어로: 램프의 요정 로봇 강아지 가디언 -->
                 <FrameLayout
                     android:id="@+id/heroCard"
                     android:layout_width="match_parent"
-                    android:layout_height="256dp"
-                    android:layout_marginTop="12dp"
+                    android:layout_height="272dp"
+                    android:layout_marginTop="10dp"
                     android:background="@drawable/bg_hero_frame"
                     android:clipToOutline="true">
 
-                    <ImageView
+                    <com.brinworks.filecheck.ui.GuardianHeroView
                         android:id="@+id/ivHero"
                         android:layout_width="match_parent"
                         android:layout_height="match_parent"
-                        android:contentDescription="@string/hero_chani_desc"
-                        android:scaleType="fitCenter"
-                        android:src="@drawable/guardian_chani_dog" />
+                        android:contentDescription="@string/hero_dog_desc" />
 
                     <TextView
                         android:id="@+id/tvHeroBadge"
@@ -198,203 +195,236 @@
                         android:textStyle="bold" />
                 </FrameLayout>
 
-                <!-- 스마트 검사 실행 (Avast 스타일 주 버튼) -->
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btnDashScan"
-                    android:layout_width="match_parent"
-                    android:layout_height="60dp"
-                    android:layout_marginTop="12dp"
-                    android:backgroundTint="?attr/g_accent"
-                    android:text="@string/dash_smart_scan"
-                    android:textColor="?attr/g_on_accent"
-                    android:textSize="18sp"
-                    android:textStyle="bold"
-                    app:cornerRadius="20dp" />
+                <!-- 가운데 큰 원형 주 버튼: 전체 검사 (화면의 주인공) -->
+                <FrameLayout
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="center_horizontal"
+                    android:layout_marginTop="18dp">
+
+                    <View
+                        android:id="@+id/viewScanRing"
+                        android:layout_width="208dp"
+                        android:layout_height="208dp"
+                        android:layout_gravity="center"
+                        android:background="@drawable/bg_scan_ring" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnDashScan"
+                        android:layout_width="172dp"
+                        android:layout_height="172dp"
+                        android:layout_gravity="center"
+                        android:backgroundTint="?attr/g_accent"
+                        android:padding="0dp"
+                        android:text="@string/dash_scan_circle"
+                        android:textColor="?attr/g_on_accent"
+                        android:textSize="22sp"
+                        android:textStyle="bold"
+                        app:cornerRadius="999dp"
+                        android:insetTop="0dp"
+                        android:insetBottom="0dp"
+                        app:strokeWidth="0dp" />
+                </FrameLayout>
 
                 <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="6dp"
+                    android:layout_marginTop="8dp"
                     android:gravity="center_horizontal"
                     android:text="@string/dash_heal_note"
                     android:textColor="?attr/g_muted"
                     android:textSize="12sp" />
 
-                <!-- 2×2 기능 타일 -->
+                <!-- 보조 버튼 2개: 정리 · 문자 감시 -->
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="16dp"
+                    android:layout_marginTop="14dp"
                     android:orientation="horizontal">
 
                     <LinearLayout
-                        android:id="@+id/tileScan"
+                        android:id="@+id/btnCleanerShortcut"
                         android:layout_width="0dp"
-                        android:layout_height="108dp"
+                        android:layout_height="70dp"
                         android:layout_weight="1"
                         android:background="@drawable/bg_card"
                         android:clickable="true"
                         android:focusable="true"
+                        android:gravity="center_vertical"
                         android:orientation="vertical"
-                        android:padding="14dp">
+                        android:paddingStart="16dp"
+                        android:paddingEnd="10dp">
 
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="●"
-                            android:textColor="?attr/g_accent"
-                            android:textSize="11sp" />
-
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="4dp"
-                            android:text="@string/tile_scan_title"
+                            android:text="@string/home_btn_cleaner"
                             android:textColor="?attr/g_navy"
-                            android:textSize="14sp"
+                            android:textSize="16sp"
                             android:textStyle="bold" />
 
                         <TextView
-                            android:id="@+id/tvTileScanStatus"
-                            android:layout_width="match_parent"
+                            android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:layout_marginTop="4dp"
-                            android:lineSpacingMultiplier="1.15"
-                            android:text="@string/tile_scan_never"
+                            android:layout_marginTop="2dp"
+                            android:text="@string/home_btn_cleaner_sub"
                             android:textColor="?attr/g_muted"
                             android:textSize="11sp" />
                     </LinearLayout>
 
                     <LinearLayout
-                        android:id="@+id/tileSms"
+                        android:id="@+id/btnSmsWatchShortcut"
                         android:layout_width="0dp"
-                        android:layout_height="108dp"
+                        android:layout_height="70dp"
                         android:layout_marginStart="10dp"
                         android:layout_weight="1"
                         android:background="@drawable/bg_card"
                         android:clickable="true"
                         android:focusable="true"
+                        android:gravity="center_vertical"
                         android:orientation="vertical"
-                        android:paddingStart="14dp"
-                        android:paddingTop="10dp"
-                        android:paddingEnd="6dp"
-                        android:paddingBottom="10dp">
-
-                        <LinearLayout
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:gravity="center_vertical"
-                            android:orientation="horizontal">
-
-                            <TextView
-                                android:layout_width="0dp"
-                                android:layout_height="wrap_content"
-                                android:layout_weight="1"
-                                android:text="@string/tile_sms_title"
-                                android:textColor="?attr/g_navy"
-                                android:textSize="14sp"
-                                android:textStyle="bold" />
-
-                            <com.google.android.material.materialswitch.MaterialSwitch
-                                android:id="@+id/switchTileSms"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content" />
-                        </LinearLayout>
+                        android:paddingStart="16dp"
+                        android:paddingEnd="10dp">
 
                         <TextView
-                            android:id="@+id/tvTileSmsStatus"
-                            android:layout_width="match_parent"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/home_btn_sms"
+                            android:textColor="?attr/g_navy"
+                            android:textSize="16sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:id="@+id/tvSmsWatchShortcut"
+                            android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="2dp"
-                            android:lineSpacingMultiplier="1.15"
-                            android:text="@string/tile_sms_off"
+                            android:text="@string/home_btn_sms_off"
                             android:textColor="?attr/g_muted"
                             android:textSize="11sp" />
                     </LinearLayout>
                 </LinearLayout>
+            </LinearLayout>
+        </ScrollView>
 
+        <!-- ===== V6 활동·로그 화면: 검사 기록 · 7일 차트 · 상세 설정 · 진단 로그 ===== -->
+        <ScrollView
+            android:id="@+id/sectionLog"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:clipToPadding="false"
+            android:visibility="gone">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:paddingStart="20dp"
+                android:paddingTop="10dp"
+                android:paddingEnd="20dp"
+                android:paddingBottom="28dp">
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/log_title"
+                    android:textColor="?attr/g_navy"
+                    android:textSize="22sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:lineSpacingMultiplier="1.25"
+                    android:text="@string/log_desc"
+                    android:textColor="?attr/g_muted"
+                    android:textSize="13sp" />
+
+                <!-- 개별 검사 -->
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="10dp"
+                    android:layout_marginTop="14dp"
+                    android:background="@drawable/bg_card"
+                    android:orientation="vertical"
+                    android:padding="16dp">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:letterSpacing="0.08"
+                        android:text="@string/log_individual_title"
+                        android:textColor="?attr/g_accent_deep"
+                        android:textSize="12sp"
+                        android:textStyle="bold" />
+
+                <!-- 보조 버튼 3개: 작은 칩 한 줄 -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
                     android:orientation="horizontal">
 
-                    <LinearLayout
-                        android:id="@+id/tileWifi"
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnAppScan"
+                        style="?attr/materialButtonOutlinedStyle"
                         android:layout_width="0dp"
-                        android:layout_height="108dp"
+                        android:layout_height="44dp"
                         android:layout_weight="1"
-                        android:background="@drawable/bg_card"
-                        android:clickable="true"
-                        android:focusable="true"
-                        android:orientation="vertical"
-                        android:padding="14dp">
+                        android:minWidth="0dp"
+                        android:paddingStart="4dp"
+                        android:paddingEnd="4dp"
+                        android:text="@string/start_btn_app_scan"
+                        android:textColor="?attr/g_navy"
+                        android:textSize="14sp"
+                        app:backgroundTint="@android:color/transparent"
+                        app:cornerRadius="12dp"
+                        app:strokeColor="?attr/g_divider" />
 
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="●"
-                            android:textColor="?attr/g_accent"
-                            android:textSize="11sp" />
-
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="4dp"
-                            android:text="@string/tile_wifi_title"
-                            android:textColor="?attr/g_navy"
-                            android:textSize="14sp"
-                            android:textStyle="bold" />
-
-                        <TextView
-                            android:id="@+id/tvTileWifiStatus"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="4dp"
-                            android:lineSpacingMultiplier="1.15"
-                            android:text="@string/tile_wifi_loading"
-                            android:textColor="?attr/g_muted"
-                            android:textSize="11sp" />
-                    </LinearLayout>
-
-                    <LinearLayout
-                        android:id="@+id/tileCleaner"
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnApkScan"
+                        style="?attr/materialButtonOutlinedStyle"
                         android:layout_width="0dp"
-                        android:layout_height="108dp"
-                        android:layout_marginStart="10dp"
+                        android:layout_height="44dp"
+                        android:layout_marginStart="8dp"
                         android:layout_weight="1"
-                        android:background="@drawable/bg_card"
-                        android:clickable="true"
-                        android:focusable="true"
-                        android:orientation="vertical"
-                        android:padding="14dp">
+                        android:minWidth="0dp"
+                        android:paddingStart="4dp"
+                        android:paddingEnd="4dp"
+                        android:text="@string/start_btn_apk_scan"
+                        android:textColor="?attr/g_navy"
+                        android:textSize="14sp"
+                        app:backgroundTint="@android:color/transparent"
+                        app:cornerRadius="12dp"
+                        app:strokeColor="?attr/g_divider" />
 
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="●"
-                            android:textColor="?attr/g_accent"
-                            android:textSize="11sp" />
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnSmsScan"
+                        style="?attr/materialButtonOutlinedStyle"
+                        android:layout_width="0dp"
+                        android:layout_height="44dp"
+                        android:layout_marginStart="8dp"
+                        android:layout_weight="1"
+                        android:minWidth="0dp"
+                        android:paddingStart="4dp"
+                        android:paddingEnd="4dp"
+                        android:text="@string/start_btn_sms_scan"
+                        android:textColor="?attr/g_navy"
+                        android:textSize="14sp"
+                        app:backgroundTint="@android:color/transparent"
+                        app:cornerRadius="12dp"
+                        app:strokeColor="?attr/g_divider" />
+                </LinearLayout>
 
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="4dp"
-                            android:text="@string/tile_cleaner_title"
-                            android:textColor="?attr/g_navy"
-                            android:textSize="14sp"
-                            android:textStyle="bold" />
-
-                        <TextView
-                            android:id="@+id/tvTileCleanerStatus"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="4dp"
-                            android:lineSpacingMultiplier="1.15"
-                            android:text="@string/tile_cleaner_loading"
-                            android:textColor="?attr/g_muted"
-                            android:textSize="11sp" />
-                    </LinearLayout>
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:lineSpacingMultiplier="1.2"
+                        android:text="@string/start_chips_note"
+                        android:textColor="?attr/g_muted"
+                        android:textSize="12sp" />
                 </LinearLayout>
 
                 <!-- 보호 메달 -->
@@ -593,6 +623,195 @@
                         android:orientation="vertical" />
                 </LinearLayout>
 
+                <!-- Wi-Fi 암호화 점검 -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:background="@drawable/bg_card"
+                    android:orientation="vertical"
+                    android:padding="16dp">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:letterSpacing="0.08"
+                        android:text="@string/tile_wifi_title"
+                        android:textColor="?attr/g_accent_deep"
+                        android:textSize="12sp"
+                        android:textStyle="bold" />
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            android:id="@+id/tvTileWifiStatus"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:lineSpacingMultiplier="1.2"
+                            android:text="@string/tile_wifi_loading"
+                            android:textColor="?attr/g_navy"
+                            android:textSize="14sp"
+                            android:textStyle="bold" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnWifiCheck"
+                            style="?attr/materialButtonOutlinedStyle"
+                            android:layout_width="wrap_content"
+                            android:layout_height="40dp"
+                            android:minWidth="0dp"
+                            android:paddingStart="14dp"
+                            android:paddingEnd="14dp"
+                            android:text="@string/log_wifi_check_btn"
+                            android:textColor="?attr/g_navy"
+                            android:textSize="13sp"
+                            app:backgroundTint="@android:color/transparent"
+                            app:cornerRadius="12dp"
+                            app:strokeColor="?attr/g_divider" />
+                    </LinearLayout>
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:lineSpacingMultiplier="1.2"
+                        android:text="@string/log_wifi_note"
+                        android:textColor="?attr/g_muted"
+                        android:textSize="12sp" />
+                </LinearLayout>
+
+                <!-- 감시 토글 2개 -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:background="@drawable/bg_card"
+                    android:orientation="vertical"
+                    android:padding="16dp">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:letterSpacing="0.08"
+                        android:text="@string/watch_title"
+                        android:textColor="?attr/g_accent_deep"
+                        android:textSize="12sp"
+                        android:textStyle="bold" />
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="10dp"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:orientation="vertical">
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="@string/watch_realtime_title"
+                                android:textColor="?attr/g_text_primary"
+                                android:textSize="15sp"
+                                android:textStyle="bold" />
+
+                            <TextView
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="2dp"
+                                android:lineSpacingMultiplier="1.2"
+                                android:text="@string/watch_realtime_desc"
+                                android:textColor="?attr/g_muted"
+                                android:textSize="12sp" />
+                        </LinearLayout>
+
+                        <com.google.android.material.materialswitch.MaterialSwitch
+                            android:id="@+id/switchRealtime"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="10dp" />
+                    </LinearLayout>
+
+                    <TextView
+                        android:id="@+id/tvRealtimeStatus"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:text="@string/watch_realtime_off"
+                        android:textColor="?attr/g_muted"
+                        android:textSize="12sp" />
+
+                    <View
+                        android:layout_width="match_parent"
+                        android:layout_height="1dp"
+                        android:layout_marginTop="12dp"
+                        android:layout_marginBottom="12dp"
+                        android:background="?attr/g_divider" />
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:orientation="vertical">
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="@string/watch_sms_title"
+                                android:textColor="?attr/g_text_primary"
+                                android:textSize="15sp"
+                                android:textStyle="bold" />
+
+                            <TextView
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="2dp"
+                                android:lineSpacingMultiplier="1.2"
+                                android:text="@string/watch_sms_desc"
+                                android:textColor="?attr/g_muted"
+                                android:textSize="12sp" />
+                        </LinearLayout>
+
+                        <com.google.android.material.materialswitch.MaterialSwitch
+                            android:id="@+id/switchSmsWatch"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="10dp" />
+                    </LinearLayout>
+
+                    <TextView
+                        android:id="@+id/tvSmsWatchStatus"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:text="@string/watch_sms_off"
+                        android:textColor="?attr/g_muted"
+                        android:textSize="12sp" />
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="10dp"
+                        android:text="@string/watch_toggles_note"
+                        android:textColor="?attr/g_muted"
+                        android:textSize="11sp" />
+                </LinearLayout>
+
                 <!-- 저장공간 -->
                 <LinearLayout
                     android:layout_width="match_parent"
@@ -655,6 +874,51 @@
                         android:textColor="?attr/g_muted"
                         android:textSize="12sp" />
                 </LinearLayout>
+
+                <!-- 악성코드 목록 · 진단 로그 -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:background="@drawable/bg_card"
+                    android:orientation="vertical"
+                    android:padding="16dp">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:letterSpacing="0.08"
+                        android:text="@string/log_signature_title"
+                        android:textColor="?attr/g_accent_deep"
+                        android:textSize="12sp"
+                        android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/tvSigStatus"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="22dp"
+                    android:text="@string/start_sig_loading"
+                    android:textColor="?attr/g_text_primary"
+                    android:textSize="13sp" />
+
+                <TextView
+                    android:id="@+id/tvSigMeta"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:textColor="?attr/g_muted"
+                    android:textSize="12sp" />
+
+                <TextView
+                    android:id="@+id/tvSigNote"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:textColor="?attr/g_muted"
+                    android:textSize="12sp" />
+                </LinearLayout>
+
             </LinearLayout>
         </ScrollView>
 
@@ -1033,291 +1297,6 @@
         </ScrollView>
 
 
-        <!-- ===== 첫 화면 ===== -->
-        <ScrollView
-            android:id="@+id/sectionStart"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:clipToPadding="false">
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="vertical"
-                android:paddingStart="24dp"
-                android:paddingTop="16dp"
-                android:paddingEnd="24dp"
-                android:paddingBottom="28dp">
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:letterSpacing="0.08"
-                    android:text="@string/start_subtitle"
-                    android:textColor="?attr/g_muted"
-                    android:textSize="12sp" />
-
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="4dp"
-                    android:text="@string/start_headline"
-                    android:textColor="?attr/g_navy"
-                    android:textSize="26sp"
-                    android:textStyle="bold" />
-
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="10dp"
-                    android:lineSpacingMultiplier="1.25"
-                    android:text="@string/what_it_does"
-                    android:textColor="?attr/g_muted"
-                    android:textSize="14sp" />
-
-                <!-- 주 버튼: 전체 검사 -->
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btnFullScan"
-                    android:layout_width="match_parent"
-                    android:layout_height="68dp"
-                    android:layout_marginTop="22dp"
-                    android:backgroundTint="?attr/g_navy"
-                    android:text="@string/start_btn_full_scan"
-                    android:textColor="?attr/g_on_navy"
-                    android:textSize="20sp"
-                    android:textStyle="bold"
-                    app:cornerRadius="18dp" />
-
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="7dp"
-                    android:gravity="center_horizontal"
-                    android:text="@string/start_btn_full_scan_desc"
-                    android:textColor="?attr/g_muted"
-                    android:textSize="12sp" />
-
-                <!-- 보조 버튼 3개: 작은 칩 한 줄 -->
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="12dp"
-                    android:orientation="horizontal">
-
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/btnAppScan"
-                        style="?attr/materialButtonOutlinedStyle"
-                        android:layout_width="0dp"
-                        android:layout_height="44dp"
-                        android:layout_weight="1"
-                        android:minWidth="0dp"
-                        android:paddingStart="4dp"
-                        android:paddingEnd="4dp"
-                        android:text="@string/start_btn_app_scan"
-                        android:textColor="?attr/g_navy"
-                        android:textSize="14sp"
-                        app:backgroundTint="@android:color/transparent"
-                        app:cornerRadius="12dp"
-                        app:strokeColor="?attr/g_divider" />
-
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/btnApkScan"
-                        style="?attr/materialButtonOutlinedStyle"
-                        android:layout_width="0dp"
-                        android:layout_height="44dp"
-                        android:layout_marginStart="8dp"
-                        android:layout_weight="1"
-                        android:minWidth="0dp"
-                        android:paddingStart="4dp"
-                        android:paddingEnd="4dp"
-                        android:text="@string/start_btn_apk_scan"
-                        android:textColor="?attr/g_navy"
-                        android:textSize="14sp"
-                        app:backgroundTint="@android:color/transparent"
-                        app:cornerRadius="12dp"
-                        app:strokeColor="?attr/g_divider" />
-
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/btnSmsScan"
-                        style="?attr/materialButtonOutlinedStyle"
-                        android:layout_width="0dp"
-                        android:layout_height="44dp"
-                        android:layout_marginStart="8dp"
-                        android:layout_weight="1"
-                        android:minWidth="0dp"
-                        android:paddingStart="4dp"
-                        android:paddingEnd="4dp"
-                        android:text="@string/start_btn_sms_scan"
-                        android:textColor="?attr/g_navy"
-                        android:textSize="14sp"
-                        app:backgroundTint="@android:color/transparent"
-                        app:cornerRadius="12dp"
-                        app:strokeColor="?attr/g_divider" />
-                </LinearLayout>
-
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
-                    android:lineSpacingMultiplier="1.2"
-                    android:text="@string/start_chips_note"
-                    android:textColor="?attr/g_muted"
-                    android:textSize="12sp" />
-
-                <!-- 감시 토글 2개 -->
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="22dp"
-                    android:background="@drawable/bg_card"
-                    android:orientation="vertical"
-                    android:padding="16dp">
-
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:letterSpacing="0.08"
-                        android:text="@string/watch_title"
-                        android:textColor="?attr/g_accent_deep"
-                        android:textSize="12sp"
-                        android:textStyle="bold" />
-
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="10dp"
-                        android:gravity="center_vertical"
-                        android:orientation="horizontal">
-
-                        <LinearLayout
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:orientation="vertical">
-
-                            <TextView
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:text="@string/watch_realtime_title"
-                                android:textColor="?attr/g_text_primary"
-                                android:textSize="15sp"
-                                android:textStyle="bold" />
-
-                            <TextView
-                                android:layout_width="match_parent"
-                                android:layout_height="wrap_content"
-                                android:layout_marginTop="2dp"
-                                android:lineSpacingMultiplier="1.2"
-                                android:text="@string/watch_realtime_desc"
-                                android:textColor="?attr/g_muted"
-                                android:textSize="12sp" />
-                        </LinearLayout>
-
-                        <com.google.android.material.materialswitch.MaterialSwitch
-                            android:id="@+id/switchRealtime"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:layout_marginStart="10dp" />
-                    </LinearLayout>
-
-                    <TextView
-                        android:id="@+id/tvRealtimeStatus"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="4dp"
-                        android:text="@string/watch_realtime_off"
-                        android:textColor="?attr/g_muted"
-                        android:textSize="12sp" />
-
-                    <View
-                        android:layout_width="match_parent"
-                        android:layout_height="1dp"
-                        android:layout_marginTop="12dp"
-                        android:layout_marginBottom="12dp"
-                        android:background="?attr/g_divider" />
-
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:gravity="center_vertical"
-                        android:orientation="horizontal">
-
-                        <LinearLayout
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:orientation="vertical">
-
-                            <TextView
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:text="@string/watch_sms_title"
-                                android:textColor="?attr/g_text_primary"
-                                android:textSize="15sp"
-                                android:textStyle="bold" />
-
-                            <TextView
-                                android:layout_width="match_parent"
-                                android:layout_height="wrap_content"
-                                android:layout_marginTop="2dp"
-                                android:lineSpacingMultiplier="1.2"
-                                android:text="@string/watch_sms_desc"
-                                android:textColor="?attr/g_muted"
-                                android:textSize="12sp" />
-                        </LinearLayout>
-
-                        <com.google.android.material.materialswitch.MaterialSwitch
-                            android:id="@+id/switchSmsWatch"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:layout_marginStart="10dp" />
-                    </LinearLayout>
-
-                    <TextView
-                        android:id="@+id/tvSmsWatchStatus"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="4dp"
-                        android:text="@string/watch_sms_off"
-                        android:textColor="?attr/g_muted"
-                        android:textSize="12sp" />
-
-                    <TextView
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="10dp"
-                        android:text="@string/watch_toggles_note"
-                        android:textColor="?attr/g_muted"
-                        android:textSize="11sp" />
-                </LinearLayout>
-
-                <TextView
-                    android:id="@+id/tvSigStatus"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="22dp"
-                    android:text="@string/start_sig_loading"
-                    android:textColor="?attr/g_text_primary"
-                    android:textSize="13sp" />
-
-                <TextView
-                    android:id="@+id/tvSigMeta"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="4dp"
-                    android:textColor="?attr/g_muted"
-                    android:textSize="12sp" />
-
-                <TextView
-                    android:id="@+id/tvSigNote"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="6dp"
-                    android:textColor="?attr/g_muted"
-                    android:textSize="12sp" />
-            </LinearLayout>
-        </ScrollView>
-
         <!-- ===== 진행 화면(라이브 스트림) ===== -->
         <LinearLayout
             android:id="@+id/sectionProgress"
@@ -1330,28 +1309,13 @@
             android:paddingBottom="18dp"
             android:visibility="gone">
 
-            <!-- 로봇 가디언 치료 애니메이션 -->
-            <FrameLayout
+            <!-- 로봇 가디언(램프의 요정 강아지) 검사 애니메이션 -->
+            <com.brinworks.filecheck.ui.GuardianHeroView
+                android:id="@+id/progressHero"
                 android:layout_width="match_parent"
-                android:layout_height="132dp">
-
-                <View
-                    android:id="@+id/viewHealGlow"
-                    android:layout_width="104dp"
-                    android:layout_height="104dp"
-                    android:layout_gravity="center"
-                    android:alpha="0.22"
-                    android:background="@drawable/bg_heal_glow" />
-
-                <ImageView
-                    android:id="@+id/ivProgressBadge"
-                    android:layout_width="124dp"
-                    android:layout_height="124dp"
-                    android:layout_gravity="center"
-                    android:contentDescription="@string/heal_badge_desc"
-                    android:scaleType="fitCenter"
-                    android:src="@drawable/guardian_robot_dog_badge" />
-            </FrameLayout>
+                android:layout_height="176dp"
+                android:layout_gravity="center_horizontal"
+                android:contentDescription="@string/heal_badge_desc" />
 
             <TextView
                 android:id="@+id/tvProgressHeal"
@@ -1751,7 +1715,7 @@
         </LinearLayout>
     </FrameLayout>
 
-    <!-- 하단 탭: 홈 · 클리너 · 백신 · 파일 -->
+    <!-- 하단 탭: 홈 · 클리너 · 파일 -->
     <LinearLayout
         android:id="@+id/bottomNav"
         android:layout_width="match_parent"
@@ -1777,16 +1741,6 @@
             android:layout_weight="1"
             android:gravity="center"
             android:text="@string/tab_cleaner"
-            android:textColor="?attr/g_muted"
-            android:textSize="13sp" />
-
-        <TextView
-            android:id="@+id/tabAntivirus"
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_weight="1"
-            android:gravity="center"
-            android:text="@string/tab_antivirus"
             android:textColor="?attr/g_muted"
             android:textSize="13sp" />
 

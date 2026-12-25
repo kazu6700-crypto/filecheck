@@ -1,6 +1,6 @@
 # 브린가드 (BRINGUARD) — 모바일 시큐리티
 
-브린웍스(BRINWORKS) 안드로이드 앱. 패키지명 `com.brinworks.filecheck` · **V5 (versionCode 6, versionName 5.0.0)**. 옛 이름 `백신온 (VACCINE ON)`.
+브린웍스(BRINWORKS) 안드로이드 앱. 패키지명 `com.brinworks.filecheck` · **V6 (versionCode 7, versionName 6.0.0)**. 옛 이름 `백신온 (VACCINE ON)`.
 
 - 설치 페이지: https://kazu6700-crypto.github.io/filecheck/
 - APK: https://kazu6700-crypto.github.io/filecheck/filecheck.apk
@@ -17,9 +17,25 @@ V4의 클리너·파일 탭은 사용자가 고른 항목·파일만 확인 대�
 - 모든 문구는 `~입니다 / ~습니다` 체.
 - VPN은 넣지 않는다(서버 비용 0원 원칙).
 
+## V6에서 바뀐 점 (심플 UI 전면 재설계 + 강아지 가디언 애니메이션)
+
+0. **홈 화면 — 버튼 세 개만** — 흰색 로봇 강아지 가디언(램프의 요정 지니) 히어로 아래에 **가운데 큰 원형 `전체 검사` 버튼** 하나와 보조 버튼 두 개(`정리` → 클리너, `문자 감시` → 상태 표시 · 누르면 켜기/끄기 · 문자 검사 대화상자)만 둔다. V5의 2×2 타일 · 토글 · 7일 차트 · Wi-Fi 카드 · 보호 메달 · 오늘의 활동 · 저장공간은 홈에서 모두 내렸다. 상단에는 상태 알약(`보호 중입니다` / `주의가 필요합니다` / `검사가 필요합니다` + 실제 Wi-Fi 이름·암호화 배지)과 말풍선만 남긴다.
+1. **「로그 보기」 한 번으로 들어가는 활동 · 로그 화면** — 상단 바의 `로그 보기`를 누르면 개별 검사(`어플 검사` · `APK 검사` · `문자 검사`), 보호 메달, 최근 7일 막대그래프, 오늘의 활동, Wi-Fi 암호화 점검(`지금 점검`), 감시 설정(실시간 감시 · 문자 링크 감시), 저장공간, 악성코드 목록 · 진단(tvSig*)을 한 화면에 모아 보여 준다.
+2. **하단 탭 3개 — 홈 · 클리너 · 파일.** V5의 `백신` 탭(sectionStart)은 없앴고 그 안의 개별 검사 · 감시 토글 · 목록 상태는 활동 · 로그 화면으로 옮겼다.
+3. **강아지 가디언 하나로 단순화** — 사람 캐릭터(차니 · 라니) 선택과 상단 캐릭터 칩을 없앴다. 홈 히어로와 검사 중 화면 모두 흰색 로봇 강아지가 스마트폰(램프)에서 빛줄기와 함께 솟아오르는 그림(`drawable-nodpi/guardian_robot_dog_badge.jpg`) 하나로 통일했다(`ui/GuardianHeroView.kt` · `GuardianDogArt`). `GuardianProfile.kt` · `CharacterPrefs`와 사람 캐릭터 테스트는 지웠고, 테마 4종(`GuardianTheme.kt` · `ThemePrefs`)은 그대로다.
+4. **진짜 애니메이션으로 교체(진동 금지)** — V5의 등간격 상하 진동(1400ms 왕복 ObjectAnimator)을 버리고 `GuardianHeroView` + `GuardianAnimSpec.kt`가 **서로 다른 주기의 완만한 사인 곡선**으로 그린다.
+   - 대기(IDLE): 호흡 3.6초(scaleY ±1.6% · scaleX ∓0.6%) · 떠오름 2.9초(±5dp) · 좌우 기울기 5.2초(±0.7°) · 눈 깜빡임 4.4초마다 0.26초 · 발광 펄스 3.2초 · 반짝이 7개(2.8~3.9초, 위상 제각각).
+   - 검사 중(SCAN): 호흡 2.4초 · 떠오름 1.9초(±8dp) · 발광 1.3초 · 눈 깜빡임 3.0초 · 스캔 호 두 가닥이 46°/초로 반대 방향 회전.
+   - 완료(DONE): 결과 화면에서 홈으로 돌아올 때 한 번 반갑게 뛰는 동작(1.1초 · 16dp hop · 6% pop · 반짝이 링) 뒤 대기로 복귀(`playDone`).
+   - 로봇 강아지 눈(바이저) 위치를 그림 기준 정규화 좌표로 계산해(`GuardianDogArt.EYES`) 눈꺼풀을 바이저 색으로 위에서 아래로 부드럽게 내렸다 올린다. View 한 개 + 1초 ValueAnimator 하나로 그리며 화면이 가려지면 스스로 멈춘다(배터리 · 메모리 부담 최소, 새 라이브러리 없음).
+5. **뮤린 3D 렌더링 에셋 교체 지점** — `assets/guardian3d/<state>/frame_000.webp …` + 선택 `meta.json`(`{"fps":24,"frames":48,"loop":true}`)이 있으면 `GuardianHeroView`가 예비 ValueAnimator 연출 대신 그 프레임 시퀀스를 그대로 재생한다. `<state>`는 `idle` · `scan` · `done`(=`GuardianAnimState.assetKey`)이며 경로 · 규칙 · 메타 파싱은 `engine/Guardian3dAssetSpec.kt` 한 곳에 모여 있다. 프레임이 없으면 자동으로 예비 연출이 돈다(`scan` · `done` 프레임이 없으면 `idle` 프레임으로 대체, 그것도 없으면 예비 연출).
+6. **문구** — `~입니다/~습니다` 체 유지. 안내 문구를 `전체 검사` 버튼 · `로그 보기` 기준으로 맞췄다(`GuardianMessages.kt` · `ActivityTimeline.emptyMessage`). VPN 서버 · 유료 유출 DB 없음(0원 원칙 유지).
+7. **버전 · 테스트** — `versionCode 7` / `versionName 6.0.0`. JVM 단위 테스트 **196개**(V5 182개에서 사람 캐릭터 테스트 8개 정리 → 176 + V6 신규 20개: GuardianAnimSpec 11 · Guardian3dAssetSpec 9). 서명 키(`debug.keystore`, SHA-256 `d9eb63cd…2466`) · 패키지명 · 앱 이름 · 초록 방패 앱 아이콘은 그대로라 V5 위에 덮어 설치된다.
+8. **실기기 확인 필요** — 히어로 애니메이션의 실제 프레임 부드러움과 눈 깜빡임 위치(그림 좌표 기준), 테마별 발광 · 반짝이 대비, 원형 검사 버튼 크기, 활동 · 로그 화면 스크롤, Wi-Fi SSID · 보안 방식(Android 12+ `WifiInfo.currentSecurityType`), SAF 폴더 선택 · 삭제, 사용 정보 접근, 실제 어플 · APK 해시 검사, 문자 알림 접근. 이 환경엔 기기가 없어 단위 테스트 · 리소스 정적으로만 확인했다.
+
 ## V5에서 바뀐 점 (Phone Guardian × Avast + 램프의 요정 로봇 가디언)
 
-0. **가디언 캐릭터 선택** — 남자 **차니**(기본)와 여자 **라니** 중에서 홈 화면 가디언을 고른다(`GuardianProfile.kt` · `CharacterPrefs`). 상단 칩 또는 설정 대화상자에서 바로 바꾸며, 선탁은 기기 내부 SharedPreferences에만 저장된다. 두 캐릭터 모두 같은 흰색·슬레이트 회색 로봇 강아지 가디언과 함께 있다(`drawable-nodpi/guardian_chani_dog.jpg` · `guardian_rani_dog.jpg` · `guardian_robot_dog_badge.jpg`).
+0. **가디언 캐릭터 선택** — 남자 **차니**(기본)와 여자 **라니** 중에서 홈 화면 가디언을 고른다(`GuardianProfile.kt` · `CharacterPrefs`; V6에서 제거 — 강아지 가디언 하나로 단순화). 상단 칩 또는 설정 대화상자에서 바로 바꾸며, 선탁은 기기 내부 SharedPreferences에만 저장된다. 두 캐릭터 모두 같은 흰색·슬레이트 회색 로봇 강아지 가디언과 함께 있다(`drawable-nodpi/guardian_chani_dog.jpg` · `guardian_rani_dog.jpg` · `guardian_robot_dog_badge.jpg`).
 1. **테마 네 가지** — 기본 민트 · 다크 네이비(Avast 스타일) · 오렌지 · 스카이 블루(`GuardianTheme.kt` · `ThemePrefs`). 색은 `values/themes.xml`의 테마 속성(`g_*`)으로 정의해 레이아웃·드로어블·코드가 같은 색을 쓰며, 설정에서 바꾸면 앱 전체에 적용된다.
 2. **홈 화면** — 상단 상태 알약(`보호 중입니다` / `주의가 필요합니다` / `검사가 필요합니다` + 실제 Wi-Fi 이름·암호화 배지), 가디언 말풍선, 차니/라니 + 로봇 가디언 히어로, `스마트 검사 실행` 주 버튼, 2×2 기능 타일(앱·파일 검사 · 문자 링크 감시 스위치 · Wi-Fi 암호화 점검 · 클리너), 보호 메달, 최근 7일 미니 막대그래프(`ScanTrendView`), `오늘의 활동` 타임라인, 저장공간 게이지.
 3. **Wi-Fi 암호화 점검** — 기기 안에서 읽은 연결 정보만으로 평가한다(`WifiSecurityEvaluator.kt` · `WifiSecuritySource`). WPA2/WPA3·개방형/WEP·확인 불가를 구분하고, SSID를 읽지 못하면 `Wi-Fi 연결됨`으로 표시한다. ACCESS_WIFI_STATE · ACCESS_NETWORK_STATE 일반 권한만 추가했다. **VPN 서버·유료 유출 DB 없음** — VPN 보호를 제공한다고 안내하지 않는다.
@@ -126,12 +142,22 @@ LinkSanitizer 휴리스틱(단축 URL·IP 직접 호출·유사 도메인·APK �
 
 ## 화면 흐름
 
-- **홈 대시보드**: 보호 상태 · 저장공간 게이지 · `지금 검사` · 기능 카드 3장 · 하단 탭(홈/클리너/백신/파일).
+- **홈**: 상단 상태 알약(보호 상태 + 실제 Wi-Fi) · 말풍선 · 로봇 강아지 가디언 히어로(애니메이션) · 가운데 큰 원형 `전체 검사` 버튼 · 보조 버튼 `정리`(클리너) · `문자 감시`(상태 표시 — 누르면 켜기/끄기 · `문자 검사` 대화상자) · 상단 `로그 보기` · 하단 탭(홈 / 클리너 / 파일).
+- **활동 · 로그**(상단 `로그 보기`): 개별 검사(어플 · APK · 문자) · 보호 메달 · 최근 7일 막대그래프 · 오늘의 활동 · Wi-Fi 암호화 점검 · 감시 설정 2개(실시간 감시 · 문자 링크 감시, 기본 꺼짐) · 저장공간 · 악성코드 목록 · 진단.
 - **클리너**: 폴더 선택 → 정리 후보(정크 · 중복) 목록 · 선택/전체 선택 · 고른 항목 삭제 / 미사용 앱 찾기(90일) · 앱 정보 · 제거.
 - **파일**: 폴더 열어 파일 보기(폴더 이동 · 정렬 · 검색 · 선택/전체 선택 · 삭제) / 폴더 검사 / APK 검사.
-- **백신(V3.1 첫 화면)**: 주 버튼 `전체 검사` + 보조 칩 `어플 검사` / `APK 검사` / `문자 검사`, 아래 감시 토글 2개(`실시간 감시`, `문자 링크 감시`, 기본 꺼짐)와 각 설명, 악성코드 목록 상태.
-- **진행 화면**: 단계 표시(예 `1/3 · 어플 검사`), 큰 카운트 숫자, 현재 대상 이름·경로, 진행 바, 발견 카드(최대 3), 최근 항목 스트림(24줄), `중단`.
+- **진행 화면**: 로봇 강아지 가디언 검사 애니메이션(스캔 호 회전 · 빠른 호흡) · 단계 표시(예 `1/3 · 어플 검사`) · 큰 카운트 숫자 · 현재 대상 이름 · 경로 · 진행 바 · 발견 카드(최대 3) · 최근 항목 스트림(24줄) · `중단`.
 - **결과 화면**: 고정 헤더(큰 제목, 설명, 담백한 한 줄, 큰 숫자, 요약 숫자, 단계별 요약 칩, 권한이 늘어난 앱 카드, 필터 탭) + 스크롤 목록(접기/펼치기) + `내보내기` / `다시 검사` / `처음으로`.
+
+## 가디언 3D 에셋 교체 지점 (뮤린)
+
+- 경로: `app/src/main/assets/guardian3d/<state>/` — `<state>`는 `idle` · `scan` · `done` (`GuardianAnimState.assetKey`)
+- 파일: `frame_000.webp`, `frame_001.webp`, … (`.png`도 허용, 투명 배경 권장, 최대 240프레임)
+- 메타(선택): 같은 폴더의 `meta.json` — `{"fps":24,"frames":48,"loop":true}` (fps 1~60, 없으면 24)
+- 코드 상수: `engine/Guardian3dAssetSpec.kt` (`ASSET_ROOT = "guardian3d"`, `FRAME_PREFIX = "frame_"`, `META_FILE = "meta.json"`, `EXT_WEBP` / `EXT_PNG`)
+- 그리는 곳: `ui/GuardianHeroView.kt` — `resolve3d()` · `load3dFor()` · `onDraw()`. 프레임이 있으면 3D 시퀀스 재생(`isPlaying3dAsset == true`), 없으면 `GuardianAnimSpec.kt`의 예비 ValueAnimator 루프(호흡 · 떠오름 · 눈 깜빡임 · 스캔 호).
+- `scan` · `done` 폴더가 없으면 `idle` 프레임으로 대체하고, `idle`도 없으면 예비 연출로 돈다.
+- 예: 2~4초 루프는 24fps면 48~96프레임입니다. `idle` 폴더만 넣어도 홈 히어로가 그 시퀀스로 바뀝니다.
 
 ## 빌드·테스트
 
@@ -142,7 +168,7 @@ LinkSanitizer 휴리스틱(단축 URL·IP 직접 호출·유사 도메인·APK �
 
 - Kotlin, AGP 8.5.2, Gradle 8.9, compileSdk/targetSdk 34, minSdk 26, JDK 17.
 - debug 서명은 저장소의 `debug.keystore`(공개용 Android debug key)를 사용한다.
-- JVM 단위 테스트 **182개**: V5 가디언 로직 53개(GuardianProfile · GuardianTheme 8, ProtectionMedal 9, WifiSecurityEvaluator 10, ScanTrendAggregator 7, GuardianMessages 10, GuardianActivity 9), 판정(화이트리스트·사이드로드·접근성·해시 일치), 설치 경로 변환, 권한 스냅샷 비교/JSON, 링크 추출·화이트리스트·쿼리스트링 제거·피싱 목록 일치, APK 사전 판정, 결과 요약·내보내기, 기존 형식·해시·스캔 엔진 테스트, 뮤린 모듈 테스트(TrustGuard 11 · LinkSanitizer 22 · V4 클리너 엔진 13), V3 통합 테스트(13).
+- JVM 단위 테스트 **196개**: V6 신규 20개(GuardianAnimSpec 11 — 서로 다른 주기 · 연속성 · 눈 깜빡임 · 완료 동작 · 스캔 호 / Guardian3dAssetSpec 9 — 에셋 경로 · 메타 파싱 · 프레임 인덱스 · 프레임 이름 규칙), V5 가디언 로직(GuardianTheme 2, ProtectionMedal 9, WifiSecurityEvaluator 10, ScanTrendAggregator 7, GuardianMessages 10, GuardianActivity 9), 판정(화이트리스트·사이드로드·접근성·해시 일치), 설치 경로 변환, 권한 스냅샷 비교/JSON, 링크 추출·화이트리스트·쿼리스트링 제거·피싱 목록 일치, APK 사전 판정, 결과 요약·내보내기, 기존 형식·해시·스캔 엔진 테스트, 뮤린 모듈 테스트(TrustGuard 11 · LinkSanitizer 22 · V4 클리너 엔진 13), V3 통합 테스트(13).
 
 ## 매일 자동 갱신 (GitHub Actions 템플릿)
 

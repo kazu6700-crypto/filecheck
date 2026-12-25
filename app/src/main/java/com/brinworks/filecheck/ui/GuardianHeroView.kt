@@ -1,0 +1,436 @@
+package com.brinworks.filecheck.ui
+
+import android.animation.ValueAnimator
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Matrix
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.RadialGradient
+import android.graphics.RectF
+import android.graphics.Shader
+import android.os.SystemClock
+import android.util.AttributeSet
+import android.view.View
+import android.view.animation.LinearInterpolator
+import com.brinworks.filecheck.R
+import com.brinworks.filecheck.engine.Guardian3dAssetSpec
+import com.brinworks.filecheck.engine.GuardianAnimSpec
+import com.brinworks.filecheck.engine.GuardianAnimState
+import kotlin.math.min
+
+/** 로봇 강아지 눈(바이저) 위치. 원본 그림 기준 0..1 정규화 좌표입니다. */
+data class GuardianEye(val cx: Float, val cy: Float, val rx: Float, val ry: Float)
+
+/**
+ * V6 강아지 가디언 그림 한 장의 정보입니다.
+ * 흰색 로봇 강아지가 램프(스마트폰)에서 빛줄기와 함께 솟아오르는 지니 그림을 씁니다.
+ */
+object GuardianDogArt {
+    val RES_ID = R.drawable.guardian_robot_dog_badge
+    val LID_COLOR = 0xFF374A5A.toInt()
+    val EYES = listOf(
+        GuardianEye(0.3950f, 0.2446f, 0.0150f, 0.0215f),
+        GuardianEye(0.4868f, 0.2563f, 0.0170f, 0.0235f)
+    )
+
+    /** 반짝이가 떠오르는 영역 (cx, cy, rx, ry) 정규화. */
+    const val SPARKLE_CX = 0.47f
+    const val SPARKLE_CY = 0.36f
+    const val SPARKLE_RX = 0.28f
+    const val SPARKLE_RY = 0.24f
+}
+
+/**
+ * 브린가드 V6 강아지 가디언 히어로 뷰.
+ *
+ * V5의 "등간격으로 위아래로 흔드는" 진동식 대신, [GuardianAnimSpec]의 서로 다른 주기·완만한 사인 곡선으로
+ * 호흡(scale) · 떠오름(bob) · 좌우 기울기(sway) · 로봇 강아지 눈 깜빡임 · 발광 펄스 · 반짝이를 그립니다.
+ * 상태: IDLE(대기) · SCANNING(검사 중, 스캔 호 회전) · DONE(완료 — 한 번 반갑게 뛰는 동작).
+ *
+ * ── 3D 렌더링 에셋 교체 지점 (뮤린 제작 예정) ────────────────────────────────
+ * `assets/guardian3d/<state>/frame_000.webp …` + 선택 `meta.json` 이 있으면
+ * ValueAnimator 예비 연출 대신 그 프레임 시퀀스를 그대로 재생합니다.
+ * 경로·규칙은 [Guardian3dAssetSpec] 한 곳에 모여 있습니다.
+ *   - state: GuardianAnimState.assetKey (`idle` | `scan` | `done`)
+ *   - 프레임이 없으면 예비 연출(이 뷰의 ValueAnimator 루프)로 자동 대체됩니다.
+ * ──────────────────────────────────────────────────────────────────────────
+ */
+class GuardianHeroView @JvmOverloads constructor(
+    context: Context,
+    attrs: AttributeSet? = null
+) : View(context, attrs) {
+
+    private var loaded = false
+    private var art: Bitmap? = null
+
+    // 3D 프레임 시퀀스 (있을 때만)
+    private var frames3d: List<Bitmap> = emptyList()
+    private var meta3d: Guardian3dAssetSpec.Meta = Guardian3dAssetSpec.Meta()
+    private var using3d = false
+
+    private var animState: GuardianAnimState = GuardianAnimState.IDLE
+    private var stateStartedAt = 0L
+    private var doneStartedAt = -1L
+    private var afterDoneState: GuardianAnimState = GuardianAnimState.IDLE
+
+    private var accentColor = 0xFF0F9B63.toInt()
+    private var accentSoftColor = 0xFFDDF4EA.toInt()
+
+    private var loop: ValueAnimator? = null
+    private var running = false
+
+    private val density = resources.displayMetrics.density
+    private val dst = RectF()
+    private val matrix = Matrix()
+    private val bitmapPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+    private val glowPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val lidPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val snowPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val arcPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val starPath = Path()
+    private val arcRect = RectF()
+    private val tmpMatrix = Matrix()
+    private var lidShader: RadialGradient? = null
+    private var glowShader: RadialGradient? = null
+
+    /** 지금 3D 프레임 시퀀스를 재생 중인지(아니면 예비 ValueAnimator 연출). */
+    val isPlaying3dAsset: Boolean get() = using3d
+
+    init {
+        arcPaint.style = Paint.Style.STROKE
+        arcPaint.strokeCap = Paint.Cap.ROUND
+        arcPaint.strokeWidth = 3.2f * density
+        snowPaint.style = Paint.Style.FILL
+        lidPaint.style = Paint.Style.FILL
+        setWillNotDraw(false)
+    }
+
+    // ---------- 공개 API ----------
+
+    /** 강아지 가디언 그림을 불러옵니다. 처음 한 번만 실제로 읽습니다. */
+    fun bindArtwork() {
+        if (loaded) return
+        loaded = true
+        art = try {
+            BitmapFactory.decodeResource(resources, GuardianDogArt.RES_ID)
+        } catch (_: Exception) {
+            null
+        }
+        resolve3d()
+        if (stateStartedAt == 0L) stateStartedAt = SystemClock.uptimeMillis()
+        invalidate()
+    }
+
+    /** 상태를 바꿉니다. 같은 상태면 아무것도 하지 않습니다. */
+    fun setState(state: GuardianAnimState) {
+        if (animState == state && doneStartedAt < 0L) return
+        animState = state
+        doneStartedAt = -1L
+        stateStartedAt = SystemClock.uptimeMillis()
+        resolve3d()
+        invalidate()
+    }
+
+    /** 완료 순간의 "반가운 동작 한 번"을 재생한 뒤 [returnTo] 상태로 돌아갑니다. */
+    fun playDone(returnTo: GuardianAnimState = GuardianAnimState.IDLE) {
+        afterDoneState = returnTo
+        animState = GuardianAnimState.DONE
+        doneStartedAt = SystemClock.uptimeMillis()
+        stateStartedAt = doneStartedAt
+        resolve3d()
+        invalidate()
+    }
+
+    fun setAccent(accent: Int, accentSoft: Int) {
+        if (accentColor == accent && accentSoftColor == accentSoft) return
+        accentColor = accent
+        accentSoftColor = accentSoft
+        glowShader = null
+        invalidate()
+    }
+
+    // ---------- 생명주기 ----------
+
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        bindArtwork()
+        if (visibility == VISIBLE) startLoop()
+    }
+
+    override fun onDetachedFromWindow() {
+        stopLoop()
+        super.onDetachedFromWindow()
+    }
+
+    override fun onVisibilityChanged(changedView: View, visibility: Int) {
+        super.onVisibilityChanged(changedView, visibility)
+        if (visibility == VISIBLE) {
+            if (isAttachedToWindow) startLoop()
+        } else {
+            stopLoop()
+        }
+    }
+
+    override fun onWindowVisibilityChanged(visibility: Int) {
+        super.onWindowVisibilityChanged(visibility)
+        if (visibility == VISIBLE) {
+            if (isAttachedToWindow) startLoop()
+        } else {
+            stopLoop()
+        }
+    }
+
+    private fun startLoop() {
+        if (running) return
+        running = true
+        val now = SystemClock.uptimeMillis()
+        if (stateStartedAt == 0L) stateStartedAt = now
+        loop = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = 1000L
+            repeatCount = ValueAnimator.INFINITE
+            interpolator = LinearInterpolator()
+            addUpdateListener { tick() }
+            start()
+        }
+    }
+
+    private fun stopLoop() {
+        running = false
+        loop?.cancel()
+        loop = null
+    }
+
+    private fun tick() {
+        val now = SystemClock.uptimeMillis()
+        if (animState == GuardianAnimState.DONE && doneStartedAt > 0L) {
+            val elapsed = (now - doneStartedAt) / 1000f
+            if (GuardianAnimSpec.doneFinished(elapsed)) {
+                animState = afterDoneState
+                doneStartedAt = -1L
+                stateStartedAt = now
+                resolve3d()
+            }
+        }
+        invalidate()
+    }
+
+    /** 상태에 맞는 3D 프레임 시퀀스를 찾아 둡니다. 없으면 예비 연출(using3d = false). */
+    private fun resolve3d() {
+        val loaded3d = load3dFor(animState)
+            ?: if (animState != GuardianAnimState.IDLE) load3dFor(GuardianAnimState.IDLE) else null
+        if (loaded3d == null) {
+            frames3d = emptyList()
+            meta3d = Guardian3dAssetSpec.Meta()
+            using3d = false
+        } else {
+            frames3d = loaded3d.first
+            meta3d = loaded3d.second
+            using3d = true
+        }
+    }
+
+    private fun load3dFor(state: GuardianAnimState): Pair<List<Bitmap>, Guardian3dAssetSpec.Meta>? {
+        return try {
+            val am = context.assets
+            val dir = Guardian3dAssetSpec.folder(state)
+            val names = am.list(dir) ?: return null
+            val picked = Guardian3dAssetSpec.pickFrameNames(names)
+            if (picked.isEmpty()) return null
+            val json = try {
+                am.open(Guardian3dAssetSpec.metaPath(state)).bufferedReader().use { it.readText() }
+            } catch (_: Exception) {
+                null
+            }
+            val bitmaps = picked.mapNotNull { name ->
+                try {
+                    am.open("$dir/$name").use { BitmapFactory.decodeStream(it) }
+                } catch (_: Exception) {
+                    null
+                }
+            }
+            if (bitmaps.isEmpty()) null
+            else bitmaps to Guardian3dAssetSpec.metaFor(bitmaps.size, json)
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    // ---------- 그리기 ----------
+
+    private fun elapsedSeconds(): Float =
+        ((SystemClock.uptimeMillis() - stateStartedAt).coerceAtLeast(0L)) / 1000f
+
+    private fun dp(v: Float): Float = v * density
+
+    override fun onDraw(canvas: Canvas) {
+        val base = art ?: return
+        val w = width.toFloat()
+        val h = height.toFloat()
+        if (w <= 0f || h <= 0f) return
+
+        val t = elapsedSeconds()
+        val bmp: Bitmap = if (using3d && frames3d.isNotEmpty()) {
+            val idx = Guardian3dAssetSpec.frameIndex(t, meta3d).coerceAtLeast(0)
+            frames3d[idx % frames3d.size]
+        } else {
+            base
+        }
+
+        // fitCenter
+        val scale = min(w / bmp.width, h / bmp.height)
+        val dw = bmp.width * scale
+        val dh = bmp.height * scale
+        val left = (w - dw) / 2f
+        val top = (h - dh) / 2f
+        dst.set(left, top, left + dw, top + dh)
+
+        drawGlow(canvas, t)
+
+        val pivotX = dst.centerX()
+        val pivotY = dst.bottom - dst.height() * 0.30f
+        matrix.reset()
+        val isDone = animState == GuardianAnimState.DONE && doneStartedAt > 0L
+        val doneElapsed = if (isDone) {
+            ((SystemClock.uptimeMillis() - doneStartedAt).coerceAtLeast(0L)) / 1000f
+        } else 0f
+
+        if (!using3d) {
+            val sy = GuardianAnimSpec.scaleY(t, animState)
+            val sx = GuardianAnimSpec.scaleX(t, animState)
+            val bob = dp(GuardianAnimSpec.bobDp(t, animState))
+            val rot = GuardianAnimSpec.swayDegrees(t, animState)
+            var hop = 0f
+            var pop = 0f
+            if (isDone) {
+                hop = -dp(GuardianAnimSpec.DONE_HOP_DP * GuardianAnimSpec.doneHop(doneElapsed))
+                pop = GuardianAnimSpec.DONE_SCALE * GuardianAnimSpec.doneScale(doneElapsed)
+            }
+            matrix.postTranslate(0f, bob + hop)
+            matrix.postScale(sx * (1f + pop), sy * (1f + pop), pivotX, pivotY)
+            matrix.postRotate(rot, pivotX, pivotY)
+        }
+
+        canvas.save()
+        canvas.concat(matrix)
+        canvas.drawBitmap(bmp, null, dst, bitmapPaint)
+        if (!using3d) {
+            val blink = GuardianAnimSpec.blink(t, animState)
+            if (blink > 0.02f) drawBlink(canvas, bmp.width.toFloat(), bmp.height.toFloat(), blink)
+        }
+        canvas.restore()
+
+        drawSparkles(canvas, t)
+        if (animState == GuardianAnimState.SCANNING) drawScanArcs(canvas, t)
+        if (isDone) drawDoneBurst(canvas, doneElapsed)
+    }
+
+    private fun drawGlow(canvas: Canvas, t: Float) {
+        val alpha = GuardianAnimSpec.glowAlpha(t, animState)
+        val cx = dst.centerX()
+        val cy = dst.centerY() - dst.height() * 0.04f
+        val radius = min(dst.width(), dst.height()) * 0.56f
+        if (radius <= 0f) return
+        val shader = glowShader ?: RadialGradient(
+            cx, cy, radius,
+            intArrayOf(
+                ThemeColorsProvider.withAlpha(accentColor, (alpha * 255).toInt().coerceIn(0, 255)),
+                ThemeColorsProvider.withAlpha(accentColor, (alpha * 120).toInt().coerceIn(0, 255)),
+                Color.TRANSPARENT
+            ),
+            floatArrayOf(0f, 0.55f, 1f),
+            Shader.TileMode.CLAMP
+        ).also { glowShader = it }
+        glowPaint.shader = shader
+        glowPaint.alpha = (alpha / GuardianAnimSpec.SCANNING_PROFILE.glowMax * 255).toInt().coerceIn(0, 255)
+        canvas.drawCircle(cx, cy, radius, glowPaint)
+        glowPaint.shader = null
+        glowPaint.alpha = 255
+    }
+
+    /** 로봇 강아지의 눈을 위에서 아래로 부드럽게 감습니다(바이저 색 눈꺼풀). */
+    private fun drawBlink(canvas: Canvas, bw: Float, bh: Float, amount: Float) {
+        val shader = lidShader ?: RadialGradient(
+            0f, 0f, 1f,
+            intArrayOf(GuardianDogArt.LID_COLOR, GuardianDogArt.LID_COLOR, Color.TRANSPARENT),
+            floatArrayOf(0f, 0.78f, 1f),
+            Shader.TileMode.CLAMP
+        ).also { lidShader = it }
+        lidPaint.shader = shader
+        for (eye in GuardianDogArt.EYES) {
+            val cx = eye.cx * bw
+            val cy = eye.cy * bh
+            val rx = eye.rx * bw
+            val ry = eye.ry * bh
+            val lidBottom = (cy - ry) + (2f * ry) * amount
+            canvas.save()
+            canvas.clipRect(cx - rx * 1.08f, cy - ry * 1.08f, cx + rx * 1.08f, lidBottom)
+            tmpMatrix.reset()
+            tmpMatrix.setScale(rx, ry)
+            tmpMatrix.postTranslate(cx, cy)
+            shader.setLocalMatrix(tmpMatrix)
+            canvas.drawOval(cx - rx, cy - ry, cx + rx, cy + ry, lidPaint)
+            canvas.restore()
+        }
+        lidPaint.shader = null
+    }
+
+    private fun drawSparkles(canvas: Canvas, t: Float) {
+        if (dst.isEmpty) return
+        for (i in 0 until GuardianAnimSpec.SPARKLE_COUNT) {
+            val a = GuardianAnimSpec.sparkleAlpha(t, i, animState)
+            if (a < 0.04f) continue
+            val rise = GuardianAnimSpec.sparkleRise(t, i, animState)
+            val dx = GuardianAnimSpec.sparkleDx(i)
+            val phase = GuardianAnimSpec.sparklePhase(i)
+            val x = dst.left + (GuardianDogArt.SPARKLE_CX + dx * GuardianDogArt.SPARKLE_RX * (0.55f + 0.45f * phase)) * dst.width()
+            val y = dst.top + (GuardianDogArt.SPARKLE_CY + GuardianDogArt.SPARKLE_RY * (0.45f - 0.9f * rise)) * dst.height()
+            val base = dp(3.4f) + dp(2.2f) * a
+            snowPaint.color = ThemeColorsProvider.withAlpha(
+                if (i % 2 == 0) accentColor else accentSoftColor,
+                (a * 210).toInt().coerceIn(0, 255)
+            )
+            starPath.reset()
+            starPath.moveTo(x, y - base)
+            starPath.lineTo(x + base * 0.28f, y - base * 0.28f)
+            starPath.lineTo(x + base, y)
+            starPath.lineTo(x + base * 0.28f, y + base * 0.28f)
+            starPath.lineTo(x, y + base)
+            starPath.lineTo(x - base * 0.28f, y + base * 0.28f)
+            starPath.lineTo(x - base, y)
+            starPath.lineTo(x - base * 0.28f, y - base * 0.28f)
+            starPath.close()
+            canvas.drawPath(starPath, snowPaint)
+        }
+    }
+
+    private fun drawScanArcs(canvas: Canvas, t: Float) {
+        val radius = min(dst.width(), dst.height()) * 0.44f
+        if (radius <= 0f) return
+        val cx = dst.centerX()
+        val cy = dst.centerY()
+        arcRect.set(cx - radius, cy - radius, cx + radius, cy + radius)
+        for (lane in 0..1) {
+            val start = GuardianAnimSpec.scanArcAngle(t, animState, lane)
+            val sweep = if (lane == 0) 72f else 44f
+            arcPaint.color = ThemeColorsProvider.withAlpha(accentColor, if (lane == 0) 200 else 130)
+            canvas.drawArc(arcRect, start, sweep, false, arcPaint)
+        }
+    }
+
+    private fun drawDoneBurst(canvas: Canvas, elapsed: Float) {
+        val burst = GuardianAnimSpec.doneBurst(elapsed)
+        if (burst <= 0.02f) return
+        val cx = dst.centerX()
+        val cy = dst.centerY() - dst.height() * 0.08f
+        val baseR = min(dst.width(), dst.height()) * 0.34f
+        val r = baseR + baseR * 0.30f * burst
+        arcPaint.color = ThemeColorsProvider.withAlpha(accentColor, (burst * 150).toInt().coerceIn(0, 255))
+        arcPaint.strokeWidth = dp(2.4f)
+        canvas.drawCircle(cx, cy, r, arcPaint)
+        arcPaint.strokeWidth = 3.2f * density
+    }
+}

@@ -3,26 +3,10 @@ package com.brinworks.filecheck.platform
 import android.content.Context
 import com.brinworks.filecheck.R
 import com.brinworks.filecheck.engine.ActivityEvent
-import com.brinworks.filecheck.engine.GuardianCharacter
 import com.brinworks.filecheck.engine.GuardianHistory
 import com.brinworks.filecheck.engine.GuardianHistoryCodec
 import com.brinworks.filecheck.engine.GuardianTheme
 import com.brinworks.filecheck.engine.ScanTrendAggregator
-
-/** 가디언 캐릭터 선택(기본 남자 · 차니, 기기 내부에만 저장). */
-object CharacterPrefs {
-    private const val PREFS = "filecheck_guardian"
-    private const val KEY_CHARACTER = "character"
-
-    private fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-
-    fun character(context: Context): GuardianCharacter =
-        GuardianCharacter.fromKey(prefs(context).getString(KEY_CHARACTER, null))
-
-    fun setCharacter(context: Context, character: GuardianCharacter) {
-        prefs(context).edit().putString(KEY_CHARACTER, character.key).apply()
-    }
-}
 
 /** 테마 색상 선택(기본 민트, 기기 내부에만 저장). */
 object ThemePrefs {

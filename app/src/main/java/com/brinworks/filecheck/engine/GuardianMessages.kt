@@ -5,7 +5,6 @@ enum class ProtectionState { PROTECTED, CAUTION, NEEDS_SCAN }
 
 /** 홈 화면 가디언 영역을 그리는 데 필요한 실제 상태 값입니다. */
 data class GuardianHomeState(
-    val character: GuardianCharacter,
     val scanned: Boolean,
     val threats: Int,
     val cautions: Int,
@@ -23,11 +22,14 @@ data class GuardianHomeCopy(
 )
 
 /**
- * 가디언 캐릭터와 로봇 가디언의 말투를 한 곳에서 만듭니다.
+ * 로봇 가디언(램프의 요정 강아지 가디언)의 말투를 한 곳에서 만듭니다.
  * 실제 상태(마지막 검사 결과·Wi-Fi 점검 결과·문자 경고)만 반영하고,
  * 하지 않은 점검을 했다고 말하지 않습니다.
  */
 object GuardianMessages {
+
+    /** 가디언을 부르는 이름입니다. V6부터 강아지 가디언 하나로 단순화했습니다. */
+    const val GUARDIAN_NAME = "로봇 가디언"
 
     const val HEAL_SCANNING = "로봇 가디언이 기기를 꼼꼼히 살피고 치료하는 중입니다."
     const val HEAL_FOUND = "의심 항목을 발견했습니다. 바로 정리하실 수 있습니다."
@@ -59,20 +61,19 @@ object GuardianMessages {
 
     fun homeCopy(state: GuardianHomeState, lastScanLabel: String): GuardianHomeCopy {
         val protection = stateOf(state.scanned, state.threats, state.cautions, state.wifi)
-        val name = state.character.displayName
         val speech = when {
             state.smsAlert ->
                 "의심스러운 문자 링크가 감지되었습니다. 열기 전에 꼭 확인하시면 됩니다."
             !state.scanned ->
-                "${name}와 로봇 가디언이 아직 기기를 검사하지 않았습니다. ‘스마트 검사 실행’으로 한 번에 살펴보시면 됩니다."
+                "안녕하세요, 램프의 요정 로봇 가디언입니다. 아직 기기를 검사하지 않았습니다. 가운데 ‘전체 검사’ 버튼 하나로 한 번에 살펴보시면 됩니다."
             state.threats > 0 ->
-                "위험 요소 ${state.threats}건이 발견되었습니다. 백신 탭에서 내용을 확인하시고 바로 정리하실 수 있습니다."
+                "위험 요소 ${state.threats}건이 발견되었습니다. ‘로그 보기’의 기록에서 확인하시고 바로 정리하실 수 있습니다."
             state.cautions > 0 ->
-                "주의가 필요한 항목이 ${state.cautions}건 있습니다. 로봇 가디언이 함께 살피고 있으니 백신 탭에서 확인하시면 됩니다."
+                "주의가 필요한 항목이 ${state.cautions}건 있습니다. 로봇 가디언이 함께 살피고 있으니 ‘로그 보기’에서 확인하시면 됩니다."
             state.wifi.needsCaution ->
                 "연결된 Wi-Fi가 암호화되어 있지 않습니다. 공공 Wi-Fi에서는 결제나 로그인을 삼가시면 됩니다."
             else ->
-                "${name}와 로봇 가디언이 기기를 깨끗하게 치료하고 보호하고 있습니다. 마지막 검사는 ${lastScanLabel}입니다."
+                "로봇 가디언이 기기를 깨끗하게 보호하고 있습니다. 마지막 검사는 ${lastScanLabel}입니다."
         }
         return GuardianHomeCopy(
             state = protection,

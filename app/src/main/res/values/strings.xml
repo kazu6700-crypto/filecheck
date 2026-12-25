@@ -4,7 +4,7 @@
     <string name="app_name">브린가드</string>
     <string name="app_name_en">BRINGUARD</string>
     <string name="app_subtitle">모바일 시큐리티</string>
-    <string name="app_version">5.0.0</string>
+    <string name="app_version">6.0.0</string>
 
     <!-- 첫 화면 -->
     <string name="start_headline">폰을 한 번에 확인합니다.</string>
@@ -213,31 +213,38 @@
     <string name="files_dir_size">폴더</string>
     <string name="files_modified">%1$s · 수정 %2$s</string>
 
-    <!-- V5: 가디언 홈 · 로봇 가디언 · 테마 -->
-    <string name="character_chip_default">남자 · 차니</string>
+    <!-- V6: 강아지 가디언 홈 · 원형 검사 버튼 · 활동·로그 -->
+    <string name="hero_dog_desc">램프의 요정 로봇 강아지 가디언</string>
     <string name="pill_needs_scan">검사가 필요합니다</string>
     <string name="pill_protected">보호 중입니다</string>
     <string name="pill_caution">주의가 필요합니다</string>
     <string name="pill_wifi_loading">Wi-Fi 확인 중</string>
-    <string name="speech_default">차니와 로봇 가디언이 기기를 살피고 치료하고 있습니다.</string>
-    <string name="hero_chani_desc">차니와 로봇 가디언</string>
-    <string name="hero_rani_desc">라니와 로봇 가디언</string>
+    <string name="speech_default">안녕하세요, 램프의 요정 로봇 가디언입니다. 가운데 ‘전체 검사’ 버튼으로 기기를 살펴보시면 됩니다.</string>
     <string name="hero_badge_waiting">검사 대기 중</string>
-    <string name="dash_smart_scan">스마트 검사 실행</string>
-    <string name="dash_heal_note">로봇 가디언이 기기를 꼼꼼히 살피고 치료합니다.</string>
-    <string name="tile_scan_title">앱·파일 검사</string>
-    <string name="tile_scan_never">아직 검사하지 않았습니다</string>
-    <string name="tile_scan_done">마지막 검사 %1$s</string>
-    <string name="tile_scan_result">위협 %1$d · 주의 %2$d</string>
-    <string name="tile_sms_title">문자 링크 감시</string>
-    <string name="tile_sms_on">켜짐 · 문자 알림의 링크를 확인합니다.</string>
-    <string name="tile_sms_off">꺼짐 · 문자 알림의 링크를 확인합니다.</string>
-    <string name="tile_sms_need_access">알림 접근 권한이 필요합니다.</string>
+    <string name="dash_scan_circle">전체\n검사</string>
+    <string name="dash_heal_note">버튼 하나로 어플·APK·문자 링크를 한 번에 살펴보고 치료합니다.</string>
+    <string name="home_btn_cleaner">정리</string>
+    <string name="home_btn_cleaner_sub">임시 파일 · 미사용 앱</string>
+    <string name="home_btn_sms">문자 감시</string>
+    <string name="home_btn_sms_off">꺼짐 · 눌러서 켜기</string>
+    <string name="home_btn_sms_on">켜짐 · 문자 링크를 확인 중</string>
+    <string name="home_btn_sms_need_access">알림 접근 권한 필요</string>
+    <string name="btn_settings_short">설정</string>
+    <string name="log_open_btn">로그 보기</string>
+    <string name="log_title">활동 · 로그</string>
+    <string name="log_desc">검사 기록과 7일 차트, 감시 설정, 진단 정보를 여기에서 한 번에 확인하실 수 있습니다.</string>
+    <string name="log_individual_title">개별 검사</string>
+    <string name="log_wifi_check_btn">지금 점검</string>
+    <string name="log_wifi_note">기기 안에서 읽은 연결 정보로만 판단하며 VPN 서버는 제공하지 않습니다. SSID를 읽지 못하면 ‘연결 확인 불가’로 표시합니다.</string>
+    <string name="log_signature_title">악성코드 목록 · 진단</string>
     <string name="tile_wifi_title">Wi-Fi 암호화 점검</string>
     <string name="tile_wifi_loading">확인 중입니다.</string>
-    <string name="tile_cleaner_title">클리너 · 미사용 앱</string>
-    <string name="tile_cleaner_loading">저장공간을 확인하는 중입니다.</string>
-    <string name="tile_cleaner_status">여유 공간 %1$s · %2$d%% 사용</string>
+    <string name="sms_watch_dialog_title">문자 링크 감시</string>
+    <string name="sms_watch_dialog_on">문자로 온 링크를 알림에서 확인하고 있습니다.</string>
+    <string name="sms_watch_dialog_off">문자로 온 링크를 열기 전에 확인하시려면 감시를 켜 주시면 됩니다. 문자 본문은 저장하거나 외부로 보내지 않습니다.</string>
+    <string name="sms_watch_dialog_turn_on">감시 켜기</string>
+    <string name="sms_watch_dialog_turn_off">감시 끄기</string>
+    <string name="sms_watch_dialog_scan">문자 검사</string>
     <string name="medal_title">보호 메달</string>
     <string name="medal_bronze">브론즈</string>
     <string name="medal_progress_default">검사 0/3회 · 첫 검사 후 0/3일</string>
@@ -257,12 +264,10 @@
     <string name="sms_warning_sub">열기 전에 확인하시면 됩니다.</string>
     <string name="sms_warning_advice">링크를 누르지 마시고 발신처를 확인하시면 됩니다. 링크를 자동으로 열지 않으며, 문자를 삭제·차단·신고하지 않습니다.</string>
     <string name="sms_warning_guardian">로봇 가디언이 의심 링크를 발견해 알려 드렸습니다.</string>
-    <string name="guardian_settings_title">가디언 설정</string>
-    <string name="guardian_character_section">가디언 캐릭터</string>
-    <string name="guardian_character_note">홈 화면에 나오는 가디언입니다. 기본은 남자 · 차니이며, 여자 · 라니로 바꾸실 수 있습니다.</string>
+    <string name="guardian_settings_title">테마 설정</string>
     <string name="guardian_theme_section">테마 색상</string>
-    <string name="guardian_theme_note">고르신 색상은 홈·백신·클리너·파일 화면 전체에 적용됩니다.</string>
-    <string name="guardian_settings_info">캐릭터와 테마는 이 기기에만 저장됩니다. VPN 서버와 유료 유출 정보 조회는 제공하지 않습니다.</string>
-    <string name="settings_btn_guardian">가디언 캐릭터 · 테마 설정</string>
+    <string name="guardian_theme_note">고르신 색상은 홈·로그·클리너·파일 화면 전체에 적용됩니다.</string>
+    <string name="guardian_settings_info">테마는 이 기기에만 저장됩니다. VPN 서버와 유료 유출 정보 조회는 제공하지 않습니다.</string>
+    <string name="settings_btn_guardian">테마 설정</string>
     <string name="dialog_confirm">확인</string>
 </resources>
