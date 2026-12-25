@@ -28,9 +28,9 @@ V4의 클리너·파일 탭은 사용자가 고른 항목·파일만 확인 대�
    - 검사 중(SCAN): 호흡 2.4초 · 떠오름 1.9초(±8dp) · 발광 1.3초 · 눈 깜빡임 3.0초 · 스캔 호 두 가닥이 46°/초로 반대 방향 회전.
    - 완료(DONE): 결과 화면에서 홈으로 돌아올 때 한 번 반갑게 뛰는 동작(1.1초 · 16dp hop · 6% pop · 반짝이 링) 뒤 대기로 복귀(`playDone`).
    - 로봇 강아지 눈(바이저) 위치를 그림 기준 정규화 좌표로 계산해(`GuardianDogArt.EYES`) 눈꺼풀을 바이저 색으로 위에서 아래로 부드럽게 내렸다 올린다. View 한 개 + 1초 ValueAnimator 하나로 그리며 화면이 가려지면 스스로 멈춘다(배터리 · 메모리 부담 최소, 새 라이브러리 없음).
-5. **뮤린 3D 렌더링 에셋 교체 지점** — `assets/guardian3d/<state>/frame_000.webp …` + 선택 `meta.json`(`{"fps":24,"frames":48,"loop":true}`)이 있으면 `GuardianHeroView`가 예비 ValueAnimator 연출 대신 그 프레임 시퀀스를 그대로 재생한다. `<state>`는 `idle` · `scan` · `done`(=`GuardianAnimState.assetKey`)이며 경로 · 규칙 · 메타 파싱은 `engine/Guardian3dAssetSpec.kt` 한 곳에 모여 있다. 프레임이 없으면 자동으로 예비 연출이 돈다(`scan` · `done` 프레임이 없으면 `idle` 프레임으로 대체, 그것도 없으면 예비 연출).
+5. **뮤린 3D 렌더링 에셋 교체 지점** — ① `assets/guardian3d/<state>/frame_000.webp …` + 선택 `meta.json`(`{"fps":24,"frames":48,"loop":true}`) 프레임 시퀀스, 또는 ② 한 파일짜리 애니메이션 `assets/guardian3d/<state>/loop.webp`(Animated WebP) · `loop.png`(APNG)을 읽는다(②는 Android 9+ / API 28+ `ImageDecoder` → `AnimatedImageDrawable`). 둘 중 하나가 있으면 `GuardianHeroView`가 예비 ValueAnimator 연출 대신 그것을 그대로 재생한다. `<state>`는 `idle` · `scan` · `done`(=`GuardianAnimState.assetKey`)이며 경로 · 규칙 · 메타 파싱은 `engine/Guardian3dAssetSpec.kt` 한 곳에 모여 있다. 에셋이 없으면 자동으로 예비 연출이 돈다(`scan` · `done` 에셋이 없으면 `idle` 에셋으로 대체, 그것도 없으면 예비 연출).
 6. **문구** — `~입니다/~습니다` 체 유지. 안내 문구를 `전체 검사` 버튼 · `로그 보기` 기준으로 맞췄다(`GuardianMessages.kt` · `ActivityTimeline.emptyMessage`). VPN 서버 · 유료 유출 DB 없음(0원 원칙 유지).
-7. **버전 · 테스트** — `versionCode 7` / `versionName 6.0.0`. JVM 단위 테스트 **196개**(V5 182개에서 사람 캐릭터 테스트 8개 정리 → 176 + V6 신규 20개: GuardianAnimSpec 11 · Guardian3dAssetSpec 9). 서명 키(`debug.keystore`, SHA-256 `d9eb63cd…2466`) · 패키지명 · 앱 이름 · 초록 방패 앱 아이콘은 그대로라 V5 위에 덮어 설치된다.
+7. **버전 · 테스트** — `versionCode 7` / `versionName 6.0.0`. JVM 단위 테스트 **197개**(V5 182개에서 사람 캐릭터 테스트 8개 정리 → 176 + V6 신규 21개: GuardianAnimSpec 11 · Guardian3dAssetSpec 10). 서명 키(`debug.keystore`, SHA-256 `d9eb63cd…2466`) · 패키지명 · 앱 이름 · 초록 방패 앱 아이콘은 그대로라 V5 위에 덮어 설치된다.
 8. **실기기 확인 필요** — 히어로 애니메이션의 실제 프레임 부드러움과 눈 깜빡임 위치(그림 좌표 기준), 테마별 발광 · 반짝이 대비, 원형 검사 버튼 크기, 활동 · 로그 화면 스크롤, Wi-Fi SSID · 보안 방식(Android 12+ `WifiInfo.currentSecurityType`), SAF 폴더 선택 · 삭제, 사용 정보 접근, 실제 어플 · APK 해시 검사, 문자 알림 접근. 이 환경엔 기기가 없어 단위 테스트 · 리소스 정적으로만 확인했다.
 
 ## V5에서 바뀐 점 (Phone Guardian × Avast + 램프의 요정 로봇 가디언)
@@ -152,10 +152,11 @@ LinkSanitizer 휴리스틱(단축 URL·IP 직접 호출·유사 도메인·APK �
 ## 가디언 3D 에셋 교체 지점 (뮤린)
 
 - 경로: `app/src/main/assets/guardian3d/<state>/` — `<state>`는 `idle` · `scan` · `done` (`GuardianAnimState.assetKey`)
-- 파일: `frame_000.webp`, `frame_001.webp`, … (`.png`도 허용, 투명 배경 권장, 최대 240프레임)
-- 메타(선택): 같은 폴더의 `meta.json` — `{"fps":24,"frames":48,"loop":true}` (fps 1~60, 없으면 24)
+- ① 프레임 시퀀스: `frame_000.webp`, `frame_001.webp`, … (`.png`도 허용, 투명 배경 권장, 최대 240프레임)
+- ①-보조(선택): 같은 폴더의 `meta.json` — `{"fps":24,"frames":48,"loop":true}` (fps 1~60, 없으면 24)
+- ② 한 파일짜리 애니메이션: `loop.webp`(Animated WebP) 또는 `loop.png`(APNG) — Android 9+(API 28+)에서 `ImageDecoder` → `AnimatedImageDrawable`로 재생. 뮤린 산출물(720×720 · 투명 · 3초 루프 · 24fps 72프레임 Animated WebP 1.4MB)을 `assets/guardian3d/idle/loop.webp`로 넣으면 그대로 동작합니다. ①과 ②가 모두 있으면 ①이 우선입니다.
 - 코드 상수: `engine/Guardian3dAssetSpec.kt` (`ASSET_ROOT = "guardian3d"`, `FRAME_PREFIX = "frame_"`, `META_FILE = "meta.json"`, `EXT_WEBP` / `EXT_PNG`)
-- 그리는 곳: `ui/GuardianHeroView.kt` — `resolve3d()` · `load3dFor()` · `onDraw()`. 프레임이 있으면 3D 시퀀스 재생(`isPlaying3dAsset == true`), 없으면 `GuardianAnimSpec.kt`의 예비 ValueAnimator 루프(호흡 · 떠오름 · 눈 깜빡임 · 스캔 호).
+- 그리는 곳: `ui/GuardianHeroView.kt` — `resolve3d()` · `load3dFor()` · `loadAnimatedLoop()` · `onDraw()`. 프레임이 있으면 3D 시퀀스 재생(`isPlaying3dAsset == true`), 없으면 `GuardianAnimSpec.kt`의 예비 ValueAnimator 루프(호흡 · 떠오름 · 눈 깜빡임 · 스캔 호).
 - `scan` · `done` 폴더가 없으면 `idle` 프레임으로 대체하고, `idle`도 없으면 예비 연출로 돈다.
 - 예: 2~4초 루프는 24fps면 48~96프레임입니다. `idle` 폴더만 넣어도 홈 히어로가 그 시퀀스로 바뀝니다.
 
@@ -168,7 +169,7 @@ LinkSanitizer 휴리스틱(단축 URL·IP 직접 호출·유사 도메인·APK �
 
 - Kotlin, AGP 8.5.2, Gradle 8.9, compileSdk/targetSdk 34, minSdk 26, JDK 17.
 - debug 서명은 저장소의 `debug.keystore`(공개용 Android debug key)를 사용한다.
-- JVM 단위 테스트 **196개**: V6 신규 20개(GuardianAnimSpec 11 — 서로 다른 주기 · 연속성 · 눈 깜빡임 · 완료 동작 · 스캔 호 / Guardian3dAssetSpec 9 — 에셋 경로 · 메타 파싱 · 프레임 인덱스 · 프레임 이름 규칙), V5 가디언 로직(GuardianTheme 2, ProtectionMedal 9, WifiSecurityEvaluator 10, ScanTrendAggregator 7, GuardianMessages 10, GuardianActivity 9), 판정(화이트리스트·사이드로드·접근성·해시 일치), 설치 경로 변환, 권한 스냅샷 비교/JSON, 링크 추출·화이트리스트·쿼리스트링 제거·피싱 목록 일치, APK 사전 판정, 결과 요약·내보내기, 기존 형식·해시·스캔 엔진 테스트, 뮤린 모듈 테스트(TrustGuard 11 · LinkSanitizer 22 · V4 클리너 엔진 13), V3 통합 테스트(13).
+- JVM 단위 테스트 **197개**: V6 신규 21개(GuardianAnimSpec 11 — 서로 다른 주기 · 연속성 · 눈 깜빡임 · 완료 동작 · 스캔 호 / Guardian3dAssetSpec 10 — 에셋 경로 · 메타 파싱 · 프레임 인덱스 · 프레임 이름 규칙 · 루프 파일 경로), V5 가디언 로직(GuardianTheme 2, ProtectionMedal 9, WifiSecurityEvaluator 10, ScanTrendAggregator 7, GuardianMessages 10, GuardianActivity 9), 판정(화이트리스트·사이드로드·접근성·해시 일치), 설치 경로 변환, 권한 스냅샷 비교/JSON, 링크 추출·화이트리스트·쿼리스트링 제거·피싱 목록 일치, APK 사전 판정, 결과 요약·내보내기, 기존 형식·해시·스캔 엔진 테스트, 뮤린 모듈 테스트(TrustGuard 11 · LinkSanitizer 22 · V4 클리너 엔진 13), V3 통합 테스트(13).
 
 ## 매일 자동 갱신 (GitHub Actions 템플릿)
 

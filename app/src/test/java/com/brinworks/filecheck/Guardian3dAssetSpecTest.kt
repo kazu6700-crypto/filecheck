@@ -29,6 +29,20 @@ class Guardian3dAssetSpecTest {
         assertEquals("frame_042.webp", Guardian3dAssetSpec.frameFileName(42))
     }
 
+    @Test fun loopPath_andCandidates_coverAnimatedWebpAndPng() {
+        assertEquals("guardian3d/idle/loop.webp", Guardian3dAssetSpec.loopPath(GuardianAnimState.IDLE))
+        assertEquals(
+            "guardian3d/scan/loop.png",
+            Guardian3dAssetSpec.loopPath(GuardianAnimState.SCANNING, Guardian3dAssetSpec.LOOP_FILE_PNG)
+        )
+        assertEquals(
+            listOf("guardian3d/idle/loop.webp", "guardian3d/idle/loop.png"),
+            Guardian3dAssetSpec.loopCandidates(GuardianAnimState.IDLE)
+        )
+        // 루프 파일은 프레임 시퀀스로 오인되지 않습니다.
+        assertFalse(Guardian3dAssetSpec.isFrameName(Guardian3dAssetSpec.LOOP_FILE_WEBP))
+    }
+
     @Test fun parseMeta_readsValuesAndDefaultsOnBlankOrBroken() {
         val m = Guardian3dAssetSpec.parseMeta("""{"fps":30,"frames":60,"loop":false}""")
         assertEquals(30, m.fps)

@@ -9,9 +9,13 @@ import android.graphics.Color
 import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.ImageDecoder
 import android.graphics.RadialGradient
 import android.graphics.RectF
 import android.graphics.Shader
+import android.graphics.drawable.AnimatedImageDrawable
+import android.graphics.drawable.Drawable
+import android.os.Build
 import android.os.SystemClock
 import android.util.AttributeSet
 import android.view.View
@@ -52,8 +56,10 @@ object GuardianDogArt {
  * 상태: IDLE(대기) · SCANNING(검사 중, 스캔 호 회전) · DONE(완료 — 한 번 반갑게 뛰는 동작).
  *
  * ── 3D 렌더링 에셋 교체 지점 (뮤린 제작 예정) ────────────────────────────────
- * `assets/guardian3d/<state>/frame_000.webp …` + 선택 `meta.json` 이 있으면
- * ValueAnimator 예비 연출 대신 그 프레임 시퀀스를 그대로 재생합니다.
+ * ① `assets/guardian3d/<state>/frame_000.webp …` + 선택 `meta.json` (프레임 시퀀스, 모든 API)
+ * ② `assets/guardian3d/<state>/loop.webp` 또는 `loop.png`(APNG) (한 파일짜리 애니메이션, API 28+,
+ *    ImageDecoder → AnimatedImageDrawable)
+ * 둘 중 하나가 있으면 ValueAnimator 예비 연출 대신 그것을 그대로 재생합니다.
  * 경로·규칙은 [Guardian3dAssetSpec] 한 곳에 모여 있습니다.
  *   - state: GuardianAnimState.assetKey (`idle` | `scan` | `done`)
  *   - 프레임이 없으면 예비 연출(이 뷰의 ValueAnimator 루프)로 자동 대체됩니다.
@@ -70,6 +76,7 @@ class GuardianHeroView @JvmOverloads constructor(
     // 3D 프레임 시퀀스 (있을 때만)
     private var frames3d: List<Bitmap> = emptyList()
     private var meta3d: Guardian3dAssetSpec.Meta = Guardian3dAssetSpec.Meta()
+    private var animatedLoop: Drawable? = null
     private var using3d = false
 
     private var animState: GuardianAnimState = GuardianAnimState.IDLE
@@ -82,6 +89,21 @@ class GuardianHeroView @JvmOverloads constructor(
 
     private var loop: ValueAnimator? = null
     private var running = false
+
+    private val loopCallback = object : Drawable.Callback {
+        override fun invalidateDrawable(who: Drawable) {
+            invalidate()
+        }
+
+        override fun scheduleDrawable(who: Drawable, what: Runnable, whenNanos: Long) {
+            val delayMs = ((whenNanos - System.nanoTime()) / 1_000_000L).coerceIn(0L, 1_000L)
+            postDelayed(what, delayMs)
+        }
+
+        override fun unscheduleDrawable(who: Drawable, what: Runnable) {
+            removeCallbacks(what)
+        }
+    }
 
     private val density = resources.displayMetrics.density
     private val dst = RectF()
@@ -189,6 +211,7 @@ class GuardianHeroView @JvmOverloads constructor(
         running = true
         val now = SystemClock.uptimeMillis()
         if (stateStartedAt == 0L) stateStartedAt = now
+        startAnimatedLoop()
         loop = ValueAnimator.ofFloat(0f, 1f).apply {
             duration = 1000L
             repeatCount = ValueAnimator.INFINITE
@@ -202,6 +225,26 @@ class GuardianHeroView @JvmOverloads constructor(
         running = false
         loop?.cancel()
         loop = null
+        stopAnimatedLoop()
+    }
+
+    /** 한 파일짜리 3D 애니메이션(Animated WebP/APNG)을 재생/정지합니다(API 28+). */
+    private fun startAnimatedLoop() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return
+        val d = animatedLoop as? AnimatedImageDrawable ?: return
+        try {
+            if (!d.isRunning) d.start()
+        } catch (_: Exception) {
+        }
+    }
+
+    private fun stopAnimatedLoop() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return
+        val d = animatedLoop as? AnimatedImageDrawable ?: return
+        try {
+            if (d.isRunning) d.stop()
+        } catch (_: Exception) {
+        }
     }
 
     private fun tick() {
@@ -218,18 +261,56 @@ class GuardianHeroView @JvmOverloads constructor(
         invalidate()
     }
 
-    /** 상태에 맞는 3D 프레임 시퀀스를 찾아 둡니다. 없으면 예비 연출(using3d = false). */
+    /**
+     * 상태에 맞는 3D 에셋을 찾아 둡니다.
+     * ① 프레임 시퀀스 → ② 한 파일짜리 애니메이션(loop.webp/loop.png, API 28+) → ③ 예비 연출(using3d = false).
+     */
     private fun resolve3d() {
         val loaded3d = load3dFor(animState)
             ?: if (animState != GuardianAnimState.IDLE) load3dFor(GuardianAnimState.IDLE) else null
-        if (loaded3d == null) {
-            frames3d = emptyList()
-            meta3d = Guardian3dAssetSpec.Meta()
-            using3d = false
-        } else {
+        if (loaded3d != null) {
             frames3d = loaded3d.first
             meta3d = loaded3d.second
+            animatedLoop = null
             using3d = true
+            return
+        }
+        val loopDrawable = loadAnimatedLoop(animState)
+            ?: if (animState != GuardianAnimState.IDLE) loadAnimatedLoop(GuardianAnimState.IDLE) else null
+        if (loopDrawable != null) {
+            frames3d = emptyList()
+            meta3d = Guardian3dAssetSpec.Meta()
+            animatedLoop = loopDrawable
+            using3d = true
+            if (running) startAnimatedLoop()
+            return
+        }
+        frames3d = emptyList()
+        meta3d = Guardian3dAssetSpec.Meta()
+        animatedLoop = null
+        using3d = false
+    }
+
+    /** `assets/guardian3d/<state>/loop.webp|loop.png`(Animated WebP · APNG)을 AnimatedImageDrawable로 읽습니다. */
+    private fun loadAnimatedLoop(state: GuardianAnimState): Drawable? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return null
+        return try {
+            val am = context.assets
+            for (path in Guardian3dAssetSpec.loopCandidates(state)) {
+                val d = try {
+                    ImageDecoder.decodeDrawable(ImageDecoder.createSource(am, path))
+                } catch (_: Exception) {
+                    null
+                }
+                if (d is AnimatedImageDrawable) {
+                    d.repeatCount = AnimatedImageDrawable.REPEAT_INFINITE
+                    d.callback = loopCallback
+                    return d
+                }
+            }
+            null
+        } catch (_: Exception) {
+            null
         }
     }
 
@@ -289,6 +370,16 @@ class GuardianHeroView @JvmOverloads constructor(
         dst.set(left, top, left + dw, top + dh)
 
         drawGlow(canvas, t)
+
+        // 한 파일짜리 3D 애니메이션(Animated WebP · APNG)이 있으면 그것을 그대로 그립니다.
+        val loopDrawable = animatedLoop
+        if (loopDrawable != null) {
+            loopDrawable.setBounds(
+                dst.left.toInt(), dst.top.toInt(), dst.right.toInt(), dst.bottom.toInt()
+            )
+            loopDrawable.draw(canvas)
+            return
+        }
 
         val pivotX = dst.centerX()
         val pivotY = dst.bottom - dst.height() * 0.30f

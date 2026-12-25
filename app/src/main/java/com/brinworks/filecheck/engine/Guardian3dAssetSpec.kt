@@ -19,6 +19,12 @@ import java.util.Locale
  * - 확장자는 `.webp`를 먼저 찾고, 없으면 `.png`를 찾습니다. 투명 배경을 권장합니다.
  * - 프레임이 없으면 GuardianHeroView가 GuardianAnimSpec 기반 예비 루프(호흡·bob·눈 깜빡임)로 대신 그립니다.
  * - `scan`·`done` 폴더가 없으면 `idle` 폴더(또는 예비 연출)로 자동 대체됩니다.
+ *
+ * 한 파일짜리 애니메이션(Animated WebP · APNG)도 받습니다(Android 9+ / API 28+).
+ *
+ *     assets/guardian3d/idle/loop.webp   (또는 loop.png = APNG)
+ *
+ * 이 파일이 있으면 ImageDecoder의 AnimatedImageDrawable로 그대로 재생합니다. 프레임 시퀀스가 우선입니다.
  */
 object Guardian3dAssetSpec {
 
@@ -27,6 +33,8 @@ object Guardian3dAssetSpec {
     const val FRAME_PREFIX = "frame_"
     const val EXT_WEBP = ".webp"
     const val EXT_PNG = ".png"
+    const val LOOP_FILE_WEBP = "loop.webp"
+    const val LOOP_FILE_PNG = "loop.png"
     const val DEFAULT_FPS = 24
     const val MIN_FPS = 1
     const val MAX_FPS = 60
@@ -50,6 +58,14 @@ object Guardian3dAssetSpec {
         index: Int,
         ext: String = EXT_WEBP
     ): String = folder(state) + "/" + frameFileName(index, ext)
+
+    /** 한 파일짜리 애니메이션 경로. 예: `guardian3d/idle/loop.webp` */
+    fun loopPath(state: GuardianAnimState, fileName: String = LOOP_FILE_WEBP): String =
+        folder(state) + "/" + fileName
+
+    /** 한 파일짜리 애니메이션 후보(Animated WebP 먼저, APNG 다음). */
+    fun loopCandidates(state: GuardianAnimState): List<String> =
+        listOf(loopPath(state, LOOP_FILE_WEBP), loopPath(state, LOOP_FILE_PNG))
 
     fun frameFileName(index: Int, ext: String = EXT_WEBP): String =
         FRAME_PREFIX + String.format(Locale.US, "%03d", index) + ext
