@@ -26,34 +26,36 @@ import com.brinworks.filecheck.engine.GuardianAnimSpec
 import com.brinworks.filecheck.engine.GuardianAnimState
 import kotlin.math.min
 
-/** 로봇 강아지 눈(바이저) 위치. 원본 그림 기준 0..1 정규화 좌표입니다. */
+/** 가디언 키리니의 눈 위치. 원본 그림 기준 0..1 정규화 좌표입니다. */
 data class GuardianEye(val cx: Float, val cy: Float, val rx: Float, val ry: Float)
 
 /**
- * V6.1 강아지 가디언 그림 한 장의 정보입니다(시안 B · 1024×1024).
- * 흰색 로봇 강아지가 네 발로 서서 큰 빛나는 방패를 앞에 세우고, 스마트폰 위로 방패 빛이 번지는 그림을 씁니다.
- * 눈 깜빡임 좌표는 이 그림의 바이저 눈(왼쪽 377,266 · 오른쪽 476,266 픽셀 부근)을 0..1로 나눈 값입니다.
+ * V6.2 가디언 키리니 그림 한 장의 정보입니다(1024×1024 · 배경 투명 PNG).
+ * 전설의 동물 기린을 닮은 흰빛 가디언 키리니가 초록 갈기와 날개, 이마의 뿔, 가슴의 B 방패 엠블럼을 차고
+ * 네 발로 당당하게 서 있는 그림을 씁니다.
+ * 눈 깜빡임 좌표는 이 그림의 두 눈(중심 왼쪽 458,326 · 오른쪽 586,349 픽셀 부근)을 0..1로 나눈 값입니다.
  */
-object GuardianDogArt {
-    val RES_ID = R.drawable.guardian_robot_dog_badge
-    val LID_COLOR = 0xFF374A5A.toInt()
+object GuardianKirinArt {
+    val RES_ID = R.drawable.guardian_kirin_badge
+    /** 눈꺼풀 색 — 눈가의 밝은 털색(#F0EDF3). */
+    val LID_COLOR = 0xFFF0EDF3.toInt()
     val EYES = listOf(
-        GuardianEye(0.3680f, 0.2600f, 0.0215f, 0.0215f),
-        GuardianEye(0.4651f, 0.2600f, 0.0258f, 0.0258f)
+        GuardianEye(0.4472f, 0.3187f, 0.0500f, 0.0480f),
+        GuardianEye(0.5727f, 0.3413f, 0.0300f, 0.0410f)
     )
 
-    /** 반짝이가 떠오르는 영역 (cx, cy, rx, ry) 정규화 — 방패와 스마트폰 빛 위. */
-    const val SPARKLE_CX = 0.42f
-    const val SPARKLE_CY = 0.62f
-    const val SPARKLE_RX = 0.26f
-    const val SPARKLE_RY = 0.30f
+    /** 반짝이가 떠오르는 영역 (cx, cy, rx, ry) 정규화 — 가슴의 B 방패와 앞발 위. */
+    const val SPARKLE_CX = 0.41f
+    const val SPARKLE_CY = 0.70f
+    const val SPARKLE_RX = 0.27f
+    const val SPARKLE_RY = 0.29f
 }
 
 /**
- * 브린가드 V6.1 강아지 가디언 히어로 뷰.
+ * 브린가드 V6.2 가디언 키리니 히어로 뷰.
  *
  * V5의 "등간격으로 위아래로 흔드는" 진동식 대신, [GuardianAnimSpec]의 서로 다른 주기·완만한 사인 곡선으로
- * 호흡(scale) · 떠오름(bob) · 좌우 기울기(sway) · 로봇 강아지 눈 깜빡임 · 발광 펄스 · 반짝이를 그립니다.
+ * 호흡(scale) · 떠오름(bob) · 좌우 기울기(sway) · 가디언 키리니의 눈 깜빡임 · 발광 펄스 · 반짝이를 그립니다.
  * 상태: IDLE(대기) · SCANNING(검사 중, 스캔 호 회전) · DONE(완료 — 한 번 반갑게 뛰는 동작).
  *
  * ── 3D 렌더링 에셋 교체 지점 (뮤린 제작 예정) ────────────────────────────────
@@ -134,12 +136,12 @@ class GuardianHeroView @JvmOverloads constructor(
 
     // ---------- 공개 API ----------
 
-    /** 강아지 가디언 그림을 불러옵니다. 처음 한 번만 실제로 읽습니다. */
+    /** 가디언 키리니 그림을 불러옵니다. 처음 한 번만 실제로 읽습니다. */
     fun bindArtwork() {
         if (loaded) return
         loaded = true
         art = try {
-            BitmapFactory.decodeResource(resources, GuardianDogArt.RES_ID)
+            BitmapFactory.decodeResource(resources, GuardianKirinArt.RES_ID)
         } catch (_: Exception) {
             null
         }
@@ -443,16 +445,16 @@ class GuardianHeroView @JvmOverloads constructor(
         glowPaint.alpha = 255
     }
 
-    /** 로봇 강아지의 눈을 위에서 아래로 부드럽게 감습니다(바이저 색 눈꺼풀). */
+    /** 가디언 키리니의 눈을 위에서 아래로 부드럽게 감습니다(밝은 털색 눈꺼풀). */
     private fun drawBlink(canvas: Canvas, bw: Float, bh: Float, amount: Float) {
         val shader = lidShader ?: RadialGradient(
             0f, 0f, 1f,
-            intArrayOf(GuardianDogArt.LID_COLOR, GuardianDogArt.LID_COLOR, Color.TRANSPARENT),
+            intArrayOf(GuardianKirinArt.LID_COLOR, GuardianKirinArt.LID_COLOR, Color.TRANSPARENT),
             floatArrayOf(0f, 0.78f, 1f),
             Shader.TileMode.CLAMP
         ).also { lidShader = it }
         lidPaint.shader = shader
-        for (eye in GuardianDogArt.EYES) {
+        for (eye in GuardianKirinArt.EYES) {
             val cx = eye.cx * bw
             val cy = eye.cy * bh
             val rx = eye.rx * bw
@@ -478,8 +480,8 @@ class GuardianHeroView @JvmOverloads constructor(
             val rise = GuardianAnimSpec.sparkleRise(t, i, animState)
             val dx = GuardianAnimSpec.sparkleDx(i)
             val phase = GuardianAnimSpec.sparklePhase(i)
-            val x = dst.left + (GuardianDogArt.SPARKLE_CX + dx * GuardianDogArt.SPARKLE_RX * (0.55f + 0.45f * phase)) * dst.width()
-            val y = dst.top + (GuardianDogArt.SPARKLE_CY + GuardianDogArt.SPARKLE_RY * (0.45f - 0.9f * rise)) * dst.height()
+            val x = dst.left + (GuardianKirinArt.SPARKLE_CX + dx * GuardianKirinArt.SPARKLE_RX * (0.55f + 0.45f * phase)) * dst.width()
+            val y = dst.top + (GuardianKirinArt.SPARKLE_CY + GuardianKirinArt.SPARKLE_RY * (0.45f - 0.9f * rise)) * dst.height()
             val base = dp(3.4f) + dp(2.2f) * a
             snowPaint.color = ThemeColorsProvider.withAlpha(
                 if (i % 2 == 0) accentColor else accentSoftColor,

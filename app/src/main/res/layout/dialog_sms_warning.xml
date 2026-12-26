@@ -95,7 +95,7 @@
             android:layout_height="64dp"
             android:contentDescription="@string/heal_badge_desc"
             android:scaleType="fitCenter"
-            android:src="@drawable/guardian_robot_dog_badge" />
+            android:src="@drawable/guardian_kirin_badge" />
 
         <TextView
             android:layout_width="0dp"

@@ -69,7 +69,7 @@
         android:layout_height="0dp"
         android:layout_weight="1">
 
-        <!-- ===== V6 홈: 로봇 강아지 가디언 + 원형 전체 검사 버튼 + 보조 버튼 2개 ===== -->
+        <!-- ===== V6.2 홈: 가디언 키리니 + 원형 전체 검사 버튼 + 보조 버튼 2개 ===== -->
         <ScrollView
             android:id="@+id/sectionDashboard"
             android:layout_width="match_parent"
@@ -163,7 +163,7 @@
                     android:textColor="?attr/g_navy"
                     android:textSize="13sp" />
 
-                <!-- 히어로: 램프의 요정 로봇 강아지 가디언 -->
+                <!-- 히어로: 가디언 키리니 -->
                 <FrameLayout
                     android:id="@+id/heroCard"
                     android:layout_width="match_parent"
@@ -176,7 +176,7 @@
                         android:id="@+id/ivHero"
                         android:layout_width="match_parent"
                         android:layout_height="match_parent"
-                        android:contentDescription="@string/hero_dog_desc" />
+                        android:contentDescription="@string/hero_kirin_desc" />
 
                     <TextView
                         android:id="@+id/tvHeroBadge"
@@ -1309,7 +1309,7 @@
             android:paddingBottom="18dp"
             android:visibility="gone">
 
-            <!-- 로봇 가디언(램프의 요정 강아지) 검사 애니메이션 -->
+            <!-- 가디언 키리니 검사 애니메이션 -->
             <com.brinworks.filecheck.ui.GuardianHeroView
                 android:id="@+id/progressHero"
                 android:layout_width="match_parent"

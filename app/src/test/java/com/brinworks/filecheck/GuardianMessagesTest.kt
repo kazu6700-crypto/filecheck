@@ -50,11 +50,11 @@ class GuardianMessagesTest {
         assertEquals("오프라인", GuardianMessages.pillWifiLine(off))
     }
 
-    @Test fun homeCopy_unscanned_isPoliteDogGuardianAndGuidesFullScan() {
+    @Test fun homeCopy_unscanned_isPoliteKiriniAndGuidesFullScan() {
         val state = GuardianHomeState(false, 0, 0, protectedWifi)
         val copy = GuardianMessages.homeCopy(state, "-")
         assertEquals(ProtectionState.NEEDS_SCAN, copy.state)
-        assertTrue(copy.speech.contains("로봇 가디언"))
+        assertTrue(copy.speech.contains("가디언 키리니"))
         assertTrue(copy.speech.contains("전체 검사"))
         assertTrue(copy.speech.endsWith("됩니다."))
         assertEquals("검사 대기 중", copy.heroBadge)
@@ -63,17 +63,17 @@ class GuardianMessagesTest {
         assertFalse(copy.speech.contains("라니"))
     }
 
-    @Test fun homeCopy_protected_mentionsDogGuardianAndLastScan() {
+    @Test fun homeCopy_protected_mentionsKiriniAndLastScan() {
         val copy = GuardianMessages.homeCopy(
             GuardianHomeState(true, 0, 0, protectedWifi),
             "2026-12-25 15:30"
         )
         assertEquals(ProtectionState.PROTECTED, copy.state)
         assertEquals("보호 중입니다", copy.pillTitle)
-        assertTrue(copy.speech.contains("로봇 가디언"))
+        assertTrue(copy.speech.contains("가디언 키리니"))
         assertTrue(copy.speech.contains("2026-12-25 15:30"))
         assertTrue(copy.speech.endsWith("입니다."))
-        assertEquals("로봇 가디언 보호 중", copy.heroBadge)
+        assertEquals("가디언 키리니 보호 중", copy.heroBadge)
     }
 
     @Test fun homeCopy_cautionsThreatsAndSmsAlert_takePriority() {
@@ -114,7 +114,7 @@ class GuardianMessagesTest {
         assertEquals(GuardianMessages.HEAL_FOUND, GuardianMessages.healingLine(true))
         assertEquals(GuardianMessages.HEAL_FINISHING, GuardianMessages.healingLine(false, finishing = true))
         assertEquals(GuardianMessages.HEAL_CANCELLING, GuardianMessages.healingLine(false, cancelled = true))
-        assertTrue(GuardianMessages.HEAL_SCANNING.contains("로봇 가디언"))
+        assertTrue(GuardianMessages.HEAL_SCANNING.contains("가디언 키리니"))
         assertTrue(GuardianMessages.HEAL_SCANNING.contains("치료"))
         assertTrue(GuardianMessages.HEAL_SCANNING.endsWith("니다."))
         assertTrue(GuardianMessages.HEAL_FOUND.endsWith("습니다."))

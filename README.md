@@ -1,6 +1,6 @@
 # 브린가드 (BRINGUARD) — 모바일 시큐리티
 
-브린웍스(BRINWORKS) 안드로이드 앱. 패키지명 `com.brinworks.filecheck` · **V6.1 (versionCode 8, versionName 6.1.0)**. 옛 이름 `백신온 (VACCINE ON)`.
+브린웍스(BRINWORKS) 안드로이드 앱. 패키지명 `com.brinworks.filecheck` · **V6.2 (versionCode 9, versionName 6.2.0)**. 옛 이름 `백신온 (VACCINE ON)`.
 
 - 설치 페이지: https://kazu6700-crypto.github.io/filecheck/
 - APK: https://kazu6700-crypto.github.io/filecheck/filecheck.apk
@@ -16,6 +16,15 @@ V4의 클리너·파일 탭은 사용자가 고른 항목·파일만 확인 대�
 - 이 앱은 일반 백신 제품이 아니다. "안전", "감염", "치료" 같은 보장성·공포성 문구를 쓰지 않는다. "알려진 악성코드 해시 N건 대조 · 미탐 가능 있음"을 함께 표시한다.
 - 모든 문구는 `~입니다 / ~습니다` 체.
 - VPN은 넣지 않는다(서버 비용 0원 원칙).
+
+## V6.2에서 바뀐 점 (공식 마스코트 가디언 키리니 적용)
+
+1. **마스코트를 가디언 키리니로 교체** — 대표님이 확정한 공식 마스코트 **가디언 키리니**(전설의 동물 기린 기반 · 초록 갈기 · 날개 · 이마의 뿔 · 가슴의 B 방패 엠블럼, 원본 `downloads/bringuard_kirin_clean.png` 1024×1024)를 흰 배경에서 **배경 투명 PNG**(`drawable-nodpi/guardian_kirin_badge.png` · 1024×1024, 캐릭터를 화면 가운데로 재정렬)로 다듬어 기존 히어로 그림(`guardian_robot_dog_badge.jpg`, 삭제)을 대체했다. 설치 페이지 그림도 `docs/kirin_badge.png`(440×440) · `docs/bringuard_banner.jpg`(960×960 — 가디언 키리니 + `BRINGUARD` · `MOBILE SECURITY` 워드마크)로 새로 만들었다.
+2. **코드 이름 정리** — `GuardianDogArt` → `GuardianKirinArt`(`ui/GuardianHeroView.kt`). 눈 깜빡임 좌표는 가디언 키리니의 두 눈(1024 기준 왼쪽 458,326 · 오른쪽 586,349 픽셀)에 맞춰 `EYES` = `(0.4472, 0.3187, 0.0500, 0.0480)` · `(0.5727, 0.3413, 0.0300, 0.0410)`으로 다시 계산했고, 눈꺼풀 색은 바이저 남회색 대신 눈가의 밝은 털색(`#F0EDF3`)을 쓴다. 반짝이 영역(`SPARKLE_*`)은 가슴의 B 방패 · 앞발 위(`0.41, 0.70, rx 0.27, ry 0.29`)로 옮겼다. 진동식 흔들기 없이 기존 사인 곡선 루프(`GuardianAnimSpec`)는 그대로다.
+3. **문구를 가디언 키리니로 통일** — `GuardianMessages`(`GUARDIAN_NAME` · 말풍선 · 보호 상태 배지 · 검사 중 문구)와 `strings.xml`(`speech_default` · `hero_kirin_desc` · `heal_badge_desc` · `heal_scanning` · `sms_warning_guardian`), `GuardianTheme` 요약에서 ‘로봇 강아지 · 로봇 가디언 · 램프의 요정’ 표현을 모두 **가디언 키리니**로 정리했다(`~입니다/~습니다` 체 유지). 키린 V3.1의 `치료`→`보호` 문구 복원은 대표님 확인 전이라 이번에도 건드리지 않았다.
+4. **3D 에셋 교체 지점 유지** — `assets/guardian3d/idle/loop.webp` 등 교체 지점(`Guardian3dAssetSpec`)은 바꾸지 않았다. 뮤린이 가디언 키리니 기준 3D 루프를 넣으면 코드 변경 없이 그대로 재생된다.
+5. **버전 · 테스트** — `versionCode 9` / `versionName 6.2.0`(`app_version` 6.2.0). JVM 단위 테스트 **210개** 통과(기존 201개 중 그림 좌표 테스트 4개를 `GuardianKirinArtTest` 5개로 갱신 + 신규 `GuardianKirinAssetTest` 8개 — 투명 PNG 크기 · 귀퉁이 투명도 · 눈 좌표가 실제 눈동자 위인지 · 반짝이 위치 · 옛 마스코트 문구 잔존 검사 · 버전 6.2.0 · 설치 페이지). 서명 키(`debug.keystore`, SHA-256 `d9eb63cd…2466`) · 패키지명 · 앱 이름은 그대로라 V6.1 위에 덮어 설치된다.
+6. **실기기 확인 필요** — 흰 카드 위 투명 PNG의 초록 갈기·날개 가장자리 처리, 가디언 키리니 눈 깜빡임 위치·자연스러움(시뮬레이션으로만 확인), 반짝이·발광 대비(테마 4종). 이 환경엔 기기가 없어 단위 테스트 · 리소스 정적으로만 확인했다.
 
 ## V6.1에서 바뀐 점 (가디언 강아지 시안 B 즉시 적용)
 
@@ -178,7 +187,7 @@ LinkSanitizer 휴리스틱(단축 URL·IP 직접 호출·유사 도메인·APK �
 
 - Kotlin, AGP 8.5.2, Gradle 8.9, compileSdk/targetSdk 34, minSdk 26, JDK 17.
 - debug 서명은 저장소의 `debug.keystore`(공개용 Android debug key)를 사용한다.
-- JVM 단위 테스트 **201개**: V6.1 신규 4개(GuardianDogArtTest — 시안 B 눈 좌표 · 눈꺼풀 색 · 반짝이 영역), V6 신규 21개(GuardianAnimSpec 11 — 서로 다른 주기 · 연속성 · 눈 깜빡임 · 완료 동작 · 스캔 호 / Guardian3dAssetSpec 10 — 에셋 경로 · 메타 파싱 · 프레임 인덱스 · 프레임 이름 규칙 · 루프 파일 경로), V5 가디언 로직(GuardianTheme 2, ProtectionMedal 9, WifiSecurityEvaluator 10, ScanTrendAggregator 7, GuardianMessages 10, GuardianActivity 9), 판정(화이트리스트·사이드로드·접근성·해시 일치), 설치 경로 변환, 권한 스냅샷 비교/JSON, 링크 추출·화이트리스트·쿼리스트링 제거·피싱 목록 일치, APK 사전 판정, 결과 요약·내보내기, 기존 형식·해시·스캔 엔진 테스트, 뮤린 모듈 테스트(TrustGuard 11 · LinkSanitizer 22 · V4 클리너 엔진 13), V3 통합 테스트(13).
+- JVM 단위 테스트 **210개**: V6.2 GuardianKirinArtTest 5개(가디언 키리니 눈 좌표 · 눈꺼풀 색 · 반짝이 영역) · GuardianKirinAssetTest 8개(투명 PNG · 눈동자 위 좌표 · 옛 문구 잔존 검사 · 버전 6.2.0 · 설치 페이지), V6 신규 21개(GuardianAnimSpec 11 — 서로 다른 주기 · 연속성 · 눈 깜빡임 · 완료 동작 · 스캔 호 / Guardian3dAssetSpec 10 — 에셋 경로 · 메타 파싱 · 프레임 인덱스 · 프레임 이름 규칙 · 루프 파일 경로), V5 가디언 로직(GuardianTheme 2, ProtectionMedal 9, WifiSecurityEvaluator 10, ScanTrendAggregator 7, GuardianMessages 10, GuardianActivity 9), 판정(화이트리스트·사이드로드·접근성·해시 일치), 설치 경로 변환, 권한 스냅샷 비교/JSON, 링크 추출·화이트리스트·쿼리스트링 제거·피싱 목록 일치, APK 사전 판정, 결과 요약·내보내기, 기존 형식·해시·스캔 엔진 테스트, 뮤린 모듈 테스트(TrustGuard 11 · LinkSanitizer 22 · V4 클리너 엔진 13), V3 통합 테스트(13).
 
 ## 매일 자동 갱신 (GitHub Actions 템플릿)
 

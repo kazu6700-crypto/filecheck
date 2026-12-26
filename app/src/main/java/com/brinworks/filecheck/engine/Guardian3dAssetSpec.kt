@@ -4,7 +4,7 @@ import org.json.JSONObject
 import java.util.Locale
 
 /**
- * 브린가드 V6 강아지 가디언 3D 렌더링 에셋(뮤린 제작 예정)을 갈아 끼우는 지점의 약속입니다.
+ * 브린가드 V6.2 가디언 키리니 3D 렌더링 에셋(뮤린 제작 예정)을 갈아 끼우는 지점의 약속입니다.
  *
  * 앱 `assets/` 안 경로:
  *

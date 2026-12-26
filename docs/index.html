@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>브린가드 · 모바일 시큐리티 (BRINGUARD) V6.1</title>
+<title>브린가드 · 모바일 시큐리티 (BRINGUARD) V6.2</title>
 <link rel="icon" type="image/png" href="logo.png">
 <link rel="apple-touch-icon" href="logo.png">
 <style>
@@ -45,8 +45,8 @@
   a { color:var(--navy); }
   .muted { color:var(--muted); }
   @keyframes gBreath { 0%, 100% { transform: translateY(0) scale(1, 1); } 50% { transform: translateY(-5px) scale(0.994, 1.016); } }
-  .dog-breath { animation: gBreath 3.6s ease-in-out infinite; transform-origin: 50% 82%; }
-  @media (prefers-reduced-motion: reduce) { .dog-breath { animation: none; } }
+  .kirin-breath { animation: gBreath 3.6s ease-in-out infinite; transform-origin: 50% 88%; }
+  @media (prefers-reduced-motion: reduce) { .kirin-breath { animation: none; } }
   @media (prefers-color-scheme: dark) {
     :root { --navy:#E6F7F0; --navy2:#FFFFFF; --bg:#0A1624; --surface:#12233A; --text:#E6F0FA; --muted:#93A9C0; --line:#22364E; --accent:#39D98A; --accent-deep:#6FD0FF; --accent-soft:#16324A; --caution:#F5B94C; --danger:#FF6B6B; }
     .btn { color:#062318; }
@@ -58,55 +58,48 @@
 </head>
 <body>
 <div class="wrap">
-  <img class="banner" src="bringuard_banner.jpg?v=61" alt="BRINGUARD 배너 — 큰 방패를 세운 로봇 강아지 가디언" width="960" height="960">
+  <img class="banner" src="bringuard_banner.jpg?v=62" alt="BRINGUARD 배너 — 가디언 키리니" width="960" height="960">
 
   <header class="hero">
     <img class="logo" src="logo.png" alt="브린가드 로고" width="72" height="72">
     <div>
       <div class="sub">모바일 시큐리티 · BRINGUARD</div>
-      <h1>브린가드<small>BRINGUARD</small><span class="v2">V6.1</span></h1>
+      <h1>브린가드<small>BRINGUARD</small><span class="v2">V6.2</span></h1>
     </div>
   </header>
-  <p class="lead">설치된 어플과 APK 파일의 해시를 알려진 악성코드 목록과 대조하고, 설치 시각·설치 경로·권한을 근거로 보여 드립니다. V6.1은 <b>네 발로 서서 큰 빛나는 방패를 앞에 세운 로봇 강아지 가디언</b>과 <b>버튼 세 개뿐인 심플한 홈</b>입니다. 파일 내용과 문자 본문은 외부로 보내지 않습니다.</p>
+  <p class="lead">설치된 어플과 APK 파일의 해시를 알려진 악성코드 목록과 대조하고, 설치 시각·설치 경로·권한을 근거로 보여 드립니다. V6.2는 <b>가디언 키리니</b>(전설의 동물 기린 기반 마스코트)와 <b>버튼 세 개뿐인 심플한 홈</b>입니다. 파일 내용과 문자 본문은 외부로 보내지 않습니다.</p>
 
-  <a class="btn" href="filecheck.apk">앱 설치 파일 내려받기 (filecheck.apk · V6.1)</a>
-  <div class="meta">버전 6.1.0 (versionCode 8) · SHA-256: <span id="apkSha">filecheck.apk.sha256 파일 참조</span></div>
+  <a class="btn" href="filecheck.apk">앱 설치 파일 내려받기 (filecheck.apk · V6.2)</a>
+  <div class="meta">버전 6.2.0 (versionCode 9) · SHA-256: <span id="apkSha">filecheck.apk.sha256 파일 참조</span></div>
 
   <div class="card">
-    <h2>V6.1 강아지 가디언 — 큰 방패를 세운 로봇 강아지(시안 B)</h2>
-    <p>흰색 <b>로봇 강아지 가디언</b>이 네 발로 서서 큰 빛나는 방패를 앞에 세우고, 발밑 스마트폰 위로 방패 빛이 번지는 그림입니다. 대표님이 고르신 시안 B로 V6의 그림을 갈아 끼웠고, 홈과 검사 화면 모두 이 강아지 가디언 하나를 씁니다.</p>
+    <h2>V6.2 가디언 키리니 — 브린가드 공식 마스코트</h2>
+    <p>전설의 동물 기린을 닮은 흰빛 <b>가디언 키리니</b>가 초록 갈기와 날개, 이마의 뿔, 가슴의 B 방패 엠블럼을 차고 네 발로 당당하게 섭니다. 홈과 검사 화면 모두 이 가디언 키리니 하나를 씁니다.</p>
     <div class="badge-row">
-      <img class="dog-breath" src="robot_dog_badge.jpg?v=61" alt="로봇 강아지 가디언 — 큰 방패를 세운 시안 B" width="440" height="440" loading="lazy">
-      <p>V6.1 애니메이션은 V5의 등간격 진동이 아닌 <b>서로 다른 주기의 완만한 사인 곡선</b>입니다. 대기: 호흡 3.6초 · 떠오름 2.9초 · 좌우 기울기 5.2초 · 눈 깜빡임 4.4초마다 · 발광 3.2초 · 반짝이 7개. 검사 중: 호흡 2.4초 · 떠오름 1.9초 · 스캔 호 두 가닥 회전. 완료: 홈으로 돌아올 때 한 번 반갑게 뛰는 동작(1.1초).</p>
+      <img class="kirin-breath" src="kirin_badge.png?v=62" alt="가디언 키리니 — 브린가드 공식 마스코트" width="440" height="440" loading="lazy">
+      <p>애니메이션은 V5의 등간격 진동이 아닌 <b>서로 다른 주기의 완만한 사인 곡선</b>입니다. 대기: 호흡 3.6초 · 떠오름 2.9초 · 좌우 기울기 5.2초 · 눈 깜빡임 4.4초마다 · 발광 3.2초 · 반짝이 7개. 검사 중: 호흡 2.4초 · 떠오름 1.9초 · 스캔 호 두 가닥 회전. 완료: 홈으로 돌아올 때 한 번 반갑게 뛰는 동작(1.1초).</p>
     </div>
-    <p class="muted" style="margin-top:8px;font-size:12px">위 그림은 앱의 대기 루프와 같은 주기(호흡 3.6초)를 설치 페이지에서 CSS로 미리 보여 드리는 것입니다. 눈 깜빡임 좌표는 시안 B 바이저의 두 눈 위치·크기에 맞춰 다시 맞췄고, 반짝이는 방패·스마트폰 빛 위에서 떠오릅니다. 뮤린의 3D 렌더링 에셋(<code>assets/guardian3d/idle·scan·done/frame_###.webp</code> 또는 <code>loop.webp</code>(Animated WebP · Android 9+))이 들어오면 코드 변경 없이 그 애니메이션으로 갈아 끼워집니다.</p>
+    <p class="muted" style="margin-top:8px;font-size:12px">위 그림은 앱의 대기 루프와 같은 주기(호흡 3.6초)를 설치 페이지에서 CSS로 미리 보여 드리는 것입니다. 눈 깜빡임 좌표는 가디언 키리니의 두 눈 위치·크기에 맞췄고(눈꺼풀은 밝은 털색), 반짝이는 얼굴을 가리지 않도록 가슴의 B 방패·앞발 위에서 떠오릅니다. 뮤린의 3D 렌더링 에셋(<code>assets/guardian3d/idle·scan·done/frame_###.webp</code> 또는 <code>loop.webp</code>(Animated WebP · Android 9+))이 들어오면 코드 변경 없이 그 애니메이션으로 갈아 끼워집니다.</p>
   </div>
 
   <div class="card changes">
-    <h2>V6.1에서 바뀐 점</h2>
+    <h2>V6.2에서 바뀐 점</h2>
     <ul>
-      <li><b>가디언 그림을 시안 B로 교체.</b> 램프의 요정 그림 대신, 네 발로 서서 큰 빛나는 방패를 앞에 세운 흰색 로봇 강아지 그림(<code>drawable-nodpi/guardian_robot_dog_badge.jpg</code> · 1024×1024)으로 갈아 끼웠습니다. 발밑 스마트폰 위로 방패 빛이 번집니다.</li>
-      <li><b>눈 깜빡임 좌표·크기 재조정.</b> 새 바이저의 두 눈 위치(정규화 좌표)와 크기에 맞춰 눈꺼풀 좌표(<code>GuardianDogArt.EYES</code>)를 다시 계산했습니다. 반짝이도 얼굴을 가리지 않도록 방패·스마트폰 빛 위에서 떠오릅니다.</li>
-      <li><b>버전 6.1.0 (versionCode 8).</b> 패키지명 · 앱 이름 · 서명 키(<code>d9eb63cd…2466</code>)는 그대로라 V6 위에 덮어 설치됩니다.</li>
-      <li><b>V6의 모든 기능 유지.</b> 3D 렌더링 에셋 교체 지점(<code>assets/guardian3d/&lt;state&gt;/frame_###.webp</code> · <code>loop.webp</code>)은 그대로라, 뮤린의 3D 루프 에셋이 들어오면 코드 변경 없이 그 애니메이션으로 갈아 끼워집니다.</li>
+      <li><b>마스코트를 가디언 키리니로 교체.</b> 전설의 동물 기린을 닮은 흰빛 가디언 키리니(초록 갈기 · 날개 · 이마의 뿔 · 가슴의 B 방패 엠블럼) 그림을 배경 투명 PNG(<code>drawable-nodpi/guardian_kirin_badge.png</code> · 1024×1024)로 다듬어 홈 히어로와 메달 자리에 넣었습니다. 흰 카드 위에 민트 사각 배경 없이 떠 보입니다.</li>
+      <li><b>이름·안내 문구를 가디언 키리니로 통일.</b> 말풍선 · 검사 중 문구 · 문자 경고 · 테마 설명에 남아 있던 이전 마스코트 호칭과 ‘램프의 요정’ 표현을 모두 <b>가디언 키리니</b>로 정리했습니다(~입니다/~습니다 체 유지).</li>
+      <li><b>눈 깜빡임 · 반짝이 좌표 재조정.</b> 가디언 키리니의 두 눈 위치·크기(정규화 좌표)에 맞춰 눈꺼풀 좌표(<code>GuardianKirinArt.EYES</code>)와 밝은 털색 눈꺼풀을 다시 계산했습니다. 반짝이는 가슴의 B 방패 · 앞발 위에서 떠오릅니다.</li>
+      <li><b>버전 6.2.0 (versionCode 9).</b> 패키지명 · 앱 이름 · 서명 키(<code>d9eb63cd…2466</code>)는 그대로라 V6.1 위에 덮어 설치됩니다.</li>
+      <li><b>V6.1 · V6의 모든 기능 유지.</b> 3D 렌더링 에셋 교체 지점(<code>assets/guardian3d/&lt;state&gt;/frame_###.webp</code> · <code>loop.webp</code>)은 그대로라, 뮤린의 3D 루프 에셋이 들어오면 코드 변경 없이 그 애니메이션으로 갈아 끼워집니다.</li>
     </ul>
-    <h2 style="margin-top:14px">V6에서 바뀐 점</h2>
+    <h2 style="margin-top:14px">V6의 심플한 홈 (유지)</h2>
     <ul>
       <li><b>홈은 버튼 세 개만.</b> 가운데 큰 원형 <code>전체 검사</code> 버튼(화면의 주인공)과 그 아래 보조 버튼 두 개 — <code>정리</code>(클리너) · <code>문자 감시</code>. 2×2 타일 · 토글 · 7일 차트 · Wi-Fi 카드 · 보호 메달 · 오늘의 활동 · 저장공간은 홈에서 모두 내렸습니다.</li>
       <li><b>「로그 보기」 한 번으로 들어가는 활동·로그 화면.</b> 보호 메달 · 최근 7일 막대그래프 · 오늘의 활동 · Wi-Fi 암호화 점검 · 감시 설정(실시간 감시 · 문자 링크 감시) · 저장공간 · 악성코드 목록·진단과 개별 검사(<code>어플 검사</code> · <code>APK 검사</code> · <code>문자 검사</code>)를 한 화면에 모았습니다.</li>
-      <li><b>하단 탭 3개 — 홈 · 클리너 · 파일.</b> V5의 <code>백신</code> 탭은 없앴고, 그 안의 검사·토글·목록 상태는 활동·로그 화면으로 옮겼습니다.</li>
-      <li><b>강아지 가디언 하나로 단순화.</b> 사람 캐릭터 차니·라니와 상단 캐릭터 칩을 없앴습니다. 테마 4종(기본 민트 · 다크 네이비 · 오렌지 · 스카이 블루)은 그대로입니다.</li>
-      <li><b>진동이 아닌 애니메이션.</b> 호흡 · 떠오름 · 좌우 기울기 · 로봇 강아지의 눈 깜빡임 · 발광 펄스 · 반짝이를 각각 다른 주기 · ease 보간으로 그립니다. View 한 개와 ValueAnimator 하나로 그리며, 화면이 가려지면 스스로 멈춥니다.</li>
+      <li><b>하단 탭 3개 — 홈 · 클리너 · 파일.</b> 테마 4종(기본 민트 · 다크 네이비 · 오렌지 · 스카이 블루)과 진동이 아닌 사인 곡선 애니메이션(호흡 · 떠오름 · 좌우 기울기 · 눈 깜빡임 · 발광 펄스 · 반짝이)을 그대로 씁니다. View 한 개와 ValueAnimator 하나로 그리며, 화면이 가려지면 스스로 멈춥니다.</li>
       <li><b>3D 렌더링 에셋 교체 지점.</b> <code>assets/guardian3d/&lt;state&gt;/frame_000.webp …</code> + 선택 <code>meta.json</code>(<code>{"fps":24,"frames":48,"loop":true}</code>) 프레임 시퀀스, 또는 한 파일짜리 <code>loop.webp</code>(Animated WebP) · <code>loop.png</code>(APNG)이 있으면 그 애니메이션을 재생하고(한 파일짜리는 Android 9+), 없으면 예비 연출로 동작합니다. <code>&lt;state&gt;</code>는 <code>idle</code> · <code>scan</code> · <code>done</code>입니다.</li>
-      <li><b>V5의 모든 기능 유지.</b> 어플·APK·문자·폴더 검사, 클리너·미사용 앱, 파일 관리, 실시간·문자 감시, 테마, 내보내기는 그대로 동작합니다. VPN 서버와 유료 유출 정보 조회는 제공하지 않습니다.</li>
+      <li><b>그 밖의 기능 유지.</b> 어플·APK·문자·폴더 검사, 클리너·미사용 앱, 파일 관리, 실시간·문자 감시, 테마, 내보내기는 그대로 동작합니다. VPN 서버와 유료 유출 정보 조회는 제공하지 않습니다.</li>
     </ul>
-    <h2 style="margin-top:14px">V5에서 바뀐 점</h2>
-    <ul>
-      <li><b>홈 화면 — Phone Guardian × Avast 스타일.</b> 상태 알약(실제 Wi-Fi 이름·암호화 상태), 가디언 말풍선, 히어로 영역, 주 버튼, 2×2 기능 타일, 보호 메달, 최근 7일 막대그래프, 오늘의 활동, 저장공간.</li>
-      <li><b>Wi-Fi 암호화 점검 · 보호 메달 · 위험한 문자 링크 경고 대화상자 · 테마 4종.</b> VPN 서버는 없으며 VPN 보호를 제공한다고 안내하지 않습니다. SSID를 읽지 못하면 <code>연결 확인 불가</code>로 솔직하게 표시합니다.</li>
-      <li><b>V4의 모든 기능 유지.</b> 검사(어플·APK·문자·폴더), 클리너·미사용 앱, 파일 관리, 감시 토글, 결과 내보내기는 그대로 동작합니다.</li>
-    </ul>
-    <p class="muted" style="margin-top:10px">JVM 단위 테스트 201개 통과(V6 197개 + V6.1 GuardianDogArt 4개 — 시안 B 눈 좌표·눈꺼풀 색·반짝이 영역) · Kotlin · API 26+</p>
+    <p class="muted" style="margin-top:10px">JVM 단위 테스트 210개 통과(V6까지 197개 + V6.2 GuardianKirinArt 5개 · GuardianKirinAssetTest 8개 — 가디언 키리니 눈 좌표 · 투명 PNG · 문구 검증) · Kotlin · API 26+</p>
   </div>
 
   <div class="note">권한을 많이 쓰는 앱을 곧바로 위험으로 단정하지 않습니다. 확정은 알려진 악성 해시와 일치할 때만입니다.<br>해시 목록에 없는 앱은 ‘위험’으로 단정하지 않습니다. VPN 서버와 유료 유출 정보 조회는 제공하지 않습니다.</div>
@@ -184,7 +177,7 @@
     <ul>
       <li><b>Wi-Fi 점검 권한.</b> ACCESS_WIFI_STATE · ACCESS_NETWORK_STATE(일반 권한)만 씁니다. 위치 권한을 새로 요청하지 않습니다. 그래서 위치 권한이 없는 기기에서는 SSID가 <code>Wi-Fi 연결됨</code>으로, 보안 방식이 <code>연결 확인 불가</code>로 보일 수 있습니다. 실제 SSID·암호화 방식 표시는 기기와 권한 상태에 따라 달라집니다.</li>
       <li><b>VPN · 유료 유출 DB 제외.</b> 서버 비용 0원 원칙에 따라 VPN 서버와 유료 유출 정보 조회(HIBP 등)는 넣지 않았습니다. 기기 안에서 확인할 수 있는 것만 실제로 보여 줍니다.</li>
-      <li><b>실기기에서 확인할 것.</b> Wi-Fi SSID·보안 방식 표시(Android 12+ <code>WifiInfo.currentSecurityType</code>), SAF 폴더 선택·삭제, 사용 정보 접근, 실제 어플·APK 해시 검사, 문자 알림 접근, 테마별 글자 대비와 화면 배치.</li>
+      <li><b>실기기에서 확인할 것.</b> 가디언 키리니 눈 깜빡임·반짝이 위치와 투명 배경 처리, Wi-Fi SSID·보안 방식 표시(Android 12+ <code>WifiInfo.currentSecurityType</code>), SAF 폴더 선택·삭제, 사용 정보 접근, 실제 어플·APK 해시 검사, 문자 알림 접근, 테마별 글자 대비와 화면 배치.</li>
     </ul>
   </div>
 
@@ -208,7 +201,7 @@
       <li>결과를 접고 펼치는 목록으로 보여 주고, 텍스트 파일로 저장하거나 공유할 수 있습니다.</li>
       <li>클리너·파일 탭에서 사용자가 고른 파일만 확인 후 삭제합니다.</li>
       <li>90일 넘게 사용하지 않은 앱을 찾아 앱 정보·제거 화면으로 연결합니다.</li>
-      <li>홈에서 보호 상태와 로봇 강아지 가디언을, 「로그 보기」에서 보호 메달·최근 7일 기록·오늘의 활동·저장공간·감시 설정을 보여 줍니다.</li>
+      <li>홈에서 보호 상태와 가디언 키리니를, 「로그 보기」에서 보호 메달·최근 7일 기록·오늘의 활동·저장공간·감시 설정을 보여 줍니다.</li>
     </ul>
   </div>
 
@@ -236,7 +229,7 @@
     <p class="muted" style="margin-top:8px;font-size:12px">출처: OpenPhish community feed (무료 공개 피드) — 앱에 내장하고 하루 한 번 갱신합니다.</p>
   </div>
 
-  <div class="meta" style="margin-top:26px">브린웍스 BRINWORKS · 패키지 com.brinworks.filecheck · v6.1.0 (versionCode 8) · Android 8.0 이상(API 26+) · 단위 테스트 201개</div>
+  <div class="meta" style="margin-top:26px">브린웍스 BRINWORKS · 패키지 com.brinworks.filecheck · v6.2.0 (versionCode 9) · Android 8.0 이상(API 26+) · 단위 테스트 210개</div>
 </div>
 <script>
 (function(){

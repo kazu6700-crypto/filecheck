@@ -275,7 +275,7 @@ class MainActivity : AppCompatActivity() {
     private var dashScanned = false
     private var lastScanAt = 0L
 
-    // V6 강아지 가디언 홈(원형 전체 검사 버튼) · 활동·로그 · 히어로 애니메이션
+    // V6.2 가디언 키리니 홈(원형 전체 검사 버튼) · 활동·로그 · 히어로 애니메이션
     private lateinit var statusPill: View
     private lateinit var tvPillMark: TextView
     private lateinit var tvPillTitle: TextView
@@ -864,7 +864,7 @@ class MainActivity : AppCompatActivity() {
             setPadding(0, dp(4), 0, dp(4))
         }
         val iv = ImageView(this).apply {
-            setImageResource(R.drawable.guardian_robot_dog_badge)
+            setImageResource(R.drawable.guardian_kirin_badge)
             scaleType = ImageView.ScaleType.FIT_CENTER
             contentDescription = getString(R.string.heal_badge_desc)
         }
@@ -932,7 +932,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     /**
-     * 검사 중 로봇 강아지 가디언 애니메이션입니다.
+     * 검사 중 가디언 키리니 애니메이션입니다.
      * V5의 등간격 진동 대신 GuardianHeroView가 호흡·떠오름·눈 깜빡임·스캔 호를 완만한 사인 곡선으로 그립니다.
      */
     private fun startHealAnimation() {

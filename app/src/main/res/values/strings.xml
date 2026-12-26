@@ -4,7 +4,7 @@
     <string name="app_name">브린가드</string>
     <string name="app_name_en">BRINGUARD</string>
     <string name="app_subtitle">모바일 시큐리티</string>
-    <string name="app_version">6.1.0</string>
+    <string name="app_version">6.2.0</string>
 
     <!-- 첫 화면 -->
     <string name="start_headline">폰을 한 번에 확인합니다.</string>
@@ -213,13 +213,13 @@
     <string name="files_dir_size">폴더</string>
     <string name="files_modified">%1$s · 수정 %2$s</string>
 
-    <!-- V6: 강아지 가디언 홈 · 원형 검사 버튼 · 활동·로그 -->
-    <string name="hero_dog_desc">램프의 요정 로봇 강아지 가디언</string>
+    <!-- V6.2: 가디언 키리니 홈 · 원형 검사 버튼 · 활동·로그 -->
+    <string name="hero_kirin_desc">가디언 키리니 — 브린가드 마스코트</string>
     <string name="pill_needs_scan">검사가 필요합니다</string>
     <string name="pill_protected">보호 중입니다</string>
     <string name="pill_caution">주의가 필요합니다</string>
     <string name="pill_wifi_loading">Wi-Fi 확인 중</string>
-    <string name="speech_default">안녕하세요, 램프의 요정 로봇 가디언입니다. 가운데 ‘전체 검사’ 버튼으로 기기를 살펴보시면 됩니다.</string>
+    <string name="speech_default">안녕하세요, 가디언 키리니입니다. 가운데 ‘전체 검사’ 버튼으로 기기를 살펴보시면 됩니다.</string>
     <string name="hero_badge_waiting">검사 대기 중</string>
     <string name="dash_scan_circle">전체\n검사</string>
     <string name="dash_heal_note">버튼 하나로 어플·APK·문자 링크를 한 번에 살펴보고 치료합니다.</string>
@@ -257,13 +257,13 @@
     <string name="trend_empty_hint">검사 기록이 쌓이면 막대로 보여 드립니다.</string>
     <string name="timeline_title">오늘의 활동</string>
     <string name="timeline_more">오늘 활동이 %1$d건 더 있습니다.</string>
-    <string name="heal_badge_desc">로봇 가디언 배지</string>
-    <string name="heal_scanning">로봇 가디언이 기기를 꼼꼼히 살피고 치료하는 중입니다.</string>
+    <string name="heal_badge_desc">가디언 키리니 배지</string>
+    <string name="heal_scanning">가디언 키리니가 기기를 꼼꼼히 살피고 치료하는 중입니다.</string>
     <string name="wifi_check_toast">%1$s · %2$s</string>
     <string name="sms_warning_title">위험한 문자 링크 감지</string>
     <string name="sms_warning_sub">열기 전에 확인하시면 됩니다.</string>
     <string name="sms_warning_advice">링크를 누르지 마시고 발신처를 확인하시면 됩니다. 링크를 자동으로 열지 않으며, 문자를 삭제·차단·신고하지 않습니다.</string>
-    <string name="sms_warning_guardian">로봇 가디언이 의심 링크를 발견해 알려 드렸습니다.</string>
+    <string name="sms_warning_guardian">가디언 키리니가 의심 링크를 발견해 알려 드렸습니다.</string>
     <string name="guardian_settings_title">테마 설정</string>
     <string name="guardian_theme_section">테마 색상</string>
     <string name="guardian_theme_note">고르신 색상은 홈·로그·클리너·파일 화면 전체에 적용됩니다.</string>

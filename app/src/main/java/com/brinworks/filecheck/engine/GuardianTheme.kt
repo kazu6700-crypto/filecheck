@@ -16,7 +16,7 @@ enum class GuardianTheme(
     MINT(
         key = "mint",
         label = "기본 민트",
-        summary = "로봇 가디언의 민트빛 보호 화면입니다.",
+        summary = "가디언 키리니의 민트빛 보호 화면입니다.",
         isDark = false,
         swatchArgb = 0xFF0F9B63
     ),

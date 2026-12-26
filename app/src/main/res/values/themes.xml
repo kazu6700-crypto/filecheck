@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- V5 기본 테마: 기본 민트 (로봇 가디언 민트빛 보호 화면) -->
+    <!-- V5 기본 테마: 기본 민트 (가디언 키리니의 민트빛 보호 화면) -->
     <style name="Theme.FileCheck" parent="Theme.Material3.Light.NoActionBar">
         <item name="g_navy">#12302B</item>
         <item name="g_navy_dark">#0B211D</item>
