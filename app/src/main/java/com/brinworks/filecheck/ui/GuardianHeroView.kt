@@ -24,6 +24,7 @@ import com.brinworks.filecheck.R
 import com.brinworks.filecheck.engine.Guardian3dAssetSpec
 import com.brinworks.filecheck.engine.GuardianAnimSpec
 import com.brinworks.filecheck.engine.GuardianAnimState
+import com.brinworks.filecheck.engine.KiriniStage
 import kotlin.math.min
 
 /** 가디언 키리니의 눈 위치. 원본 그림 기준 0..1 정규화 좌표입니다. */
@@ -37,6 +38,14 @@ data class GuardianEye(val cx: Float, val cy: Float, val rx: Float, val ry: Floa
  */
 object GuardianKirinArt {
     val RES_ID = R.drawable.guardian_kirin_badge
+    /** V6.3: 성장 단계별 그림(베이비 → 청년기 → 어른). 단계 이름은 화면에 적지 않습니다. */
+    fun resFor(stage: KiriniStage): Int = when (stage) {
+        KiriniStage.BABY -> R.drawable.guardian_kirin_baby
+        KiriniStage.YOUTH -> R.drawable.guardian_kirin_youth
+        KiriniStage.ADULT -> R.drawable.guardian_kirin_badge
+    }
+    /** 눈 깜빡임 좌표(EYES)는 어른 키리니 그림 기준이라 다른 단계에서는 깜빡임을 그리지 않습니다. */
+    fun hasBlink(stage: KiriniStage): Boolean = stage == KiriniStage.ADULT
     /** 눈꺼풀 색 — 눈가의 밝은 털색(#F0EDF3). */
     val LID_COLOR = 0xFFF0EDF3.toInt()
     val EYES = listOf(
@@ -75,6 +84,7 @@ class GuardianHeroView @JvmOverloads constructor(
 
     private var loaded = false
     private var art: Bitmap? = null
+    private var stage: KiriniStage = KiriniStage.ADULT
 
     // 3D 프레임 시퀀스 (있을 때만)
     private var frames3d: List<Bitmap> = emptyList()
@@ -140,15 +150,34 @@ class GuardianHeroView @JvmOverloads constructor(
     fun bindArtwork() {
         if (loaded) return
         loaded = true
-        art = try {
-            BitmapFactory.decodeResource(resources, GuardianKirinArt.RES_ID)
-        } catch (_: Exception) {
-            null
-        }
+        art = decodeArt()
         resolve3d()
         if (stateStartedAt == 0L) stateStartedAt = SystemClock.uptimeMillis()
         invalidate()
     }
+
+    private fun decodeArt(): Bitmap? = try {
+        BitmapFactory.decodeResource(resources, GuardianKirinArt.resFor(stage))
+    } catch (_: Exception) {
+        null
+    }
+
+    /**
+     * V6.3: 성장 단계 그림을 바꿉니다(베이비 → 청년기 → 어른).
+     * 어른 단계에서만 3D 루프(assets/guardian3d/idle/loop.webp)와 눈 깜빡임을 그립니다.
+     */
+    fun setStage(newStage: KiriniStage) {
+        if (stage == newStage) return
+        stage = newStage
+        if (loaded) {
+            art = decodeArt()
+            resolve3d()
+        }
+        invalidate()
+    }
+
+    /** 지금 그리는 단계(테스트·표시용). */
+    val currentStage: KiriniStage get() = stage
 
     /** 상태를 바꿉니다. 같은 상태면 아무것도 하지 않습니다. */
     fun setState(state: GuardianAnimState) {
@@ -269,6 +298,14 @@ class GuardianHeroView @JvmOverloads constructor(
      * ① 프레임 시퀀스 → ② 한 파일짜리 애니메이션(loop.webp/loop.png, API 28+) → ③ 예비 연출(using3d = false).
      */
     private fun resolve3d() {
+        // 3D 루프(뮤린 제작 kirini-loop.webp)는 다 자란 어른 키리니 모습입니다. 다른 단계는 단계별 그림으로 그립니다.
+        if (stage != KiriniStage.ADULT) {
+            frames3d = emptyList()
+            meta3d = Guardian3dAssetSpec.Meta()
+            animatedLoop = null
+            using3d = false
+            return
+        }
         val loaded3d = load3dFor(animState)
             ?: if (animState != GuardianAnimState.IDLE) load3dFor(GuardianAnimState.IDLE) else null
         if (loaded3d != null) {
@@ -413,7 +450,9 @@ class GuardianHeroView @JvmOverloads constructor(
         canvas.drawBitmap(bmp, null, dst, bitmapPaint)
         if (!using3d) {
             val blink = GuardianAnimSpec.blink(t, animState)
-            if (blink > 0.02f) drawBlink(canvas, bmp.width.toFloat(), bmp.height.toFloat(), blink)
+            if (blink > 0.02f && GuardianKirinArt.hasBlink(stage)) {
+                drawBlink(canvas, bmp.width.toFloat(), bmp.height.toFloat(), blink)
+            }
         }
         canvas.restore()
 

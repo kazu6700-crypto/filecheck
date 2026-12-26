@@ -45,6 +45,16 @@ import com.brinworks.filecheck.engine.GuardianAnimState
 import com.brinworks.filecheck.engine.ActivityKind
 import com.brinworks.filecheck.engine.ActivityTimeline
 import com.brinworks.filecheck.engine.AiCandidate
+import com.brinworks.filecheck.engine.BackgroundWatch
+import com.brinworks.filecheck.engine.FlaggedItem
+import com.brinworks.filecheck.engine.GuardianOnboarding
+import com.brinworks.filecheck.engine.KiriniGrowth
+import com.brinworks.filecheck.engine.KiriniGrowthState
+import com.brinworks.filecheck.engine.KiriniStage
+import com.brinworks.filecheck.engine.LastScanCodec
+import com.brinworks.filecheck.engine.LastScanSummary
+import com.brinworks.filecheck.engine.OnboardingPermission
+import com.brinworks.filecheck.engine.ScanReward
 import com.brinworks.filecheck.engine.AppFinding
 import com.brinworks.filecheck.engine.AppJudge
 import com.brinworks.filecheck.engine.AppRecord
@@ -98,10 +108,13 @@ import com.brinworks.filecheck.engine.title
 import com.brinworks.filecheck.platform.AiAdvisor
 import com.brinworks.filecheck.platform.ApkFileInspector
 import com.brinworks.filecheck.platform.AppInventory
+import com.brinworks.filecheck.platform.BackgroundScan
 import com.brinworks.filecheck.platform.FileHashing
 import com.brinworks.filecheck.platform.GuardianHistoryStore
+import com.brinworks.filecheck.platform.KiriniPrefs
 import com.brinworks.filecheck.platform.LinkCheckService
 import com.brinworks.filecheck.platform.Notifications
+import com.brinworks.filecheck.platform.OnboardingPrefs
 import com.brinworks.filecheck.platform.PermissionStore
 import com.brinworks.filecheck.platform.PhishingRepository
 import com.brinworks.filecheck.platform.RealtimeWatchService
@@ -112,6 +125,7 @@ import com.brinworks.filecheck.platform.WatchPrefs
 import com.brinworks.filecheck.platform.WifiSecuritySource
 import com.brinworks.filecheck.ui.Anim
 import com.brinworks.filecheck.ui.GuardianHeroView
+import com.brinworks.filecheck.ui.GuardianKirinArt
 import com.brinworks.filecheck.ui.Labels as UiLabels
 import com.brinworks.filecheck.ui.ResultAdapter
 import com.brinworks.filecheck.ui.ScanTrendView
@@ -151,7 +165,7 @@ import kotlin.math.min
 
 class MainActivity : AppCompatActivity() {
 
-    private enum class Screen { DASHBOARD, CLEANER, FILES, LOG, PROGRESS, RESULT }
+    private enum class Screen { DASHBOARD, CLEANER, FILES, LOG, PROGRESS, RESULT, ONBOARDING }
     private enum class ScanMode { FULL, APP, APK, SMS, FOLDER }
     private enum class ResultFilter { THREAT, CAUTION, INFO, ALL }
 
@@ -188,6 +202,9 @@ class MainActivity : AppCompatActivity() {
     private var pendingSmsRecent = false
     private var suppressWatchToggle = false
     private var suppressFilter = false
+    private var onboardingBuilt = false
+    private var tvOnboardNotifState: TextView? = null
+    private var tvOnboardSmsState: TextView? = null
 
     // 라이브 진행 상태(IO 스레드에서 갱신, UI가 130ms 간격으로 모아서 반영)
     private val uiLock = Any()
@@ -300,6 +317,22 @@ class MainActivity : AppCompatActivity() {
     private lateinit var timelineBox: LinearLayout
     private lateinit var progressHero: GuardianHeroView
     private lateinit var tvProgressHeal: TextView
+    private lateinit var sectionOnboarding: View
+    private lateinit var onboardingBox: LinearLayout
+    private lateinit var tvKiriniLine: TextView
+    private lateinit var progressKirini: ProgressBar
+    private lateinit var btnLogBack: TextView
+    private lateinit var tvLastScanBody: TextView
+    private lateinit var switchHomeRealtime: MaterialSwitch
+    private lateinit var switchHomePeriodic: MaterialSwitch
+    private lateinit var switchPeriodicWatch: MaterialSwitch
+    private lateinit var tvHomeRealtimeStatus: TextView
+    private lateinit var tvHomePeriodicStatus: TextView
+    private lateinit var tvPeriodicStatus: TextView
+    private lateinit var tvHomeMeta: TextView
+    private lateinit var ivResultKirini: ImageView
+    private lateinit var tvFoodGrant: TextView
+    private lateinit var skippedBox: LinearLayout
     private var palette: ThemeColors? = null
     private var lastWifiAssessment: WifiAssessment? = null
     private var pendingSmsWarning: SmsWarning? = null
@@ -431,6 +464,28 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
+    // V6.3: 온보딩 화면의 알림·문자 권한 버튼 (다른 토글의 pending 플래그와 섞이지 않게 따로 둡니다)
+    private val onboardNotifLauncher =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { _ ->
+            refreshOnboardingStates()
+        }
+
+    private val onboardSmsLauncher =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { _ ->
+            refreshOnboardingStates()
+        }
+
+    // V6.3: 검사 결과에서 ‘문자 권한 주기’를 눌러 허용했으면 곧바로 전체 검사를 다시 시작합니다.
+    private val skippedSmsPermLauncher =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            if (granted) {
+                toast(getString(R.string.skipped_sms_granted_rerun))
+                startFullScan()
+            } else {
+                toast(getString(R.string.sms_no_permission))
+            }
+        }
+
     private val exportLauncher =
         registerForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
             onExportUri(uri)
@@ -471,25 +526,20 @@ class MainActivity : AppCompatActivity() {
             refreshWatchUi()
         }
         btnDashScan.setOnClickListener { startFullScan() }
-        btnCleanerShortcut.setOnClickListener { showScreen(Screen.CLEANER) }
+        heroCard.setOnClickListener { onKiriniTapped() }
+        btnCleanerShortcut.setOnClickListener { showCleanerPickIntro(viewCleaner = true) }
         btnSmsWatchShortcut.setOnClickListener { showSmsWatchDialog() }
+        btnLogBack.setOnClickListener {
+            showScreen(Screen.DASHBOARD)
+            refreshWatchUi()
+        }
         btnWifiCheck.setOnClickListener { runWifiCheck() }
         tabHome.setOnClickListener { showScreen(Screen.DASHBOARD) }
         tabCleaner.setOnClickListener { showScreen(Screen.CLEANER) }
         tabFiles.setOnClickListener { showScreen(Screen.FILES) }
         btnCleanerPick.setOnClickListener {
             if (cleanerBusy) return@setOnClickListener
-            try {
-                cleanerTreeLauncher.launch(
-                    Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).addFlags(
-                        Intent.FLAG_GRANT_READ_URI_PERMISSION or
-                            Intent.FLAG_GRANT_WRITE_URI_PERMISSION or
-                            Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION
-                    )
-                )
-            } catch (_: Exception) {
-                toast(getString(R.string.cleaner_pick_cancelled))
-            }
+            launchCleanerTreePicker()
         }
         btnCleanerDelete.setOnClickListener { confirmCleanerDelete() }
         btnCleanerSelectAll.setOnClickListener { toggleCleanerSelectAll() }
@@ -514,6 +564,9 @@ class MainActivity : AppCompatActivity() {
                 when (currentScreen) {
                     Screen.CLEANER, Screen.FILES, Screen.LOG, Screen.RESULT -> showScreen(Screen.DASHBOARD)
                     Screen.PROGRESS -> cancelScan()
+                    Screen.ONBOARDING -> {
+                        if (!OnboardingPrefs.isDone(this@MainActivity)) finishOnboarding(skipped = true) else showScreen(Screen.DASHBOARD)
+                    }
                     else -> {
                         isEnabled = false
                         onBackPressedDispatcher.onBackPressed()
@@ -527,8 +580,17 @@ class MainActivity : AppCompatActivity() {
         switchRealtime.setOnCheckedChangeListener { _, checked ->
             if (!suppressWatchToggle) onRealtimeToggled(checked)
         }
+        switchHomeRealtime.setOnCheckedChangeListener { _, checked ->
+            if (!suppressWatchToggle) onRealtimeToggled(checked)
+        }
         switchSmsWatch.setOnCheckedChangeListener { _, checked ->
             if (!suppressWatchToggle) onSmsToggled(checked)
+        }
+        switchHomePeriodic.setOnCheckedChangeListener { _, checked ->
+            if (!suppressWatchToggle) onPeriodicToggled(checked)
+        }
+        switchPeriodicWatch.setOnCheckedChangeListener { _, checked ->
+            if (!suppressWatchToggle) onPeriodicToggled(checked)
         }
         filterGroup.setOnCheckedStateChangeListener { _, checkedIds ->
             if (suppressFilter) return@setOnCheckedStateChangeListener
@@ -547,7 +609,9 @@ class MainActivity : AppCompatActivity() {
         dashCautions = WatchPrefs.lastScanCautions(this)
         lastScanAt = WatchPrefs.lastScanAt(this)
 
-        showScreen(Screen.DASHBOARD)
+        buildOnboarding()
+        // V6.3 첫 실행: 권한 온보딩을 먼저 보여 주고, 이미 마쳤으면 홈으로 바로 들어옵니다.
+        if (!OnboardingPrefs.isDone(this)) showScreen(Screen.ONBOARDING) else showScreen(Screen.DASHBOARD)
         refreshWatchUi()
         handleIntent(intent)
         loadSignature()
@@ -566,6 +630,7 @@ class MainActivity : AppCompatActivity() {
             pendingSmsSettings = false
             if (isNotificationListenerEnabled()) {
                 WatchPrefs.setSmsWatchEnabled(this, true)
+                toast(getString(R.string.watch_sms_enabled_toast))
             } else {
                 WatchPrefs.setSmsWatchEnabled(this, false)
                 toast(getString(R.string.watch_sms_denied))
@@ -582,8 +647,27 @@ class MainActivity : AppCompatActivity() {
             pendingUnusedRefresh = false
             runUnusedScan()
         }
+        // V6.3: 재부팅·강제 종료 뒤에도 ‘켜짐’ 표시와 실제 서비스가 어긋나지 않도록 동기화합니다.
+        syncBackgroundState()
         refreshWatchUi()
         if (currentScreen == Screen.DASHBOARD) refreshDashboard()
+    }
+
+    /** V6.3: 저장된 설정과 실제 백그라운드 서비스·예약 상태를 맞춥니다. */
+    private fun syncBackgroundState() {
+        try {
+            if (WatchPrefs.realtimeEnabled(this) && !RealtimeWatchService.isRunning) {
+                RealtimeWatchService.start(this)
+            }
+            if (WatchPrefs.periodicScanEnabled(this)) BackgroundScan.ensureScheduled(this)
+        } catch (_: Exception) {
+        }
+        scope.launch {
+            delay(500)
+            if (isFinishing || isDestroyed) return@launch
+            refreshWatchUi()
+            if (currentScreen == Screen.DASHBOARD) refreshDashboard()
+        }
     }
 
     override fun onDestroy() {
@@ -674,6 +758,23 @@ class MainActivity : AppCompatActivity() {
         timelineBox = findViewById(R.id.timelineBox)
         progressHero = findViewById(R.id.progressHero)
         tvProgressHeal = findViewById(R.id.tvProgressHeal)
+        // V6.3
+        sectionOnboarding = findViewById(R.id.sectionOnboarding)
+        onboardingBox = findViewById(R.id.onboardingBox)
+        tvKiriniLine = findViewById(R.id.tvKiriniLine)
+        progressKirini = findViewById(R.id.progressKirini)
+        btnLogBack = findViewById(R.id.btnLogBack)
+        tvLastScanBody = findViewById(R.id.tvLastScanBody)
+        switchHomeRealtime = findViewById(R.id.switchHomeRealtime)
+        switchHomePeriodic = findViewById(R.id.switchHomePeriodic)
+        switchPeriodicWatch = findViewById(R.id.switchPeriodicWatch)
+        tvHomeRealtimeStatus = findViewById(R.id.tvHomeRealtimeStatus)
+        tvHomePeriodicStatus = findViewById(R.id.tvHomePeriodicStatus)
+        tvPeriodicStatus = findViewById(R.id.tvPeriodicStatus)
+        tvHomeMeta = findViewById(R.id.tvHomeMeta)
+        ivResultKirini = findViewById(R.id.ivResultKirini)
+        tvFoodGrant = findViewById(R.id.tvFoodGrant)
+        skippedBox = findViewById(R.id.skippedBox)
         tabHome = findViewById(R.id.tabHome)
         tabCleaner = findViewById(R.id.tabCleaner)
         tabFiles = findViewById(R.id.tabFiles)
@@ -712,7 +813,8 @@ class MainActivity : AppCompatActivity() {
         sectionLog.visibility = if (screen == Screen.LOG) View.VISIBLE else View.GONE
         sectionProgress.visibility = if (screen == Screen.PROGRESS) View.VISIBLE else View.GONE
         sectionResult.visibility = if (screen == Screen.RESULT) View.VISIBLE else View.GONE
-        bottomNav.visibility = if (screen == Screen.PROGRESS) View.GONE else View.VISIBLE
+        sectionOnboarding.visibility = if (screen == Screen.ONBOARDING) View.VISIBLE else View.GONE
+        bottomNav.visibility = if (screen == Screen.PROGRESS || screen == Screen.ONBOARDING) View.GONE else View.VISIBLE
         if (screen != Screen.PROGRESS) {
             uiTickerJob?.cancel()
             uiTickerJob = null
@@ -721,6 +823,7 @@ class MainActivity : AppCompatActivity() {
         highlightTab(screen)
         if (screen == Screen.DASHBOARD) refreshDashboard()
         if (screen == Screen.LOG) refreshLogScreen()
+        if (screen == Screen.ONBOARDING) refreshOnboardingStates()
     }
 
     private fun highlightTab(screen: Screen) {
@@ -744,24 +847,83 @@ class MainActivity : AppCompatActivity() {
         refreshWifiState(manual = false)
         updateGuardianHero()
         updateDashStatus()
+        updateKiriniHome()
+        updateHomeWatchUi()
+        updateHomeMeta()
         if (pendingCelebrate) {
             pendingCelebrate = false
             ivHero.playDone(GuardianAnimState.IDLE)
         }
     }
 
-    /** 「로그 보기」 화면: 검사 기록 · 7일 차트 · 상세 설정 · 진단 정보. */
+    /** 「로그 보기」 화면: 마지막 검사 · 검사 기록 · 7일 차트 · 상세 설정 · 진단 정보. */
     private fun refreshLogScreen() {
         refreshWifiState(manual = false)
         updateStorageGauge()
         updateMedalCard()
         updateTrendCard()
         renderTimeline()
+        updateLastScanCard()
     }
 
     private fun updateGuardianHero() {
+        ivHero.setStage(KiriniPrefs.load(this).stage)
         ivHero.bindArtwork()
         ivHero.setAccent(pal().accent, pal().accentSoft)
+    }
+
+    /** V6.3: 홈의 키리니 단계 그림 · 성장 중 · 보유 먹이 수 · 숫자 없는 성장 막대. */
+    private fun updateKiriniHome() {
+        val st = KiriniPrefs.load(this)
+        ivHero.setStage(st.stage)
+        ivHero.bindArtwork()
+        tvKiriniLine.text = KiriniGrowth.homeLine(st)
+        progressKirini.progress = (KiriniGrowth.progressFraction(st) * 1000f).toInt().coerceIn(0, 1000)
+    }
+
+    private fun updateHomeWatchUi() {
+        suppressWatchToggle = true
+        val rtEnabled = WatchPrefs.realtimeEnabled(this)
+        switchHomeRealtime.isChecked = rtEnabled
+        tvHomeRealtimeStatus.text = BackgroundWatch.realtimeLine(rtEnabled, RealtimeWatchService.isRunning)
+        val pEnabled = WatchPrefs.periodicScanEnabled(this)
+        switchHomePeriodic.isChecked = pEnabled
+        tvHomePeriodicStatus.text = BackgroundWatch.periodicLine(pEnabled, WatchPrefs.periodicLastRunAt(this))
+        suppressWatchToggle = false
+    }
+
+    /** V6.3: 마지막 검사 시각과 안전하게 지킨 기간(일). */
+    private fun updateHomeMeta() {
+        val history = GuardianHistoryStore.load(this)
+        val lastLabel = if (lastScanAt > 0L) formatDateTime(lastScanAt) else "-"
+        val days = KiriniGrowth.safeDays(history.firstScanAtMillis, System.currentTimeMillis())
+        tvHomeMeta.text = GuardianMessages.homeMeta(lastLabel, days)
+    }
+
+    /** V6.3: ‘활동 · 로그’의 마지막 검사 카드 — 건수만이 아니라 어떤 항목이었는지 보여 줍니다. */
+    private fun updateLastScanCard() {
+        val summary = LastScanCodec.decode(OnboardingPrefs.lastResultJson(this))
+        if (summary == null) {
+            tvLastScanBody.text = getString(R.string.last_scan_empty)
+            return
+        }
+        val sb = StringBuilder()
+        sb.append(formatDateTime(summary.atMillis)).append(" · ").append(summary.headline).append("\n")
+        sb.append(summary.countsLine())
+        if (summary.steps.isNotEmpty()) {
+            sb.append("\n")
+            for (s in summary.steps) sb.append("· ").append(s).append("\n")
+        }
+        if (summary.flagged.isNotEmpty()) {
+            sb.append("\n")
+            for (f in summary.flagged) {
+                val tag = if (f.threat) "확인된 위협" else "주의"
+                sb.append("· [").append(tag).append("] ").append(f.title).append(" — ").append(f.verdict).append("\n")
+            }
+        } else {
+            sb.append("\n확인된 위협·주의 항목이 없습니다.")
+        }
+        tvLastScanBody.text = sb.toString().trimEnd()
     }
 
     /** 기기에서 읽은 실제 Wi-Fi 연결 정보로 점검 결과를 갱신합니다. VPN 보호를 주장하지 않습니다. */
@@ -938,6 +1100,7 @@ class MainActivity : AppCompatActivity() {
     private fun startHealAnimation() {
         healFound = false
         tvProgressHeal.text = GuardianMessages.HEAL_SCANNING
+        progressHero.setStage(KiriniPrefs.load(this).stage)
         progressHero.bindArtwork()
         progressHero.setAccent(pal().accent, pal().accentSoft)
         progressHero.setState(GuardianAnimState.SCANNING)
@@ -1102,10 +1265,21 @@ class MainActivity : AppCompatActivity() {
         NotificationManagerCompat.getEnabledListenerPackages(this).contains(packageName)
 
     private fun refreshWatchUi() {
+        // V6.3: 실시간 감시 24시간 유지 먹이(24시간을 채우면 먹이 1개, 감시를 끄면 타이머 초기화).
+        tickWatchGrant()
         suppressWatchToggle = true
         val rt = WatchPrefs.realtimeEnabled(this)
+        val running = RealtimeWatchService.isRunning
         switchRealtime.isChecked = rt
-        tvRealtimeStatus.text = getString(if (rt) R.string.watch_realtime_on else R.string.watch_realtime_off)
+        switchHomeRealtime.isChecked = rt
+        tvRealtimeStatus.text = BackgroundWatch.realtimeLine(rt, running)
+        tvHomeRealtimeStatus.text = BackgroundWatch.realtimeLine(rt, running)
+
+        val p = WatchPrefs.periodicScanEnabled(this)
+        switchPeriodicWatch.isChecked = p
+        switchHomePeriodic.isChecked = p
+        tvPeriodicStatus.text = getString(if (p) R.string.watch_periodic_on else R.string.watch_periodic_off)
+        tvHomePeriodicStatus.text = BackgroundWatch.periodicLine(p, WatchPrefs.periodicLastRunAt(this))
 
         val smsOn = WatchPrefs.smsWatchEnabled(this) && isNotificationListenerEnabled()
         switchSmsWatch.isChecked = smsOn
@@ -1122,6 +1296,26 @@ class MainActivity : AppCompatActivity() {
         suppressWatchToggle = false
     }
 
+    /** V6.3: 실시간 감시가 실제로 돌고 있을 때만 24시간 타이머를 진행합니다. */
+    private fun tickWatchGrant() {
+        val cur = KiriniPrefs.load(this)
+        val active = WatchPrefs.realtimeEnabled(this) && RealtimeWatchService.isRunning
+        val g = KiriniGrowth.tickWatch(cur, active, System.currentTimeMillis())
+        if (g.state != cur) {
+            KiriniPrefs.save(this, g.state)
+            if (g.granted) toast(g.message)
+            if (::tvKiriniLine.isInitialized) updateKiriniHome()
+        }
+    }
+
+    private fun onPeriodicToggled(checked: Boolean) {
+        BackgroundScan.setEnabled(this, checked)
+        if (checked && !Notifications.canPost(this)) {
+            toast(getString(R.string.watch_periodic_no_notif))
+        }
+        refreshWatchUi()
+    }
+
     private fun onRealtimeToggled(checked: Boolean) {
         if (checked) {
             if (!Notifications.canPost(this)) {
@@ -1133,6 +1327,13 @@ class MainActivity : AppCompatActivity() {
             WatchPrefs.setRealtimeEnabled(this, true)
             RealtimeWatchService.start(this)
             refreshWatchUi()
+            // 서비스가 실제로 뜬 뒤 상태 표시와 24시간 타이머를 맞춥니다.
+            scope.launch {
+                delay(600)
+                if (isFinishing || isDestroyed) return@launch
+                refreshWatchUi()
+                if (currentScreen == Screen.DASHBOARD) refreshDashboard()
+            }
         } else {
             RealtimeWatchService.stop(this)
             refreshWatchUi()
@@ -1159,15 +1360,23 @@ class MainActivity : AppCompatActivity() {
             WatchPrefs.setSmsWatchEnabled(this, true)
             refreshWatchUi()
         } else {
-            pendingSmsSettings = true
             WatchPrefs.setSmsWatchEnabled(this, false)
             refreshWatchUi()
-            try {
-                startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
-            } catch (_: Exception) {
-                pendingSmsSettings = false
-                toast("알림 접근 설정을 열지 못했습니다.")
-            }
+            // V6.3: 설정 화면으로 바로 튕기지 않고, 왜 필요한지 한 줄 설명을 먼저 보여 드립니다.
+            AlertDialog.Builder(this)
+                .setTitle(R.string.sms_need_access_title)
+                .setMessage(R.string.sms_need_access_msg)
+                .setPositiveButton(R.string.sms_need_access_open) { _, _ ->
+                    pendingSmsSettings = true
+                    try {
+                        startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+                    } catch (_: Exception) {
+                        pendingSmsSettings = false
+                        toast("알림 접근 설정을 열지 못했습니다.")
+                    }
+                }
+                .setNegativeButton(R.string.dialog_close, null)
+                .show()
         }
     }
 
@@ -1499,7 +1708,7 @@ class MainActivity : AppCompatActivity() {
                 list.add(StepOutcome(StepKind.APK, executed = false, skippedNote = getString(R.string.step_skipped_cancelled)))
             }
 
-            // 3) 문자 검사 — 권한이 없으면 건너뛴다.
+            // 3) 문자 감시 — 권한이 없으면 건너뛴다.
             if (!cancel.isCancelled) {
                 setStepHeader(3, 3, StepKind.LINK.title)
                 if (hasReadSms()) {
@@ -2349,7 +2558,7 @@ class MainActivity : AppCompatActivity() {
             contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
         } catch (_: Exception) {
         }
-        val isSingle = currentScreen == Screen.LOG || currentScreen == Screen.FILES
+        val isSingle = currentScreen == Screen.LOG || currentScreen == Screen.FILES || currentScreen == Screen.RESULT
         if (isSingle) {
             WatchPrefs.setLastApkUri(this, uri.toString())
             lastScanMode = ScanMode.APK
@@ -2446,12 +2655,12 @@ class MainActivity : AppCompatActivity() {
         )
     }
 
-    // ---------- 문자 검사 ----------
+    // ---------- 문자 감시 ----------
 
     private fun hasReadSms(): Boolean =
         ContextCompat.checkSelfPermission(this, Manifest.permission.READ_SMS) == PackageManager.PERMISSION_GRANTED
 
-    /** 홈의 「문자 감시」 보조 버튼: 현재 상태를 보여 주고 켜기/끄기 · 문자 검사를 고르게 합니다. */
+    /** 홈의 「문자 감시」 보조 버튼: 현재 상태를 보여 주고 켜기/끄기 · 문자 감시를 고르게 합니다. */
     private fun showSmsWatchDialog() {
         val smsOn = WatchPrefs.smsWatchEnabled(this) && isNotificationListenerEnabled()
         val message = getString(if (smsOn) R.string.sms_watch_dialog_on else R.string.sms_watch_dialog_off)
@@ -2798,6 +3007,17 @@ class MainActivity : AppCompatActivity() {
         tvSummaryNums.text = "확인된 위협 $totalThreats\n주의 $totalCautions\n참고 $infoCount\n전체 ${allItems.size}개"
         tvPartialNote.visibility = if (incompleteAny) View.VISIBLE else View.GONE
 
+        // V6.3: 마지막 검사 요약을 기기에 저장해 ‘로그 보기’에서 다시 보여 줍니다(건수 + 어떤 항목이었는지).
+        OnboardingPrefs.setLastResultJson(
+            this,
+            LastScanCodec.encode(LastScanSummary.from(lastScanAt, list, allItems, cancelled))
+        )
+        // V6.3: 키리니 먹이 지급(전체 3개 · 부분 1개, 각 하루 1회) + 깨끗한 검사 가챠(약 10% 황금 먹이)
+        applyFoodReward(list, totalThreats, cancelled)
+        ivResultKirini.setImageResource(GuardianKirinArt.resFor(KiriniPrefs.load(this).stage))
+        // V6.3: 건너뛴 단계가 있으면 결과에서 바로 권한 주기 · APK 고르기로 이어집니다.
+        buildSkippedActions(list, cancelled)
+
         buildStepChips()
         updateIncreaseLine()
         updateFilterChips()
@@ -2832,6 +3052,91 @@ class MainActivity : AppCompatActivity() {
 
     private fun stepItems(kind: StepKind?): List<ResultItem> =
         outcomes.firstOrNull { it.kind == kind }?.items ?: emptyList()
+
+    /** V6.3: 검사 완료 먹이 지급과 가챠. 결과 화면 아래 한 줄로만 보여 줍니다(확률·수치 비노출). */
+    private fun applyFoodReward(list: List<StepOutcome>, threats: Int, cancelled: Boolean) {
+        val executed = list.count { it.executed }
+        if (cancelled || executed <= 0) {
+            tvFoodGrant.visibility = View.GONE
+            tvFoodGrant.text = ""
+            return
+        }
+        val cur = KiriniPrefs.load(this)
+        val roll = kotlin.random.Random.nextFloat()
+        val pair = KiriniGrowth.grantForScan(
+            state = cur,
+            isFullScan = lastScanMode == ScanMode.FULL,
+            executedSteps = executed,
+            threats = threats,
+            cancelled = cancelled,
+            todayEpochDay = ScanTrendAggregator.epochDayOf(System.currentTimeMillis()),
+            roll = roll
+        )
+        val next = pair.first
+        val reward: ScanReward = pair.second
+        if (reward.granted) KiriniPrefs.save(this, next)
+        if (reward.message.isBlank()) {
+            tvFoodGrant.visibility = View.GONE
+            tvFoodGrant.text = ""
+        } else {
+            tvFoodGrant.visibility = View.VISIBLE
+            tvFoodGrant.text = reward.message
+            Anim.fadeInUp(tvFoodGrant, 60, 6f, 240)
+        }
+        if (::tvKiriniLine.isInitialized) updateKiriniHome()
+    }
+
+    /** V6.3: 건너뛴 단계에 ‘APK 고르기’ · ‘문자 권한 주기’ 바로가기 버튼을 붙입니다. */
+    private fun buildSkippedActions(list: List<StepOutcome>, cancelled: Boolean) {
+        skippedBox.removeAllViews()
+        if (cancelled) {
+            skippedBox.visibility = View.GONE
+            return
+        }
+        var shown = false
+        for (o in list) {
+            if (o.executed) continue
+            val note = o.skippedNote ?: continue
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(0, dp(2), 0, dp(2))
+            }
+            val tv = TextView(this).apply {
+                text = "${o.kind.title}: $note"
+                textSize = 12f
+                setTextColor(pal().muted)
+                setLineSpacing(0f, 1.15f)
+            }
+            row.addView(tv, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            val action: (() -> Unit)? = when {
+                o.kind == StepKind.APK -> ({ lastScanMode = ScanMode.APK; apkPicker.launch(arrayOf("*/*")) })
+                o.kind == StepKind.LINK && !hasReadSms() -> ({ askReadSmsFromResult() })
+                else -> null
+            }
+            if (action != null) {
+                val label = if (o.kind == StepKind.APK) getString(R.string.skipped_apk_action) else getString(R.string.skipped_sms_action)
+                val b = smallOutlineButton(label) { action() }
+                val lp = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(40))
+                lp.marginStart = dp(8)
+                row.addView(b, lp)
+                shown = true
+                skippedBox.addView(row)
+            }
+        }
+        skippedBox.visibility = if (shown) View.VISIBLE else View.GONE
+    }
+
+    private fun askReadSmsFromResult() {
+        AlertDialog.Builder(this)
+            .setTitle(R.string.skipped_sms_rationale_title)
+            .setMessage(R.string.read_sms_rationale)
+            .setPositiveButton(GuardianOnboarding.ALLOW) { _, _ ->
+                skippedSmsPermLauncher.launch(Manifest.permission.READ_SMS)
+            }
+            .setNegativeButton(R.string.dialog_close, null)
+            .show()
+    }
 
     private fun updateHero(animate: Boolean) {
         val outcome = outcomes.firstOrNull { it.kind == selectedStep }
@@ -3064,7 +3369,7 @@ class MainActivity : AppCompatActivity() {
         }
         val ai = aiAdvisor
         sb.append("AI 추정: ${if (ai?.isConfigured() == true) ai.providerLabel(ai.provider) + " · 모델 " + ai.model else "사용 안 함"}\n")
-        sb.append("실시간 감시: ${if (WatchPrefs.realtimeEnabled(this)) "켜짐" else "꺼짐"} · 문자 링크 감시: ${if (WatchPrefs.smsWatchEnabled(this) && isNotificationListenerEnabled()) "켜짐" else "꺼짐"}\n")
+        sb.append("실시간 감시: ${if (WatchPrefs.realtimeEnabled(this)) "켜짐" else "꺼짐"} · 문자 감시: ${if (WatchPrefs.smsWatchEnabled(this) && isNotificationListenerEnabled()) "켜짐" else "꺼짐"}\n")
         sb.append("목록만 받아오며 파일 내용·해시·경로·문자 본문은 외부로 보내지 않습니다.\n")
         sb.append("해시 목록에 없는 앱은 ‘위험’으로 단정하지 않습니다. 확정은 알려진 악성코드 해시와 일치할 때만입니다.")
 
@@ -3080,6 +3385,7 @@ class MainActivity : AppCompatActivity() {
         }
         ll.addView(msg)
         ll.addView(settingsButton(getString(R.string.settings_btn_guardian)) { showGuardianSettingsDialog() })
+        ll.addView(settingsButton(getString(R.string.settings_btn_permissions)) { showScreen(Screen.ONBOARDING) })
         ll.addView(settingsButton(getString(R.string.settings_btn_ai)) { showAiSettingsDialog() })
         ll.addView(settingsButton(getString(R.string.settings_btn_sig_refresh)) { refreshSignature(auto = false) })
         ll.addView(settingsButton(getString(R.string.settings_btn_phishing_refresh)) { refreshPhishing() })
@@ -3249,7 +3555,7 @@ class MainActivity : AppCompatActivity() {
         val info = TextView(this).apply {
             text = "AI 추정은 두 곳에만 씁니다.\n" +
                 "· 어플 검사: 접근성 서비스 사용 중인 앱의 메타데이터(패키지명·설치 경로 이름·요청 권한·최초 설치일)\n" +
-                "· 문자 검사: 링크의 호스트와 경로만(쿼리스트링·발신번호·문자 본문 제외)\n" +
+                "· 문자 감시: 링크의 호스트와 경로만(쿼리스트링·발신번호·문자 본문 제외)\n" +
                 "파일 내용·문자 본문·파일 경로는 보내지 않습니다. AI 판정은 항상 추정이며 단정이 아닙니다.\n\n" +
                 "무료 한도가 있는 API 키를 직접 발급받아 넣어 주세요. 유료 가입은 하지 마세요. 키는 이 기기에만 저장되며 GitHub나 브린웍스로 보내지 않습니다. 비워 두면 AI 추정 없이 규칙 판정만 합니다."
             textSize = 12f
@@ -3293,6 +3599,238 @@ class MainActivity : AppCompatActivity() {
             }
             .setNegativeButton("취소", null)
             .show()
+    }
+
+    // ---------- V6.3 가디언 키리니 키우기 · 키리니 방 ----------
+
+    /** 홈의 키리니를 누르면 반짝·바운스 반응과 안심 한 줄을 보여 주고 키리니 방을 엽니다. */
+    private fun onKiriniTapped() {
+        val line = KiriniGrowth.reassureLine((System.currentTimeMillis() / 1000L).toInt())
+        tvSpeechBubble.text = line
+        ivHero.playDone(GuardianAnimState.IDLE)
+        heroCard.postDelayed({
+            if (!isFinishing && !isDestroyed) showKiriniRoom()
+        }, 380)
+    }
+
+    /** 키리니 방: 현재 단계 그림 · “성장 중” · 숫자 없는 성장 막대 · 보유 먹이 · 먹이 주기. */
+    private fun showKiriniRoom() {
+        val c = pal()
+        val ll = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(10), dp(20), 0)
+        }
+        val iv = ImageView(this).apply {
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            contentDescription = getString(R.string.kirini_room_desc)
+        }
+        ll.addView(iv, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(150)))
+
+        val tvStage = TextView(this).apply {
+            text = getString(R.string.kirini_room_heading)
+            textSize = 15f
+            setTextColor(c.accentDeep)
+            setTypeface(typeface, android.graphics.Typeface.BOLD)
+            gravity = Gravity.CENTER_HORIZONTAL
+        }
+        ll.addView(tvStage, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(6) })
+
+        val bar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+            max = 1000
+            progressDrawable = ContextCompat.getDrawable(this@MainActivity, R.drawable.progress_bar)
+        }
+        ll.addView(bar, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(8)).apply { topMargin = dp(8) })
+
+        val tvFood = TextView(this).apply {
+            textSize = 13f
+            setTextColor(c.navy)
+            setTypeface(typeface, android.graphics.Typeface.BOLD)
+            gravity = Gravity.CENTER_HORIZONTAL
+        }
+        ll.addView(tvFood, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8) })
+
+        val tvGoldenNote = TextView(this).apply {
+            text = getString(R.string.kirini_room_golden_note)
+            textSize = 11f
+            setTextColor(c.accentDeep)
+            gravity = Gravity.CENTER_HORIZONTAL
+            setLineSpacing(0f, 1.15f)
+        }
+        ll.addView(tvGoldenNote, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(4) })
+
+        val tvMsg = TextView(this).apply {
+            text = getString(R.string.kirini_room_hint)
+            textSize = 12f
+            setTextColor(c.muted)
+            gravity = Gravity.CENTER_HORIZONTAL
+            setLineSpacing(0f, 1.2f)
+        }
+        ll.addView(tvMsg, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8) })
+
+        val dialog = AlertDialog.Builder(this)
+            .setTitle(R.string.kirini_room_title)
+            .setView(ll)
+            .setPositiveButton(R.string.kirini_feed_normal, null)
+            .setNeutralButton(R.string.kirini_feed_golden, null)
+            .setNegativeButton(R.string.dialog_close, null)
+            .create()
+
+        fun render() {
+            val st = KiriniPrefs.load(this)
+            iv.setImageResource(GuardianKirinArt.resFor(st.stage))
+            bar.progress = (KiriniGrowth.progressFraction(st) * 1000f).toInt().coerceIn(0, 1000)
+            tvFood.text = KiriniGrowth.foodLine(st)
+            tvGoldenNote.visibility = if (st.goldenFood > 0) View.VISIBLE else View.GONE
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE)?.isEnabled = KiriniGrowth.canFeed(st)
+            dialog.getButton(AlertDialog.BUTTON_NEUTRAL)?.visibility = if (KiriniGrowth.canFeedGolden(st)) View.VISIBLE else View.GONE
+            if (::tvKiriniLine.isInitialized) updateKiriniHome()
+        }
+
+        fun feed(golden: Boolean) {
+            val out = KiriniGrowth.feed(KiriniPrefs.load(this), golden)
+            KiriniPrefs.save(this, out.state)
+            tvMsg.text = out.message
+            render()
+            if (out.fed) {
+                ivHero.playDone(GuardianAnimState.IDLE)
+                Anim.popIn(iv)
+            }
+        }
+
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE)?.setOnClickListener { feed(false) }
+            dialog.getButton(AlertDialog.BUTTON_NEUTRAL)?.setOnClickListener { feed(true) }
+            render()
+        }
+        dialog.show()
+    }
+
+    // ---------- V6.3 정리 · 첫 실행 온보딩 ----------
+
+    private fun launchCleanerTreePicker() {
+        try {
+            cleanerTreeLauncher.launch(
+                Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).addFlags(
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                        Intent.FLAG_GRANT_WRITE_URI_PERMISSION or
+                        Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION
+                )
+            )
+        } catch (_: Exception) {
+            toast(getString(R.string.cleaner_pick_cancelled))
+        }
+    }
+
+    /** 정리 폴더 선택기로 바로 넘기지 않고, 무엇을 고르는지 먼저 짧게 설명합니다. */
+    private fun showCleanerPickIntro(viewCleaner: Boolean) {
+        val b = AlertDialog.Builder(this)
+            .setTitle(R.string.cleaner_pick_intro_title)
+            .setMessage(R.string.cleaner_pick_intro_msg)
+            .setPositiveButton(R.string.cleaner_pick_intro_btn) { _, _ ->
+                if (viewCleaner) showScreen(Screen.CLEANER)
+                if (!cleanerBusy) launchCleanerTreePicker()
+            }
+            .setNeutralButton(R.string.cleaner_pick_intro_view) { _, _ ->
+                showScreen(Screen.CLEANER)
+            }
+            .setNegativeButton(R.string.dialog_close, null)
+        if (!viewCleaner) b.setNeutralButton(R.string.dialog_close, null)
+        b.show()
+    }
+
+    /** V6.3 첫 실행 권한 온보딩 화면을 GuardianOnboarding 카드로 채웁니다. */
+    private fun buildOnboarding() {
+        if (onboardingBuilt) return
+        onboardingBuilt = true
+        val c = pal()
+        onboardingBox.removeAllViews()
+
+        fun label(text: String, size: Float, color: Int, bold: Boolean = false, top: Int = 0): TextView =
+            TextView(this).apply {
+                this.text = text
+                textSize = size
+                setTextColor(color)
+                if (bold) setTypeface(typeface, android.graphics.Typeface.BOLD)
+                setLineSpacing(0f, 1.25f)
+                if (top > 0) setPadding(0, dp(top), 0, 0)
+            }
+
+        onboardingBox.addView(label(getString(R.string.onboarding_location), 11f, c.accentDeep, bold = true))
+        onboardingBox.addView(label(getString(R.string.onboarding_title), 22f, c.navy, bold = true, top = 4))
+        onboardingBox.addView(label(getString(R.string.onboarding_intro), 13f, c.muted, top = 6))
+
+        for (card in GuardianOnboarding.cards) {
+            val cardView = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                background = ContextCompat.getDrawable(this@MainActivity, R.drawable.bg_card)
+                setPadding(dp(14), dp(12), dp(14), dp(12))
+            }
+            cardView.addView(label(card.title, 15f, c.navy, bold = true))
+            cardView.addView(label(card.body, 12.5f, c.muted, top = 4))
+            val perm = card.permission
+            if (perm != null) {
+                val state = TextView(this).apply {
+                    textSize = 12f
+                    setTextColor(c.accentDeep)
+                    setPadding(0, dp(6), 0, 0)
+                }
+                cardView.addView(state)
+                if (perm == OnboardingPermission.POST_NOTIFICATIONS) tvOnboardNotifState = state else tvOnboardSmsState = state
+                val action = MaterialButton(this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
+                    text = card.actionLabel ?: GuardianOnboarding.ALLOW
+                    textSize = 13f
+                    isAllCaps = false
+                    cornerRadius = dp(12)
+                    setTextColor(c.navy)
+                    setOnClickListener {
+                        if (perm == OnboardingPermission.POST_NOTIFICATIONS) {
+                            onboardNotifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        } else {
+                            onboardSmsLauncher.launch(Manifest.permission.READ_SMS)
+                        }
+                    }
+                }
+                cardView.addView(action, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(44)).apply { topMargin = dp(8) })
+            } else {
+                cardView.addView(label(getString(R.string.onboarding_noperm), 12f, c.accentDeep, bold = true, top = 6))
+            }
+            onboardingBox.addView(cardView, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(10) })
+        }
+
+        val start = MaterialButton(this).apply {
+            text = getString(R.string.onboarding_start)
+            isAllCaps = false
+            textSize = 15f
+            setTextColor(c.onAccent)
+            backgroundTintList = ColorStateList.valueOf(c.accent)
+            cornerRadius = dp(16)
+            setOnClickListener { finishOnboarding(skipped = false) }
+        }
+        onboardingBox.addView(start, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(52)).apply { topMargin = dp(16) })
+
+        val skip = MaterialButton(this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
+            text = getString(R.string.onboarding_skip)
+            isAllCaps = false
+            textSize = 14f
+            setTextColor(c.navy)
+            cornerRadius = dp(16)
+            setOnClickListener { finishOnboarding(skipped = true) }
+        }
+        onboardingBox.addView(skip, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(48)).apply { topMargin = dp(8) })
+    }
+
+    private fun refreshOnboardingStates() {
+        tvOnboardNotifState?.text = GuardianOnboarding.stateLine(OnboardingPermission.POST_NOTIFICATIONS, Notifications.canPost(this))
+        tvOnboardSmsState?.text = GuardianOnboarding.stateLine(OnboardingPermission.READ_SMS, hasReadSms())
+    }
+
+    /** 온보딩을 마치거나 ‘나중에 설정하기’를 누르면 플래그를 저장하고 홈으로 넘어갑니다. */
+    private fun finishOnboarding(skipped: Boolean) {
+        val firstTime = !OnboardingPrefs.isDone(this)
+        OnboardingPrefs.setDone(this, true)
+        if (skipped && firstTime) toast(getString(R.string.onboarding_skip_toast))
+        showScreen(Screen.DASHBOARD)
+        refreshWatchUi()
     }
 
     // ---------- 도우미 ----------

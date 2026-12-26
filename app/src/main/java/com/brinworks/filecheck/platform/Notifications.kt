@@ -20,10 +20,12 @@ object Notifications {
     const val CHANNEL_STATUS = "watch_status"
     const val CHANNEL_APP_ALERT = "watch_alert"
     const val CHANNEL_LINK_ALERT = "link_alert"
+    const val CHANNEL_SCAN_RESULT = "scan_result"
 
     const val NOTIF_ID_STATUS = 1001
     const val NOTIF_ID_APP_ALERT = 2001
     const val NOTIF_ID_LINK_ALERT = 3001
+    const val NOTIF_ID_SCAN_RESULT = 2002
 
     const val EXTRA_OPEN_LINK_VERDICT = "open_link_verdict"
     const val EXTRA_LINK_HOST = "link_host"
@@ -53,9 +55,15 @@ object Notifications {
         ).apply {
             description = "문자에 있는 링크가 위험할 수 있을 때 알립니다."
         }
+        val scanResult = NotificationChannel(
+            CHANNEL_SCAN_RESULT, "주기 검사 결과", NotificationManager.IMPORTANCE_DEFAULT
+        ).apply {
+            description = "하루 한 번 백그라운드 주기 검사에서 확인할 항목이 있을 때 알립니다."
+        }
         nm.createNotificationChannel(status)
         nm.createNotificationChannel(appAlert)
         nm.createNotificationChannel(linkAlert)
+        nm.createNotificationChannel(scanResult)
     }
 
     fun canPost(context: Context): Boolean {
@@ -118,6 +126,26 @@ object Notifications {
             .build()
         try {
             NotificationManagerCompat.from(context).notify(NOTIF_ID_APP_ALERT, n)
+        } catch (_: SecurityException) {
+        }
+    }
+
+    /** V6.3 주기 백그라운드 검사에서 확인할 항목이 있을 때 담백한 한 줄. */
+    fun postScanResult(context: Context, threats: Int, cautions: Int) {
+        if (!canPost(context)) return
+        ensureChannels(context)
+        val line = com.brinworks.filecheck.engine.BackgroundWatch.periodicResultSummary(threats, cautions)
+        val n = NotificationCompat.Builder(context, CHANNEL_SCAN_RESULT)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(context.getString(R.string.app_name) + " · 주기 검사")
+            .setContentText(line)
+            .setStyle(NotificationCompat.BigTextStyle().bigText("주기 검사에서 확인한 결과입니다. $line · 앱을 열어 ‘로그 보기’에서 확인하시면 됩니다."))
+            .setContentIntent(openAppIntent(context))
+            .setAutoCancel(true)
+            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+            .build()
+        try {
+            NotificationManagerCompat.from(context).notify(NOTIF_ID_SCAN_RESULT, n)
         } catch (_: SecurityException) {
         }
     }

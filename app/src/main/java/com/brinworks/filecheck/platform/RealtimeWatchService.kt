@@ -42,16 +42,21 @@ class RealtimeWatchService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_STOP) {
             WatchPrefs.setRealtimeEnabled(this, false)
+            isRunning = false
             stopForeground(STOP_FOREGROUND_REMOVE)
             stopSelf()
             return START_NOT_STICKY
         }
         startAsForeground()
         if (!WatchPrefs.realtimeEnabled(this)) {
+            isRunning = false
             stopForeground(STOP_FOREGROUND_REMOVE)
             stopSelf()
             return START_NOT_STICKY
         }
+        // V6.3: 실제로 포그라운드 서비스가 떠 있는 상태를 기록해 화면 표시와 어긋나지 않게 합니다.
+        isRunning = true
+        if (WatchPrefs.periodicScanEnabled(this)) BackgroundScan.ensureScheduled(this)
         return START_STICKY
     }
 
@@ -164,6 +169,7 @@ class RealtimeWatchService : Service() {
     }
 
     override fun onDestroy() {
+        isRunning = false
         receiver?.let {
             try {
                 unregisterReceiver(it)
@@ -184,6 +190,11 @@ class RealtimeWatchService : Service() {
     companion object {
         const val ACTION_STOP = "com.brinworks.filecheck.action.STOP_WATCH"
 
+        /** V6.3: 실시간 감시 포그라운드 서비스가 지금 실제로 떠 있는지(화면 표시·onResume 재동기화에 사용). */
+        @Volatile
+        var isRunning: Boolean = false
+            private set
+
         fun start(context: Context) {
             try {
                 val i = Intent(context, RealtimeWatchService::class.java)
@@ -198,6 +209,7 @@ class RealtimeWatchService : Service() {
 
         fun stop(context: Context) {
             WatchPrefs.setRealtimeEnabled(context, false)
+            isRunning = false
             try {
                 context.stopService(Intent(context, RealtimeWatchService::class.java))
             } catch (_: Exception) {

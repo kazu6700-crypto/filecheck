@@ -10,7 +10,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 
 /**
- * 문자 링크 감시(사용자가 설정에서 직접 켤 때만 동작).
+ * 문자 감시(사용자가 설정에서 직접 켤 때만 동작).
  * 문자 앱의 메시지 알림만 골라 본문 속 링크를 확인한다.
  * 문자 내용은 저장하거나 외부로 보내지 않는다(메모리에서 링크 추출 후 폐기).
  */

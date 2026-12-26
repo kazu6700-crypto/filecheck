@@ -2,7 +2,7 @@ package com.brinworks.filecheck.platform
 
 import android.content.Context
 
-/** 실시간 감시·문자 링크 감시의 켜짐/꺼짐 상태(기본 꺼짐·기기 내부 저장). */
+/** 실시간 감시·문자 감시의 켜짐/꺼짐 상태(기본 꺼짐·기기 내부 저장). */
 object WatchPrefs {
     private const val PREFS = "filecheck_watch"
     private const val KEY_REALTIME = "realtime_enabled"
@@ -12,6 +12,8 @@ object WatchPrefs {
     private const val KEY_SCAN_AT = "last_scan_at"
     private const val KEY_SCAN_THREATS = "last_scan_threats"
     private const val KEY_SCAN_CAUTIONS = "last_scan_cautions"
+    private const val KEY_PERIODIC = "periodic_scan_enabled"
+    private const val KEY_PERIODIC_LAST_RUN = "periodic_last_run_at"
 
     private fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
@@ -49,5 +51,18 @@ object WatchPrefs {
             .putInt(KEY_SCAN_THREATS, threats)
             .putInt(KEY_SCAN_CAUTIONS, cautions)
             .apply()
+    }
+
+    /** V6.3 주기 백그라운드 검사(WorkManager 하루 1회) 켜짐/꺼짐. 기본 꺼짐. */
+    fun periodicScanEnabled(context: Context): Boolean = prefs(context).getBoolean(KEY_PERIODIC, false)
+
+    fun setPeriodicScanEnabled(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean(KEY_PERIODIC, enabled).apply()
+    }
+
+    fun periodicLastRunAt(context: Context): Long = prefs(context).getLong(KEY_PERIODIC_LAST_RUN, 0L)
+
+    fun setPeriodicLastRunAt(context: Context, atMillis: Long) {
+        prefs(context).edit().putLong(KEY_PERIODIC_LAST_RUN, atMillis).apply()
     }
 }

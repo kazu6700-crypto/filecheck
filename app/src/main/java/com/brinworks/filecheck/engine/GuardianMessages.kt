@@ -67,9 +67,9 @@ object GuardianMessages {
             !state.scanned ->
                 "안녕하세요, 가디언 키리니입니다. 아직 기기를 검사하지 않았습니다. 가운데 ‘전체 검사’ 버튼 하나로 한 번에 살펴보시면 됩니다."
             state.threats > 0 ->
-                "위험 요소 ${state.threats}건이 발견되었습니다. ‘로그 보기’의 기록에서 확인하시고 바로 정리하실 수 있습니다."
+                "위협 ${state.threats}건이 발견되었습니다. 어떤 항목인지 ‘로그 보기’의 ‘마지막 검사’에서 확인하실 수 있습니다."
             state.cautions > 0 ->
-                "주의가 필요한 항목이 ${state.cautions}건 있습니다. 가디언 키리니가 함께 살피고 있으니 ‘로그 보기’에서 확인하시면 됩니다."
+                "주의가 필요한 항목이 ${state.cautions}건 있습니다. 어떤 항목인지 ‘로그 보기’의 ‘마지막 검사’에서 확인하실 수 있습니다."
             state.wifi.needsCaution ->
                 "연결된 Wi-Fi가 암호화되어 있지 않습니다. 공공 Wi-Fi에서는 결제나 로그인을 삼가시면 됩니다."
             else ->
@@ -83,6 +83,11 @@ object GuardianMessages {
             heroBadge = heroBadge(protection)
         )
     }
+
+    /** 홈 아래 작게 보여 주는 마지막 검사 시각과 안전하게 지킨 기간 한 줄. */
+    fun homeMeta(lastScanLabel: String, safeDays: Int): String =
+        if (lastScanLabel == "-" || safeDays <= 0) "아직 검사 기록이 없습니다. 전체 검사로 가디언 키리니와 함께 시작해 보시면 됩니다."
+        else "마지막 검사 ${lastScanLabel} · 안전하게 지킨 기간 ${safeDays}일"
 
     /** 검사 중 치료 문구: 의심 항목을 찾았는지에 따라 달라집니다. */
     fun healingLine(foundSomething: Boolean, finishing: Boolean = false, cancelled: Boolean = false): String = when {

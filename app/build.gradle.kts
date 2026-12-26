@@ -11,8 +11,8 @@ android {
         applicationId = "com.brinworks.filecheck"
         minSdk = 26
         targetSdk = 34
-        versionCode = 9
-        versionName = "6.2.0"
+        versionCode = 10
+        versionName = "6.3.0"
     }
 
     signingConfigs {
@@ -58,6 +58,7 @@ dependencies {
     implementation("com.google.android.material:material:1.12.0")
     implementation("androidx.recyclerview:recyclerview:1.3.2")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
+    implementation("androidx.work:work-runtime-ktx:2.9.0")
 
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303")

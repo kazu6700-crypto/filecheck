@@ -19,7 +19,10 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
 
-    <!-- 문자 검사 > 최근 문자 훑기를 사용자가 직접 선택했을 때만 요청하는 권한입니다. -->
+    <!-- V6.3: 재부팅 뒤 사용자가 켜 두었던 실시간 감시·주기 검사를 다시 시작하기 위한 권한입니다. -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+
+    <!-- 문자 감시 > 최근 문자 확인를 사용자가 직접 선택했을 때만 요청하는 권한입니다. -->
     <uses-permission android:name="android.permission.READ_SMS" />
 
     <!-- 클리너 > 미사용 앱 찾기: 사용자가 ‘사용 정보 접근’을 허용한 경우에만 사용 기록을 기기 안에서 읽습니다. -->
@@ -57,7 +60,7 @@
                 android:value="사용자가 켠 실시간 감시로 새로 설치되거나 업데이트된 앱을 확인합니다." />
         </service>
 
-        <!-- 문자 링크 감시: 사용자가 알림 접근을 허용했을 때만 문자 알림의 링크를 확인합니다. -->
+        <!-- 문자 감시: 사용자가 알림 접근을 허용했을 때만 문자 알림의 링크를 확인합니다. -->
         <service
             android:name=".platform.SmsLinkListenerService"
             android:exported="true"
@@ -67,6 +70,18 @@
                 <action android:name="android.service.notification.NotificationListenerService" />
             </intent-filter>
         </service>
+
+        <!-- V6.3: 재부팅·앱 업데이트 뒤 켜져 있던 감시를 다시 연결합니다(꺼 둔 기능은 켜지 않습니다). -->
+        <receiver
+            android:name=".platform.BootReceiver"
+            android:enabled="true"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.LOCKED_BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
     </application>
 
 </manifest>

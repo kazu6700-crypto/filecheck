@@ -6,7 +6,7 @@ val StepKind.title: String
     get() = when (this) {
         StepKind.APP -> "어플 검사"
         StepKind.APK -> "APK 검사"
-        StepKind.LINK -> "문자 검사"
+        StepKind.LINK -> "문자 감시"
         StepKind.FILE -> "파일 검사"
     }
 

@@ -1,6 +1,6 @@
 # 브린가드 (BRINGUARD) — 모바일 시큐리티
 
-브린웍스(BRINWORKS) 안드로이드 앱. 패키지명 `com.brinworks.filecheck` · **V6.2 (versionCode 9, versionName 6.2.0)**. 옛 이름 `백신온 (VACCINE ON)`.
+브린웍스(BRINWORKS) 안드로이드 앱. 패키지명 `com.brinworks.filecheck` · **V6.3 (versionCode 10, versionName 6.3.0)**. 옛 이름 `백신온 (VACCINE ON)`.
 
 - 설치 페이지: https://kazu6700-crypto.github.io/filecheck/
 - APK: https://kazu6700-crypto.github.io/filecheck/filecheck.apk
@@ -16,6 +16,26 @@ V4의 클리너·파일 탭은 사용자가 고른 항목·파일만 확인 대�
 - 이 앱은 일반 백신 제품이 아니다. "안전", "감염", "치료" 같은 보장성·공포성 문구를 쓰지 않는다. "알려진 악성코드 해시 N건 대조 · 미탐 가능 있음"을 함께 표시한다.
 - 모든 문구는 `~입니다 / ~습니다` 체.
 - VPN은 넣지 않는다(서버 비용 0원 원칙).
+
+## V6.3에서 바뀐 점 (키리니 키우기 · 권한 온보딩 · 백그라운드 감시)
+
+1. **가디언 키리니 키우기(성장 · 먹이 · 가챠)** — `engine/KiriniGrowth.kt` · `platform/KiriniPrefs.kt`(SharedPreferences `filecheck_kirini`, 서버 없음 · 유지비 0원).
+   - 3단계 그림: 베이비(`drawable-nodpi/guardian_kirin_baby.png`) → 청년기(`guardian_kirin_youth.png`) → 어른(`guardian_kirin_badge.png`). 앞의 두 장은 `downloads/bringuard_kirin_baby.png` · `downloads/bringuard_kirin_youth.png`에서 흰 배경을 제거하고 가운데로 맞춘 1024×1024 RGBA PNG다(`GuardianKirinArt.resFor(stage)` · `GuardianHeroView.setStage()`).
+   - **레벨 숫자 · 등급명은 표시하지 않는다**. 화면 문구는 `성장 중` 하나와 숫자 없는 성장 막대(`progressKirini` · `progress_bar` Drawable)뿐이다. 홈 히어로 카드 아래에 `성장 중 · 먹이 N개`를 작게 표시하고, 히어로를 누르면 반짝·바운스 반응과 안심 한 줄(`KiriniGrowth.REASSURE_LINES`) 뒤 **키리니 방**(대화상자)이 열린다.
+   - 먹이 지급(중복 파밍 방지 적용): 전체 검사 완료 **보통 먹이 3개 — 하루 1회**(`lastFullGrantDay`, 같은 날 다시 하면 0개 · `MSG_ALREADY_TODAY`) / 부분 검사 완료 **1개 — 하루 1회**(전체 검사를 한 날엔 따로 지급 안 함) / 실시간 감시 유지 **24시간마다 1개**(감시를 끄면 타이머 초기화, `tickWatch`). 지급 결과는 결과 화면의 `tvFoodGrant` 한 줄로만 보여 준다.
+   - **가챠**: 위협 0으로 깨끗하게 끝난 검사에 먹이를 지급할 때만 `GOLDEN_CHANCE = 0.10f` 확률로 **황금 먹이 1개**가 함께 나온다(검사마다 한 번만 굴려 재시도 파밍 방지). 황금 먹이 1개 = 5칸(보통 1개 = 1칸 · 단계당 10칸, 2단계). 확률·수치는 화면에 적지 않고 `"어! 오늘은 큰 먹이가 나왔습니다!"` 문구와 반짝 연출로만 보여 준다. 유료 상자·과금 없음.
+   - 뮤린 3D 루프 `downloads/kirini-loop.webp`(720×720 · 3초 · 1,984,574B)를 `assets/guardian3d/idle/loop.webp`에 넣었다. 어른 단계에서만 3D 루프를 그리고 베이비·청년기는 단계별 그림 + 예비 연출로 그린다(어른 그림의 눈 좌표인 `EYES`로 다른 단계에서 깜빡이지 않도록 `hasBlink(stage)`).
+2. **홈 · 기능 안내 보강** — 홈 원형 버튼 아래에 말풍선 · 한 줄 설명을 두고(순서 변경), `정리` · `문자 감시` 카드에 하는 일을 `~입니다` 체 한 줄로 적었다(`home_btn_cleaner_sub` · `home_btn_sms_desc`). 홈에 **마지막 검사 시각 · 안전하게 지킨 기간(일)**(`tvHomeMeta` · `KiriniGrowth.safeDays`)을 작게 보여 준다. `정리`는 SAF 선택기로 바로 넘기지 않고 설명 대화상자(`cleaner_pick_intro_*`) 뒤 「폴더 고르기」로 이어지며, `문자 감시`도 알림 접근 설정으로 가기 전에 필요한 이유를 먼저 설명한다(`sms_need_access_*`) — 돌아오면 `onResume`에서 상태를 자동 갱신한다.
+3. **첫 설치 · 첫 실행 권한 온보딩** — `engine/GuardianOnboarding.kt` · `platform/OnboardingPrefs.kt`(플래그 `filecheck_onboarding/done`). `sectionOnboarding`을 `MainActivity.buildOnboarding()`이 카드로 채운다: 어플 검사(권한 없음) · 알림(POST_NOTIFICATIONS) · 문자 감시(READ_SMS, `read_sms_rationale` 문구를 실제로 사용) · 정리·파일 접근(SAF로 고른 폴더만, 저장소 권한 요청 없음) · 실시간 감시·백그라운드 검사 설명. 허용하지 않거나 「나중에 설정하기」 · 뒤로가기를 눌러도 플래그를 저장하고 `나중에 설정에서 다시 허용하실 수 있습니다` 안내와 함께 홈으로 넘어간다. 설정 → `권한 안내 다시 보기`로 언제든 재요청 가능.
+4. **백그라운드 검사 · 실시간 감시 강화** —
+   - 홈에 **백그라운드 감시 카드**(`switchHomeRealtime` · `switchHomePeriodic` · 상태 문구)로 실시간 감시를 바로 켜고 끌 수 있다. `RealtimeWatchService.isRunning`으로 실제 포그라운드 서비스 상태를 함께 보고(`BackgroundWatch.realtimeLine`), 설정만 켜지고 서비스가 없으면 `켜는 중입니다…`로 표시한다. `onResume`의 `syncBackgroundState()`가 `realtimeEnabled && !isRunning`일 때 서비스를 다시 시작한다.
+   - `platform/BootReceiver.kt` + `RECEIVE_BOOT_COMPLETED`: 재부팅(`BOOT_COMPLETED` · `LOCKED_BOOT_COMPLETED`)과 앱 업데이트(`MY_PACKAGE_REPLACED`) 뒤 **사용자가 켜 둔** 실시간 감시 · 주기 검사만 다시 연결한다.
+   - **WorkManager 하루 1회 주기 백그라운드 검사** — `platform/PeriodicScanWorker.kt` · `platform/BackgroundScan.kt`(`androidx.work:work-runtime-ktx:2.9.0`, 24시간 주기 · `setRequiresBatteryNotLow(true)` · `ExistingPeriodicWorkPolicy.UPDATE`). 어플 목록과 설치된 APK 해시를 알려진 악성코드 목록과 대조하고, 결과를 `WatchPrefs` · `GuardianHistoryStore` · 마지막 검사 요약에 기록하며, 확인할 항목이 있을 때만 알림 채널 `주기 검사 결과`(`CHANNEL_SCAN_RESULT` · `Notifications.postScanResult`)로 알린다. 토글은 홈 카드와 로그 감시 카드(`switchPeriodicWatch`) 둘 다 있다.
+   - 화면에 OS 제약을 정직하게 적는다(`home_watch_note` · `bg_limit_note` · `BackgroundWatch.OS_NOTE`): 안드로이드 절전·배터리 최적화·배터리 부족·강제 종료 상태에서는 주기 검사가 늦어지거나 건너뛸 수 있다.
+5. **사용자 관점 후기(`review_bringuard_v62_user_feedback.md`) 반영** — 첫 「전체 검사」에서 건너뛴 단계(APK · 문자)가 있으면 결과 화면에 이유와 함께 「APK 파일 고르기」 · 「문자 권한 주기」 바로가기를 둔다(`buildSkippedActions` · `askReadSmsFromResult` — 권한을 허용하면 곧바로 전체 검사 재시작). 결과 화면에 작은 키리니(`ivResultKirini`)를 두고, ‘로그 보기’에 **마지막 검사** 카드(`LastScanSummary` · `LastScanCodec` · `OnboardingPrefs.lastResultJson` — 건수 + 어떤 항목이었는지)를 저장해 말풍선 안내(`‘로그 보기’의 ‘마지막 검사’`)와 실제 동선을 맞췄다. ‘활동 · 로그’ 상단에 **← 홈** 뒤로가기와 현재 위치(`홈 › 활동 · 로그`), 용어를 **「문자 감시」**로 통일(`문자 링크 감시` · `문자 검사` 제거). 히어로 272→176dp · 원형 버튼 208/172→176/148dp로 줄이고 말풍선을 버튼 아래로 옮겨 작은 폰 첫 화면 안에 핵심 버튼이 들어오게 했다.
+6. **문구** — 새 문구는 모두 `~입니다/~습니다` 체. 키린 V3.1의 **`치료`→`보호` 복원은 대표님 확인 대기**라 이번에도 건드리지 않았다(`dash_heal_note` · `heal_scanning` · `HEAL_FINISHING` 그대로, 테스트로 고정).
+7. **버전 · 테스트** — `versionCode 10` / `versionName 6.3.0`(`app_version` 6.3.0). JVM 단위 테스트 **251개** 통과(V6.2 210개 + V6.3 신규 41개: `KiriniGrowthTest` 13 · `GuardianOnboardingTest` 5 · `BackgroundWatchTest` 8 · `LastScanTest` 4 · `V63ContentTest` 11, `GuardianKirinAssetTest` 버전·설치 페이지 갱신 포함). 서명 키(`debug.keystore`, SHA-256 `d9eb63cd…2466`) · 패키지명 · 앱 이름은 그대로라 V6.2 위에 덮어 설치된다.
+8. **실기기 확인 필요** — 베이비·청년기 그림의 투명 배경 처리와 단계 전환, 어른 단계 3D 루프(Animated WebP, Android 9+) 재생, 키리니 방 먹이 주기·가챠 문구·반짝 연출, 작은 폰(720×1600)에서 첫 화면에 원형 「전체 검사」 버튼이 보이는지, 첫 실행 온보딩 권한 허용·거부 후 홈 진입, 재부팅 직후 실시간 감시 재시작과 주기 검사 실행 시각(삼성 절전 정책 포함), 문자 감시 설정 이동 후 상태 갱신. 이 환경엔 기기가 없어 단위 테스트 · 리소스 · APK 정적으로만 확인했다.
 
 ## V6.2에서 바뀐 점 (공식 마스코트 가디언 키리니 적용)
 
@@ -187,7 +207,7 @@ LinkSanitizer 휴리스틱(단축 URL·IP 직접 호출·유사 도메인·APK �
 
 - Kotlin, AGP 8.5.2, Gradle 8.9, compileSdk/targetSdk 34, minSdk 26, JDK 17.
 - debug 서명은 저장소의 `debug.keystore`(공개용 Android debug key)를 사용한다.
-- JVM 단위 테스트 **210개**: V6.2 GuardianKirinArtTest 5개(가디언 키리니 눈 좌표 · 눈꺼풀 색 · 반짝이 영역) · GuardianKirinAssetTest 8개(투명 PNG · 눈동자 위 좌표 · 옛 문구 잔존 검사 · 버전 6.2.0 · 설치 페이지), V6 신규 21개(GuardianAnimSpec 11 — 서로 다른 주기 · 연속성 · 눈 깜빡임 · 완료 동작 · 스캔 호 / Guardian3dAssetSpec 10 — 에셋 경로 · 메타 파싱 · 프레임 인덱스 · 프레임 이름 규칙 · 루프 파일 경로), V5 가디언 로직(GuardianTheme 2, ProtectionMedal 9, WifiSecurityEvaluator 10, ScanTrendAggregator 7, GuardianMessages 10, GuardianActivity 9), 판정(화이트리스트·사이드로드·접근성·해시 일치), 설치 경로 변환, 권한 스냅샷 비교/JSON, 링크 추출·화이트리스트·쿼리스트링 제거·피싱 목록 일치, APK 사전 판정, 결과 요약·내보내기, 기존 형식·해시·스캔 엔진 테스트, 뮤린 모듈 테스트(TrustGuard 11 · LinkSanitizer 22 · V4 클리너 엔진 13), V3 통합 테스트(13).
+- JVM 단위 테스트 **251개**: V6.3 KiriniGrowthTest 13개(3단계 경계 · 성장 막대 비율 · 전체 검사 3개 하루 1회 · 부분 검사 1개 하루 1회 · 가챠 확률대 10% · 황금 먹이 5칸 · 단계 전환 · 24시간 감시 보상 · 안전하게 지킨 기간) · GuardianOnboardingTest 5개 · BackgroundWatchTest 8개 · LastScanTest 4개 · V63ContentTest 11개(용어 통일 · 첫 화면 높이 · 히어로 클릭 · 단계 그림 투명 PNG · 3D 루프 에셋 · 로그 뒤로가기 · 결과 작은 키리니 · 건너뛴 단계 바로가기 · `치료` 문구 유지 · 문구 존댓말), V6.2 GuardianKirinArtTest 5개(가디언 키리니 눈 좌표 · 눈꺼풀 색 · 반짝이 영역) · GuardianKirinAssetTest 8개(투명 PNG · 눈동자 위 좌표 · 옛 문구 잔존 검사 · 버전 6.3.0 · 설치 페이지), V6 신규 21개(GuardianAnimSpec 11 — 서로 다른 주기 · 연속성 · 눈 깜빡임 · 완료 동작 · 스캔 호 / Guardian3dAssetSpec 10 — 에셋 경로 · 메타 파싱 · 프레임 인덱스 · 프레임 이름 규칙 · 루프 파일 경로), V5 가디언 로직(GuardianTheme 2, ProtectionMedal 9, WifiSecurityEvaluator 10, ScanTrendAggregator 7, GuardianMessages 10, GuardianActivity 9), 판정(화이트리스트·사이드로드·접근성·해시 일치), 설치 경로 변환, 권한 스냅샷 비교/JSON, 링크 추출·화이트리스트·쿼리스트링 제거·피싱 목록 일치, APK 사전 판정, 결과 요약·내보내기, 기존 형식·해시·스캔 엔진 테스트, 뮤린 모듈 테스트(TrustGuard 11 · LinkSanitizer 22 · V4 클리너 엔진 13), V3 통합 테스트(13).
 
 ## 매일 자동 갱신 (GitHub Actions 템플릿)
 

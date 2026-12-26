@@ -7,7 +7,7 @@ import com.brinworks.filecheck.engine.LinkGuard
 import com.brinworks.filecheck.engine.LinkVerdictType
 
 /**
- * 문자 링크 감시 도우미. 문자 본문은 메모리에서만 링크 추출에 쓰고 저장하지 않는다.
+ * 문자 감시 도우미. 문자 본문은 메모리에서만 링크 추출에 쓰고 저장하지 않는다.
  * 링크 자동 열기·문자 삭제·차단·답장은 하지 않는다.
  */
 object SmsWatch {

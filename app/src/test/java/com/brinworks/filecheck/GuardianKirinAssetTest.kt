@@ -181,7 +181,7 @@ class GuardianKirinAssetTest {
         }
         assertTrue("hero_kirin_desc가 있어야 합니다", text.contains("name=\"hero_kirin_desc\""))
         assertFalse("hero_dog_desc는 없어야 합니다", text.contains("hero_dog_desc"))
-        assertTrue("APK 버전은 6.2.0이어야 합니다", text.contains("<string name=\"app_version\">6.2.0</string>"))
+        assertTrue("APK 버전은 6.3.0이어야 합니다", text.contains("<string name=\"app_version\">6.3.0</string>"))
     }
 
     @Test fun mainSourcesAndResources_haveNoOldMascotWords() {
@@ -215,19 +215,19 @@ class GuardianKirinAssetTest {
         assertTrue(GuardianMessages.HEAL_SCANNING.contains("치료"))
     }
 
-    @Test fun versionIs62() {
+    @Test fun versionIs63() {
         val gradle = File("build.gradle.kts").readText()
-        assertTrue("versionCode 9여야 합니다", gradle.contains("versionCode = 9"))
-        assertTrue("versionName 6.2.0이어야 합니다", gradle.contains("versionName = \"6.2.0\""))
-        assertFalse("6.1.0이 남으면 안 됩니다", gradle.contains("\"6.1.0\""))
+        assertTrue("versionCode 10이어야 합니다", gradle.contains("versionCode = 10"))
+        assertTrue("versionName 6.3.0이어야 합니다", gradle.contains("versionName = \"6.3.0\""))
+        assertFalse("6.2.0이 남으면 안 됩니다", gradle.contains("\"6.2.0\""))
     }
 
-    @Test fun docsPage_usesKiriniAnd62CacheBust() {
+    @Test fun docsPage_usesKiriniAnd63CacheBust() {
         val html = File("../docs/index.html").readText()
-        assertTrue("설치 페이지에 V6.2가 있어야 합니다", html.contains("V6.2"))
-        assertTrue("설치 페이지 버전 표기", html.contains("6.2.0 (versionCode 9)"))
-        assertTrue("캐시버스트 ?v=62", html.contains("bringuard_banner.jpg?v=62"))
-        assertTrue("캐시버스트 ?v=62", html.contains("kirin_badge.png?v=62"))
+        assertTrue("설치 페이지에 V6.3가 있어야 합니다", html.contains("V6.3"))
+        assertTrue("설치 페이지 버전 표기", html.contains("6.3.0 (versionCode 10)"))
+        assertTrue("캐시버스트 ?v=63", html.contains("bringuard_banner.jpg?v=63"))
+        assertTrue("캐시버스트 ?v=63", html.contains("kirin_badge.png?v=63"))
         assertTrue("가디언 키리니 소개", html.contains("가디언 키리니"))
         assertFalse("옛 강아지 문구가 남으면 안 됩니다", html.contains("강아지"))
         assertFalse("옛 로봇 가디언 문구가 남으면 안 됩니다", html.contains("로봇 가디언"))

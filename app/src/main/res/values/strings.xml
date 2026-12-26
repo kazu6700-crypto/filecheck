@@ -4,18 +4,18 @@
     <string name="app_name">브린가드</string>
     <string name="app_name_en">BRINGUARD</string>
     <string name="app_subtitle">모바일 시큐리티</string>
-    <string name="app_version">6.2.0</string>
+    <string name="app_version">6.3.0</string>
 
     <!-- 첫 화면 -->
     <string name="start_headline">폰을 한 번에 확인합니다.</string>
     <string name="start_subtitle">모바일 시큐리티 · BRINGUARD</string>
     <string name="what_it_does">설치된 어플과 APK 파일의 해시를 알려진 악성코드 목록과 대조하고, 설치 경로·권한을 근거로 보여 드립니다. 파일 내용과 문자 본문은 외부로 보내지 않습니다.</string>
     <string name="start_btn_full_scan">전체 검사</string>
-    <string name="start_btn_full_scan_desc">어플 검사 · APK 검사 · 문자 검사를 한 번에 실행합니다.</string>
+    <string name="start_btn_full_scan_desc">어플 검사 · APK 검사 · 문자 감시를 한 번에 실행합니다.</string>
     <string name="start_btn_app_scan">어플 검사</string>
     <string name="start_btn_apk_scan">APK 검사</string>
-    <string name="start_btn_sms_scan">문자 검사</string>
-    <string name="start_chips_note">어플 검사는 설치된 어플을, APK 검사는 설치 전 APK 파일을, 문자 검사는 문자 속 링크를 확인합니다.</string>
+    <string name="start_btn_sms_scan">문자 감시</string>
+    <string name="start_chips_note">어플 검사는 설치된 어플을, APK 검사는 설치 전 APK 파일을, 문자 감시는 문자 속 링크를 확인합니다.</string>
     <string name="start_sig_loading">알려진 악성코드 목록을 불러오는 중입니다.</string>
     <string name="start_sig_format">알려진 악성코드 해시 %1$s건 대조 · 미탐 가능 있음</string>
     <string name="start_sig_meta">목록 기준 %1$s · 갱신 %2$s</string>
@@ -31,14 +31,14 @@
     <string name="watch_realtime_desc">실시간 감시를 켜면 알림창에 상태가 표시되며, 새로 설치된 앱을 자동으로 검사합니다.</string>
     <string name="watch_realtime_on">켜짐 · 알림창에 ‘실시간 감시 중’이 표시됩니다.</string>
     <string name="watch_realtime_off">꺼짐</string>
-    <string name="watch_sms_title">문자 링크 감시</string>
+    <string name="watch_sms_title">문자 감시</string>
     <string name="watch_sms_desc">문자 알림을 읽어 링크 위험을 확인합니다. 문자 내용은 저장하거나 외부로 보내지 않습니다.</string>
     <string name="watch_sms_on">켜짐 · 문자 알림의 링크를 확인합니다.</string>
     <string name="watch_sms_off">꺼짐</string>
     <string name="watch_sms_need_access">알림 접근 권한이 필요합니다. 설정에서 ‘브린가드’를 허용하시면 됩니다.</string>
     <string name="watch_realtime_denied">알림창에 감시 상태를 표시하려면 알림 권한이 필요합니다. 실시간 감시는 꺼져 있습니다.</string>
-    <string name="watch_sms_notif_denied">문자 링크 경고를 띄우려면 알림 권한이 필요합니다. 문자 링크 감시는 꺼져 있습니다.</string>
-    <string name="watch_sms_denied">알림 접근이 허용되지 않아 문자 링크 감시는 꺼져 있습니다.</string>
+    <string name="watch_sms_notif_denied">문자 감시 경고를 띄우려면 알림 권한이 필요합니다. 문자 감시는 꺼져 있습니다.</string>
+    <string name="watch_sms_denied">알림 접근이 허용되지 않아 문자 감시는 꺼져 있습니다.</string>
     <string name="watch_toggles_note">두 감시 기능은 각각 따로 켜고 끌 수 있으며 기본값은 꺼짐입니다.</string>
 
     <!-- 진행 화면 -->
@@ -67,7 +67,7 @@
     <string name="btn_home">처음으로</string>
     <string name="partial_note">일부 항목은 확인하지 못했습니다.</string>
     <string name="step_skipped_apk">검사할 APK 파일이 없어 건너뛰었습니다.</string>
-    <string name="step_skipped_sms">문자 검사 권한이 없어 붙여넣기 검사만 가능합니다.</string>
+    <string name="step_skipped_sms">문자 감시 권한이 없어 최근 문자는 확인하지 못했습니다.</string>
     <string name="step_skipped_cancelled">중단해 건너뛰었습니다.</string>
     <string name="step_skipped_no_permission">문자 읽기 권한이 없어 건너뛰었습니다.</string>
     <string name="increase_none">권한이 늘어난 앱이 없습니다.</string>
@@ -89,19 +89,19 @@
     <string name="saf_cancelled">폴더를 선택하지 않았습니다.</string>
     <string name="dialog_close">닫기</string>
 
-    <!-- 문자 검사 -->
-    <string name="sms_dialog_title">문자 검사</string>
+    <!-- 문자 감시 -->
+    <string name="sms_dialog_title">문자 감시</string>
     <string name="sms_dialog_info">문자 내용은 저장하거나 외부로 보내지 않습니다. 링크의 호스트와 경로만 확인에 사용합니다. 링크를 자동으로 열거나 문자를 삭제·차단하지 않습니다.</string>
     <string name="sms_paste_hint">문자 내용을 붙여넣으시면 됩니다.</string>
-    <string name="sms_btn_check">붙여넣은 문자 검사</string>
-    <string name="sms_btn_recent">최근 문자 훑기</string>
+    <string name="sms_btn_check">붙여넣은 문자 감시</string>
+    <string name="sms_btn_recent">최근 문자 감시</string>
     <string name="sms_no_links">문자에서 링크를 찾지 못했습니다.</string>
     <string name="sms_empty">문자 내용을 붙여넣으시면 됩니다.</string>
-    <string name="sms_no_permission">문자 읽기 권한이 없어 붙여넣기 검사만 사용할 수 있습니다.</string>
+    <string name="sms_no_permission">문자 읽기 권한이 없어 붙여넣기 확인만 사용할 수 있습니다.</string>
     <string name="sms_recent_empty">최근 문자에서 링크를 찾지 못했습니다.</string>
     <string name="sms_recent_done">최근 문자 %1$d개에서 링크 %2$d개를 확인했습니다.</string>
     <string name="read_sms_rationale">최근 문자에서 링크를 뽑으려면 문자 읽기 권한이 필요합니다. 문자 내용은 저장하거나 외부로 보내지 않습니다.</string>
-    <string name="sms_step_title">문자 검사</string>
+    <string name="sms_step_title">문자 감시</string>
 
     <!-- 링크 판정 -->
     <string name="link_dialog_title">문자 링크 판정</string>
@@ -224,27 +224,28 @@
     <string name="dash_scan_circle">전체\n검사</string>
     <string name="dash_heal_note">버튼 하나로 어플·APK·문자 링크를 한 번에 살펴보고 치료합니다.</string>
     <string name="home_btn_cleaner">정리</string>
-    <string name="home_btn_cleaner_sub">임시 파일 · 미사용 앱</string>
+    <string name="home_btn_cleaner_sub">폴더를 골라 임시·중복 파일을 찾습니다.</string>
     <string name="home_btn_sms">문자 감시</string>
-    <string name="home_btn_sms_off">꺼짐 · 눌러서 켜기</string>
-    <string name="home_btn_sms_on">켜짐 · 문자 링크를 확인 중</string>
-    <string name="home_btn_sms_need_access">알림 접근 권한 필요</string>
+    <string name="home_btn_sms_desc">문자로 온 링크를 열기 전에 확인합니다.</string>
+    <string name="home_btn_sms_off">꺼짐 · 눌러서 켜시면 됩니다.</string>
+    <string name="home_btn_sms_on">켜짐 · 문자로 온 링크를 확인 중입니다.</string>
+    <string name="home_btn_sms_need_access">알림 접근을 허용하시면 됩니다.</string>
     <string name="btn_settings_short">설정</string>
     <string name="log_open_btn">로그 보기</string>
     <string name="log_title">활동 · 로그</string>
-    <string name="log_desc">검사 기록과 7일 차트, 감시 설정, 진단 정보를 여기에서 한 번에 확인하실 수 있습니다.</string>
+    <string name="log_desc">마지막 검사 결과와 7일 차트, 감시 설정, 진단 정보를 여기에서 한 번에 확인하실 수 있습니다.</string>
     <string name="log_individual_title">개별 검사</string>
     <string name="log_wifi_check_btn">지금 점검</string>
     <string name="log_wifi_note">기기 안에서 읽은 연결 정보로만 판단하며 VPN 서버는 제공하지 않습니다. SSID를 읽지 못하면 ‘연결 확인 불가’로 표시합니다.</string>
     <string name="log_signature_title">악성코드 목록 · 진단</string>
     <string name="tile_wifi_title">Wi-Fi 암호화 점검</string>
     <string name="tile_wifi_loading">확인 중입니다.</string>
-    <string name="sms_watch_dialog_title">문자 링크 감시</string>
+    <string name="sms_watch_dialog_title">문자 감시</string>
     <string name="sms_watch_dialog_on">문자로 온 링크를 알림에서 확인하고 있습니다.</string>
-    <string name="sms_watch_dialog_off">문자로 온 링크를 열기 전에 확인하시려면 감시를 켜 주시면 됩니다. 문자 본문은 저장하거나 외부로 보내지 않습니다.</string>
-    <string name="sms_watch_dialog_turn_on">감시 켜기</string>
-    <string name="sms_watch_dialog_turn_off">감시 끄기</string>
-    <string name="sms_watch_dialog_scan">문자 검사</string>
+    <string name="sms_watch_dialog_off">문자 감시를 켜시면 문자로 온 링크를 열기 전에 확인해 드립니다. 알림 접근을 허용하시면 되고, 문자 본문은 저장하거나 외부로 보내지 않습니다.</string>
+    <string name="sms_watch_dialog_turn_on">문자 감시 켜기</string>
+    <string name="sms_watch_dialog_turn_off">문자 감시 끄기</string>
+    <string name="sms_watch_dialog_scan">문자 감시</string>
     <string name="medal_title">보호 메달</string>
     <string name="medal_bronze">브론즈</string>
     <string name="medal_progress_default">검사 0/3회 · 첫 검사 후 0/3일</string>
@@ -270,4 +271,64 @@
     <string name="guardian_settings_info">테마는 이 기기에만 저장됩니다. VPN 서버와 유료 유출 정보 조회는 제공하지 않습니다.</string>
     <string name="settings_btn_guardian">테마 설정</string>
     <string name="dialog_confirm">확인</string>
+
+    <!-- V6.3: 가디언 키리니 키우기(성장·먹이·가챠) · 키리니 방 -->
+    <string name="kirini_room_title">키리니 방</string>
+    <string name="kirini_room_heading">성장 중</string>
+    <string name="kirini_room_golden_note">황금 먹이는 보통 먹이보다 성장 막대를 훨씬 많이 올립니다.</string>
+    <string name="kirini_room_hint">먹이를 주시면 성장 막대가 올라갑니다. 막대가 다 차면 가디언 키리니가 한 단계 더 자랍니다.</string>
+    <string name="kirini_feed_normal">먹이 주기</string>
+    <string name="kirini_feed_golden">황금 먹이 주기</string>
+    <string name="kirini_room_desc">가디언 키리니 성장 모습</string>
+    <string name="home_kirini_tap_note">키리니를 누르시면 키리니 방에서 먹이를 주실 수 있습니다.</string>
+    <string name="home_meta_checked">마지막 검사 %1$s · 안전하게 지킨 기간 %2$d일</string>
+    <string name="home_meta_none">아직 검사 기록이 없습니다. 전체 검사로 가디언 키리니와 함께 시작해 보시면 됩니다.</string>
+
+    <!-- V6.3: 홈 백그라운드 감시 카드 -->
+    <string name="home_watch_title">백그라운드 감시</string>
+    <string name="home_realtime_title">실시간 감시</string>
+    <string name="home_periodic_title">주기 백그라운드 검사</string>
+    <string name="home_watch_note">안드로이드 절전·배터리 최적화가 켜져 있거나 배터리가 부족하면 주기 검사가 늦어지거나 건너뛸 수 있습니다. 앱을 완전히 강제 종료한 뒤에는 다시 여실 때까지 백그라운드 검사가 멈출 수 있습니다.</string>
+    <string name="watch_periodic_desc">하루에 한 번, 배터리가 넉넉할 때 어플을 다시 확인합니다.</string>
+    <string name="watch_periodic_on">켜짐 · 하루에 한 번 어플을 다시 확인합니다.</string>
+    <string name="watch_periodic_off">꺼짐</string>
+    <string name="bg_limit_note">주기 검사는 안드로이드 WorkManager 정책(최소 15분 간격, 절전 중 지연 가능) 안에서 하루 한 번 실행됩니다.</string>
+
+    <!-- V6.3: 첫 실행 권한 온보딩 -->
+    <string name="onboarding_title">브린가드를 처음 시작합니다</string>
+    <string name="onboarding_intro">가디언 키리니가 기기를 살펴보는 데 필요한 권한을 하나씩 알려 드립니다. 허용하지 않으셔도 앱은 그대로 사용하실 수 있고, 나중에 설정에서 다시 허용하실 수 있습니다.</string>
+    <string name="onboarding_start">시작하기</string>
+    <string name="onboarding_skip">나중에 설정하기</string>
+    <string name="onboarding_skip_toast">나중에 설정에서 다시 허용하실 수 있습니다.</string>
+    <string name="onboarding_noperm">별도 권한 없이 사용할 수 있습니다.</string>
+    <string name="onboarding_location">처음 시작 › 권한 안내</string>
+    <string name="settings_btn_permissions">권한 안내 다시 보기</string>
+
+    <!-- V6.3: 정리·문자 감시 진입 안내 -->
+    <string name="cleaner_pick_intro_title">정리할 폴더를 고르셔야 합니다</string>
+    <string name="cleaner_pick_intro_msg">정리를 시작하시면 폴더 선택 화면이 열립니다. Android 11 이상에서는 ‘Download’ 폴더 자체는 고를 수 없어 그 안의 하위 폴더를 고르셔야 합니다. 고르신 폴더에서 임시·중복 파일을 찾아 보여 드리고, 삭제는 고른 항목만 확인 후 진행합니다.</string>
+    <string name="cleaner_pick_intro_btn">폴더 고르기</string>
+    <string name="cleaner_pick_intro_view">정리 화면 보기</string>
+    <string name="sms_need_access_title">알림 접근이 필요합니다</string>
+    <string name="sms_need_access_msg">문자 감시를 켜시려면 설정에서 ‘브린가드’의 알림 접근을 허용하셔야 합니다. 허용하시면 문자로 온 링크를 열기 전에 미리 확인해 드립니다. 문자 본문은 저장하거나 외부로 보내지 않습니다.</string>
+    <string name="sms_need_access_open">설정 열기</string>
+
+    <!-- V6.3: 활동·로그 상단 위치/뒤로가기 · 마지막 검사 -->
+    <string name="log_back_home">← 홈</string>
+    <string name="log_location">홈 › 활동 · 로그</string>
+    <string name="last_scan_title">마지막 검사</string>
+    <string name="last_scan_empty">아직 저장된 검사 결과가 없습니다. 전체 검사를 실행하시면 여기에 요약이 남습니다.</string>
+    <string name="last_scan_note">항목별 전체 목록은 검사를 다시 실행하시면 보실 수 있습니다.</string>
+
+    <!-- V6.3: 결과 화면 작은 키리니 · 건너뛴 단계 바로가기 -->
+    <string name="result_kirini_desc">가디언 키리니</string>
+    <string name="skipped_apk_action">APK 파일 고르기</string>
+    <string name="skipped_sms_action">문자 권한 주기</string>
+    <string name="skipped_sms_rationale_title">문자 읽기 권한이 필요합니다</string>
+
+    <!-- V6.3: 문자 감시 설정 이동 전 안내 -->
+    <string name="watch_sms_go_settings_toast">알림 접근을 허용하시면 문자 감시가 켜집니다.</string>
+    <string name="watch_sms_enabled_toast">문자 감시를 켰습니다. 문자로 온 링크를 열기 전에 확인해 드립니다.</string>
+    <string name="watch_periodic_no_notif">알림 권한이 없어 주기 검사 결과 알림은 표시되지 않지만, 주기 검사는 계속 실행됩니다.</string>
+    <string name="skipped_sms_granted_rerun">문자 읽기 권한을 허용했습니다. 전체 검사를 다시 시작합니다.</string>
 </resources>
