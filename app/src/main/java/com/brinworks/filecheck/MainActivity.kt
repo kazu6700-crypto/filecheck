@@ -401,6 +401,7 @@ class MainActivity : AppCompatActivity() {
     private var cleanerFullRoot = ""
     @Volatile private var cleanerFullCancelRequested = false
     private var pendingFullCleanerScan = false
+    private var pendingFromCleanerButton = false
 
     // V4 파일 관리
     private lateinit var filesBrowserBox: View
@@ -511,9 +512,14 @@ class MainActivity : AppCompatActivity() {
         }
 
     // V6.6: Android 10 이하에서만 쓰는 '모든 파일 액세스' 행의 저장소 읽기 권한 요청입니다.
+    // V6.7: 허용됐으면 권한 설정 행에서 돌아온 경우에도 대화상자 없이 전체 폴더 검사를 시작합니다.
     private val onboardStorageLauncher =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
             onOnboardingPermResult(OnboardingPermission.ALL_FILES_ACCESS, granted)
+            if (pendingFullCleanerScan && !pendingFromCleanerButton && (granted || AllFilesAccess.isGranted(this))) {
+                pendingFullCleanerScan = false
+                handleFullCleanerPermissionReturn(true, fromCleanerButton = false)
+            }
         }
 
     // V6.3: 검사 결과에서 ‘문자 권한 주기’를 눌러 허용했으면 곧바로 전체 검사를 다시 시작합니다.
@@ -533,13 +539,14 @@ class MainActivity : AppCompatActivity() {
             onExportUri(uri)
         }
 
-    // V6.6: Android 10 이하에서 '전체 폴더 정리 후보 찾기' 권한 대화상자의 저장소 읽기 권한 요청 결과입니다.
+    // V6.7: Android 10 이하에서 '정리 후보 찾기'의 저장소 읽기 권한 요청 결과입니다. 대화상자 없이 바로 이어집니다.
     private val storagePermLauncher =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
             if (pendingFullCleanerScan) {
                 pendingFullCleanerScan = false
-                if (granted || AllFilesAccess.isGranted(this)) runFullCleanerScan()
-                else toast(getString(R.string.cleaner_full_permission_denied))
+                val fromCleanerButton = pendingFromCleanerButton
+                pendingFromCleanerButton = false
+                handleFullCleanerPermissionReturn(granted, fromCleanerButton)
             }
         }
 
@@ -683,15 +690,14 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
-        // V6.6: 모든 파일 액세스 설정 화면에서 돌아오면 바로 전체 폴더 검사를 시작합니다.
+        // V6.7: 모든 파일 액세스 설정 화면에서 돌아오면 대화상자 없이 바로 전체 폴더 검사를 시작합니다.
         if (pendingFullCleanerScan) {
             pendingFullCleanerScan = false
-            if (AllFilesAccess.isGranted(this)) {
-                runFullCleanerScan()
-            } else {
-                toast(getString(R.string.cleaner_full_permission_denied))
-            }
+            val fromCleanerButton = pendingFromCleanerButton
+            pendingFromCleanerButton = false
+            handleFullCleanerPermissionReturn(AllFilesAccess.isGranted(this), fromCleanerButton)
         }
+        applyFullCleanerButtonLabel()
         if (pendingSmsSettings) {
             pendingSmsSettings = false
             if (isNotificationListenerEnabled()) {
@@ -875,6 +881,7 @@ class MainActivity : AppCompatActivity() {
         btnFilesDelete = findViewById(R.id.btnFilesDelete)
         filesList = findViewById(R.id.filesList)
         tvFilesEmpty = findViewById(R.id.tvFilesEmpty)
+        applyFullCleanerButtonLabel()
     }
 
     private fun pal(): ThemeColors = palette ?: ThemeColorsProvider.of(this).also { palette = it }
@@ -898,6 +905,7 @@ class MainActivity : AppCompatActivity() {
         if (screen == Screen.DASHBOARD) refreshDashboard()
         if (screen == Screen.LOG) refreshLogScreen()
         if (screen == Screen.ONBOARDING) refreshOnboardingStates()
+        if (screen == Screen.CLEANER) applyFullCleanerButtonLabel()
     }
 
     private fun highlightTab(screen: Screen) {
@@ -1940,34 +1948,83 @@ class MainActivity : AppCompatActivity() {
 
     // ---------- V6.6 전체 폴더 정리 후보 찾기 (모든 파일 액세스) ----------
 
-    /** 클리너 탭 상단 「전체 폴더 정리 후보 찾기」. 권한이 없으면 짧은 안내 대화상자를 먼저 보여 줍니다. */
+    /**
+     * V6.7: 클리너 탭 메인 「정리 후보 찾기」 — 진짜 원클릭.
+     *  - 모든 파일 액세스 허용됨: 대화상자 없이 그 자리에서 바로 전체 폴더 스캔.
+     *  - 미허용(첫 1회): 안내 대화상자 없이 시스템 「모든 파일에 대한 액세스」 설정 화면으로 바로 이동.
+     *  - 이미 한 번 거부하고 돌아온 경우: 설정 화면으로 또 보내지 않고 SAF 폴더 선택을 제안(반복 루프 방지).
+     */
     private fun onFullCleanerClicked() {
         if (cleanerBusy) return
         if (AllFilesAccess.isGranted(this)) {
+            setFullCleanerDenied(false)
             runFullCleanerScan()
             return
         }
-        AlertDialog.Builder(this)
-            .setTitle(R.string.cleaner_full_perm_title)
-            .setMessage(R.string.cleaner_full_perm_msg)
-            .setPositiveButton(R.string.cleaner_full_perm_open) { _, _ -> requestAllFilesForCleaner() }
-            .setNegativeButton(R.string.cleaner_full_perm_pick) { _, _ ->
-                if (!cleanerBusy) launchCleanerTreePicker()
-            }
-            .show()
+        if (isFullCleanerDenied()) {
+            toast(getString(R.string.cleaner_full_suggest_pick))
+            return
+        }
+        requestAllFilesForCleaner(fromCleanerButton = true)
     }
 
-    /** 「권한 설정 열기」: Android 11+는 모든 파일 액세스 설정, 이하는 저장소 읽기 권한 요청입니다. */
-    private fun requestAllFilesForCleaner() {
+    /** 「정리 후보 찾기」의 첫 권한 요청: Android 11+는 모든 파일 액세스 설정, 이하는 저장소 읽기 권한 요청입니다. */
+    private fun requestAllFilesForCleaner(fromCleanerButton: Boolean) {
         pendingFullCleanerScan = true
+        pendingFromCleanerButton = fromCleanerButton
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             if (!AllFilesAccess.openSettings(this)) {
                 pendingFullCleanerScan = false
-                toast(getString(R.string.cleaner_full_permission_denied))
+                pendingFromCleanerButton = false
+                toast(getString(R.string.cleaner_full_suggest_pick))
             }
         } else {
             storagePermLauncher.launch(Manifest.permission.READ_EXTERNAL_STORAGE)
         }
+    }
+
+    /** V6.7: 설정 화면에서 돌아왔을 때의 공통 처리 — 허용됐으면 즉시 전체 폴더 스캔, 아니면 토스트 1회. */
+    private fun handleFullCleanerPermissionReturn(granted: Boolean, fromCleanerButton: Boolean) {
+        if (granted || AllFilesAccess.isGranted(this)) {
+            setFullCleanerDenied(false)
+            if (currentScreen != Screen.CLEANER) {
+                if (!OnboardingPrefs.isDone(this) && !onboardingFromSettings) {
+                    // 첫 실행 온보딩 도중이면 화면을 가로채지 않고 검사만 뒤에서 시작합니다.
+                    toast(getString(R.string.cleaner_full_auto_start))
+                } else {
+                    showScreen(Screen.CLEANER)
+                }
+            }
+            runFullCleanerScan()
+        } else {
+            if (fromCleanerButton) setFullCleanerDenied(true)
+            toast(getString(R.string.cleaner_full_permission_denied))
+        }
+    }
+
+    private fun isFullCleanerDenied(): Boolean = permPrefs().getBoolean("full_cleaner_denied", false)
+
+    private fun setFullCleanerDenied(denied: Boolean) {
+        if (isFullCleanerDenied() != denied) {
+            permPrefs().edit().putBoolean("full_cleaner_denied", denied).apply()
+        }
+        applyFullCleanerButtonLabel()
+    }
+
+    /** V6.7: 완전히 거부하고 돌아온 경우에만 메인 버튼 라벨에 ‘폴더 선택’을 살짝 덧붙입니다. */
+    private fun applyFullCleanerButtonLabel() {
+        if (!::btnCleanerFullScan.isInitialized) return
+        val denied = isFullCleanerDenied() && !AllFilesAccess.isGranted(this)
+        btnCleanerFullScan.text = getString(if (denied) R.string.cleaner_btn_full_denied else R.string.cleaner_btn_full)
+    }
+
+    /** V6.7: 검사 중에는 메인·보조 버튼을 잠가 중복 탭과 이중 스캔을 막습니다. */
+    private fun setCleanerButtonsEnabled(enabled: Boolean) {
+        if (!::btnCleanerFullScan.isInitialized) return
+        btnCleanerFullScan.isEnabled = enabled
+        btnCleanerPick.isEnabled = enabled
+        btnCleanerFullScan.alpha = if (enabled) 1f else 0.55f
+        btnCleanerPick.alpha = if (enabled) 1f else 0.55f
     }
 
     private fun cancelFullCleanerScan() {
@@ -1988,6 +2045,7 @@ class MainActivity : AppCompatActivity() {
         }
         cleanerBusy = true
         cleanerMode = CleanerMode.FULL
+        setCleanerButtonsEnabled(false)
         cleanerFullRoot = root.absolutePath
         cleanerFullCancelRequested = false
         cleanerTreeUri = null
@@ -2017,6 +2075,7 @@ class MainActivity : AppCompatActivity() {
             }
             cleanerBusy = false
             cleanerFullCancelRequested = false
+            setCleanerButtonsEnabled(true)
             btnCleanerCancel.visibility = View.GONE
             if (result.cancelled) {
                 tvCleanerNote.text = getString(R.string.cleaner_full_cancelled)
@@ -4187,10 +4246,16 @@ class MainActivity : AppCompatActivity() {
         if (openUsageAccessSettings()) markPermSettingsOpened(OnboardingPermission.USAGE_ACCESS)
     }
 
-    /** V6.6: '모든 파일 액세스' 행. Android 11+는 앱 전용 설정 화면, 이하는 저장소 읽기 권한 요청입니다. */
+    /**
+     * V6.6: '모든 파일 액세스' 행. Android 11+는 앱 전용 설정 화면, 이하는 저장소 읽기 권한 요청입니다.
+     * V6.7: 이 경로로 설정에서 켜고 돌아와도 pendingFullCleanerScan으로 자동 전체 폴더 검사가 시작됩니다.
+     */
     private fun openOnboardingAllFilesSettings() {
+        pendingFullCleanerScan = true
+        pendingFromCleanerButton = false
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             if (!AllFilesAccess.openSettings(this)) {
+                pendingFullCleanerScan = false
                 openPermAppDetails(OnboardingPermission.ALL_FILES_ACCESS)
             }
         } else {

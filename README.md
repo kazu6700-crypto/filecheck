@@ -1,6 +1,6 @@
 # 브린가드 (BRINGUARD) — 모바일 시큐리티
 
-브린웍스(BRINWORKS) 안드로이드 앱. 패키지명 `com.brinworks.filecheck` · **V6.6 (versionCode 13, versionName 6.6.0)**. 옛 이름 `백신온 (VACCINE ON)`.
+브린웍스(BRINWORKS) 안드로이드 앱. 패키지명 `com.brinworks.filecheck` · **V6.7 (versionCode 14, versionName 6.7.0)**. 옛 이름 `백신온 (VACCINE ON)`.
 
 - 설치 페이지: https://kazu6700-crypto.github.io/filecheck/
 - APK: https://kazu6700-crypto.github.io/filecheck/filecheck.apk
@@ -16,6 +16,20 @@ V4의 클리너·파일 탭은 사용자가 고른 항목·파일만 확인 대�
 - 이 앱은 일반 백신 제품이 아니다. "안전", "감염", "치료" 같은 보장성·공포성 문구를 쓰지 않는다. "알려진 악성코드 해시 N건 대조 · 미탐 가능 있음"을 함께 표시한다.
 - 모든 문구는 `~입니다 / ~습니다` 체.
 - VPN은 넣지 않는다(서버 비용 0원 원칙).
+
+## V6.7에서 바뀐 점 (클리너 원클릭 검사)
+
+대표님이 V6.6을 직접 써 보시고 “폴더 검사도 원클릭으로 되게 만들어야지”라고 하셔서, 클리너 탭의 「전체 폴더 정리 후보 찾기」를 **진짜 원클릭**으로 바꿨다. 앱 검사처럼 버튼 한 번에 그 자리에서 바로 검사가 돌고, 처음 한 번만 권한 설정 화면을 거친다.
+
+1. **메인 버튼 하나 「정리 후보 찾기」** — `btnCleanerFullScan` 라벨을 `전체 폴더 정리 후보 찾기` → **`정리 후보 찾기`**(`cleaner_btn_full`)로 바꿨다. SAF 버튼 `btnCleanerPick`("폴더 골라 정리 후보 찾기")은 보조 아웃라인 버튼으로 그대로 유지한다. 클리너 탭 장문 설명(`cleaner_desc`)은 대표님이 정한 한 줄 “저장공간 전체에서 임시·오래된·대용량·설치 파일과 중복 파일을 찾습니다. 삭제는 고른 항목만 확인 후 진행합니다.”로 줄였다.
+2. **허용돼 있으면 탭 한 번 = 즉시 스캔** — `onFullCleanerClicked()`가 `AllFilesAccess.isGranted(this)`를 가장 먼저 확인해 바로 `runFullCleanerScan()`을 호출한다. **안내 대화상자는 없다**(`cleaner_full_perm_title` · `cleaner_full_perm_msg` · `cleaner_full_perm_open` · `cleaner_full_perm_pick` 문자열과 대화상자 코드를 삭제). 한 번 허용한 뒤에는 어떤 경우에도 다시 묻지 않는다.
+3. **미허용(첫 1회) → 대화상자 없이 시스템 설정 직행** — `requestAllFilesForCleaner(fromCleanerButton = true)`가 `pendingFullCleanerScan = true` · `pendingFromCleanerButton = true`를 세우고 곧바로 `AllFilesAccess.openSettings(this)`(Android 11+ 앱 전용 ‘모든 파일에 대한 액세스’ 화면, Android 10 이하 `READ_EXTERNAL_STORAGE` 요청)를 연다. 돌아오면 `onResume()`이 `handleFullCleanerPermissionReturn()`으로 — 허용이면 `setFullCleanerDenied(false)` 후 **자동으로 즉시 스캔**, 거부면 토스트 `모든 파일 액세스 없이 검사하려면 폴더를 골라 주세요.` 한 번.
+4. **거부 후 반복 루프 방지** — 버튼에서 갔다가 허용 없이 돌아오면 `filecheck_perm` SharedPreferences `full_cleaner_denied`에 기록하고, 메인 버튼 라벨을 `정리 후보 찾기 · 폴더 선택`(`cleaner_btn_full_denied`)으로 살짝 바꾼다. 다시 탭하면 설정 화면으로 또 보내지 않고 `cleaner_full_suggest_pick` 토스트로 「폴더 골라 정리 후보 찾기」를 안내한다. 나중에 허용되면 라벨은 `정리 후보 찾기`로 돌아온다.
+5. **권한 설정 5번째 행 경로도 동일한 원클릭** — `openOnboardingAllFilesSettings()`가 `pendingFullCleanerScan = true` · `pendingFromCleanerButton = false`를 세운다. 권한 설정의 「모든 파일 액세스」 배지를 눌러 허용하고 돌아와도 `onResume()`에서 자동 스캔이 시작된다(Android 10 이하 `onboardStorageLauncher` 콜백에서도 처리). 첫 실행 온보딩 중이면 화면을 가로채지 않고 토스트(`cleaner_full_auto_start`)만 띄우고 뒤에서 검사를 시작하고, 설정 → 권한 설정에서 들어온 경우에는 클리너 화면으로 넘어가 결과를 보여 준다.
+6. **즉각 피드백 · 0건 안내** — `runFullCleanerScan()`은 코루틴을 띄우기 전에 `setCleanerButtonsEnabled(false)`로 메인·보조 버튼을 잠그고(비활성 · alpha 0.55) `정리 후보를 찾는 중입니다. N개 확인` 문구와 「중단」 버튼을 즉시 보여 준다. 끝나면(취소 포함) 버튼을 다시 푼다. 결과 0건이면 `cleaner_none_found` = **“정리할 파일을 찾지 못했습니다.”**를 보여 준다.
+7. **유지** — `FullFolderScanner` 엔진 · 안전 제외(`Android/data` · `Android/obb` · `.thumbnails` · 숨김 · 시스템) · 최대 깊이 12 · 40,000개 상한 · `중단` · `directDeleteFile` + `planDelete/executeDeletePlan` 삭제 흐름 · 실패 건수 표시는 그대로다. `'치료'→'보호'` 3곳은 대표님 확인 대기로 이번에도 건드리지 않았다.
+8. **버전 · 테스트** — `versionCode 14` / `versionName 6.7.0`(`app_version` 6.7.0), `docs/index.html` `V6.7` · `6.7.0 (versionCode 14)` · `?v=67`. JVM 단위 테스트 **304개** 통과(V6.6 296개 − `V66ContentTest`의 옛 대화상자 흐름·버전 검사 2개 제거 → 신규 `V67ContentTest` 10개: 버전·docs, 메인/보조 버튼·한 줄 설명, 허용 시 대화상자 없이 즉시 스캔, 미허용 시 설정 직행+`pending`, onResume 복귀 자동 스캔/토스트, 권한 행 경로 자동 스캔, 거부 재탭 SAF 제안·라벨 보조, 즉각 피드백·0건 문구, 옛 대화상자 문구 제거, `치료` 문구 유지). 서명 키(`debug.keystore`, SHA-256 `d9eb63cd…2466`) · 패키지명 · 앱 이름은 그대로라 V6.6 위에 덮어 설치된다.
+9. **실기기 확인 필요** — 첫 탭(미허용)에서 대화상자 없이 시스템 ‘모든 파일에 대한 액세스’ 화면이 바로 뜨는지, 허용 후 돌아오면 자동 스캔, 거부 후 돌아오면 토스트 1회 + 라벨 보조, 재탭 시 SAF 안내 토스트, 이후 탭은 대화상자 없이 즉시 스캔, 권한 설정 5번째 행 경로 자동 스캔, 진행 문구·「중단」·버튼 비활성, 0건 문구, SAF·삭제 흐름 회귀. 이 환경엔 기기가 없어 단위 테스트 · 리소스 · APK 정적으로만 확인했다.
 
 ## V6.6에서 바뀐 점 (클리너 전체 폴더 검사 — 모든 파일 액세스)
 
@@ -218,14 +232,14 @@ LinkSanitizer 휴리스틱(단축 URL·IP 직접 호출·유사 도메인·APK �
 | `PACKAGE_USAGE_STATS` | 클리너 > 미사용 앱 찾기(사용 정보 접근 — 사용자가 설정에서 직접 허용) | 미사용 앱 찾기를 누를 때 |
 | 알림 접근(`BIND_NOTIFICATION_LISTENER_SERVICE`) | 문자 링크 감시 | 설정 화면에서 직접 허용 |
 
-- 저장소 전체 접근(`MANAGE_EXTERNAL_STORAGE`)·`READ_EXTERNAL_STORAGE`는 V2에서 쓰지 않는다(제거). APK·폴더는 SAF로 고른 것만 읽는다.
+- `MANAGE_EXTERNAL_STORAGE`(모든 파일 액세스)는 V6.6에서 클리너 전체 폴더 검사용으로 **선택 허용**이며, Android 10 이하만 `READ_EXTERNAL_STORAGE`로 폴백한다. APK·폴더는 여전히 SAF로 고른 것만 읽는다.
 - `READ_SMS`는 문자 알림 감시에 필요하지 않다(알림 접근은 별도 권한). 문자 내용을 저장하거나 외부로 보내지 않는다.
 
 ## 화면 흐름
 
 - **홈**: 상단 상태 알약(보호 상태 + 실제 Wi-Fi) · 말풍선 · 로봇 강아지 가디언 히어로(애니메이션) · 가운데 큰 원형 `전체 검사` 버튼 · 보조 버튼 `정리`(클리너) · `문자 감시`(상태 표시 — 누르면 켜기/끄기 · `문자 검사` 대화상자) · 상단 `로그 보기` · 하단 탭(홈 / 클리너 / 파일).
 - **활동 · 로그**(상단 `로그 보기`): 개별 검사(어플 · APK · 문자) · 보호 메달 · 최근 7일 막대그래프 · 오늘의 활동 · Wi-Fi 암호화 점검 · 감시 설정 2개(실시간 감시 · 문자 링크 감시, 기본 꺼짐) · 저장공간 · 악성코드 목록 · 진단.
-- **클리너**: 폴더 선택 → 정리 후보(정크 · 중복) 목록 · 선택/전체 선택 · 고른 항목 삭제 / 미사용 앱 찾기(90일) · 앱 정보 · 제거.
+- **클리너**: 「정리 후보 찾기」(원클릭 전체 폴더 검사 · 모든 파일 액세스) · 「폴더 골라 정리 후보 찾기」(SAF) → 정리 후보(정크 · 중복) 목록 · 선택/전체 선택 · 고른 항목 삭제 / 미사용 앱 찾기(90일) · 앱 정보 · 제거.
 - **파일**: 폴더 열어 파일 보기(폴더 이동 · 정렬 · 검색 · 선택/전체 선택 · 삭제) / 폴더 검사 / APK 검사.
 - **진행 화면**: 로봇 강아지 가디언 검사 애니메이션(스캔 호 회전 · 빠른 호흡) · 단계 표시(예 `1/3 · 어플 검사`) · 큰 카운트 숫자 · 현재 대상 이름 · 경로 · 진행 바 · 발견 카드(최대 3) · 최근 항목 스트림(24줄) · `중단`.
 - **결과 화면**: 고정 헤더(큰 제목, 설명, 담백한 한 줄, 큰 숫자, 요약 숫자, 단계별 요약 칩, 권한이 늘어난 앱 카드, 필터 탭) + 스크롤 목록(접기/펼치기) + `내보내기` / `다시 검사` / `처음으로`.
@@ -250,7 +264,7 @@ LinkSanitizer 휴리스틱(단축 URL·IP 직접 호출·유사 도메인·APK �
 
 - Kotlin, AGP 8.5.2, Gradle 8.9, compileSdk/targetSdk 34, minSdk 26, JDK 17.
 - debug 서명은 저장소의 `debug.keystore`(공개용 Android debug key)를 사용한다.
-- JVM 단위 테스트 **278개**: V6.5 GuardianOnboardingTest 12개(상태 머신 GRANTED/REQUESTABLE/PERMANENT/RESTRICTED · 행 4개 문구 · 설정 대화상자 닫힘 · onResume 갱신 · 인텐트 배선) · V65ContentTest 9개(버전 6.5.0 · 설치 페이지 V6.5 · 클리너 대화상자 중복 수정 · 홈 알림 권한 칩 · 문자 감시 1단계 · 온보딩 알림 접근 비자동 · 새 문구 예의 · `치료` 문구 유지 · 결과/최근 문자 거부 안내), V6.4 FormatStringAuditTest 4개(포맷 문자열 전수 검사 · `link_phishing_version` 회귀 · `%d` 자리 `formatCount` 금지 · 위치/일반 지정자 혼용 금지) · V64ContentTest 6개(결과 화면 스크롤 구조 · 작은 키리니 탭 · 문자 감시 버튼 라벨 · 클리너 탭 안내 · `치료` 문구 유지 · 버전 6.4.0), V6.3 KiriniGrowthTest 13개(3단계 경계 · 성장 막대 비율 · 전체 검사 3개 하루 1회 · 부분 검사 1개 하루 1회 · 가챠 확률대 10% · 황금 먹이 5칸 · 단계 전환 · 24시간 감시 보상 · 안전하게 지킨 기간) · GuardianOnboardingTest 6개 · BackgroundWatchTest 8개 · LastScanTest 4개 · V63ContentTest 11개(용어 통일 · 첫 화면 높이 · 히어로 클릭 · 단계 그림 투명 PNG · 3D 루프 에셋 · 로그 뒤로가기 · 결과 작은 키리니 · 건너뛴 단계 바로가기 · `치료` 문구 유지 · 문구 존댓말), V6.2 GuardianKirinArtTest 5개(가디언 키리니 눈 좌표 · 눈꺼풀 색 · 반짝이 영역) · GuardianKirinAssetTest 8개(투명 PNG · 눈동자 위 좌표 · 옛 문구 잔존 검사 · 버전 6.4.0 · 설치 페이지), V6 신규 21개(GuardianAnimSpec 11 — 서로 다른 주기 · 연속성 · 눈 깜빡임 · 완료 동작 · 스캔 호 / Guardian3dAssetSpec 10 — 에셋 경로 · 메타 파싱 · 프레임 인덱스 · 프레임 이름 규칙 · 루프 파일 경로), V5 가디언 로직(GuardianTheme 2, ProtectionMedal 9, WifiSecurityEvaluator 10, ScanTrendAggregator 7, GuardianMessages 11, GuardianActivity 9), 판정(화이트리스트·사이드로드·접근성·해시 일치), 설치 경로 변환, 권한 스냅샷 비교/JSON, 링크 추출·화이트리스트·쿼리스트링 제거·피싱 목록 일치, APK 사전 판정, 결과 요약·내보내기, 기존 형식·해시·스캔 엔진 테스트, 뮤린 모듈 테스트(TrustGuard 11 · LinkSanitizer 22 · V4 클리너 엔진 13), V3 통합 테스트(13).
+- JVM 단위 테스트 **304개**: V6.7 V67ContentTest 10개(원클릭 흐름) · V6.6 FullFolderScannerTest 8개(분류 · 중복 · 제외 경로 · 보호 경로 · 안전 상한 · 취소/깊이 · 진행 · SHA-256) · V66ContentTest 10개(매니페스트 · 권한 유틸 · 클리너 UI · 삭제 안전 · 5번째 행 · 문서) · V6.5 GuardianOnboardingTest 12개(상태 머신 GRANTED/REQUESTABLE/PERMANENT/RESTRICTED · 행 4개 문구 · 설정 대화상자 닫힘 · onResume 갱신 · 인텐트 배선) · V65ContentTest 7개(클리너 대화상자 중복 수정 · 홈 알림 권한 칩 · 문자 감시 1단계 · 온보딩 알림 접근 비자동 · 새 문구 예의 · `치료` 문구 유지 · 결과/최근 문자 거부 안내), V6.4 FormatStringAuditTest 4개(포맷 문자열 전수 검사 · `link_phishing_version` 회귀 · `%d` 자리 `formatCount` 금지 · 위치/일반 지정자 혼용 금지) · V64ContentTest 6개(결과 화면 스크롤 구조 · 작은 키리니 탭 · 문자 감시 버튼 라벨 · 클리너 탭 안내 · `치료` 문구 유지 · 버전 6.4.0), V6.3 KiriniGrowthTest 13개(3단계 경계 · 성장 막대 비율 · 전체 검사 3개 하루 1회 · 부분 검사 1개 하루 1회 · 가챠 확률대 10% · 황금 먹이 5칸 · 단계 전환 · 24시간 감시 보상 · 안전하게 지킨 기간) · GuardianOnboardingTest 6개 · BackgroundWatchTest 8개 · LastScanTest 4개 · V63ContentTest 11개(용어 통일 · 첫 화면 높이 · 히어로 클릭 · 단계 그림 투명 PNG · 3D 루프 에셋 · 로그 뒤로가기 · 결과 작은 키리니 · 건너뛴 단계 바로가기 · `치료` 문구 유지 · 문구 존댓말), V6.2 GuardianKirinArtTest 5개(가디언 키리니 눈 좌표 · 눈꺼풀 색 · 반짝이 영역) · GuardianKirinAssetTest 8개(투명 PNG · 눈동자 위 좌표 · 옛 문구 잔존 검사 · 버전 6.7.0 · 설치 페이지), V6 신규 21개(GuardianAnimSpec 11 — 서로 다른 주기 · 연속성 · 눈 깜빡임 · 완료 동작 · 스캔 호 / Guardian3dAssetSpec 10 — 에셋 경로 · 메타 파싱 · 프레임 인덱스 · 프레임 이름 규칙 · 루프 파일 경로), V5 가디언 로직(GuardianTheme 2, ProtectionMedal 9, WifiSecurityEvaluator 10, ScanTrendAggregator 7, GuardianMessages 11, GuardianActivity 9), 판정(화이트리스트·사이드로드·접근성·해시 일치), 설치 경로 변환, 권한 스냅샷 비교/JSON, 링크 추출·화이트리스트·쿼리스트링 제거·피싱 목록 일치, APK 사전 판정, 결과 요약·내보내기, 기존 형식·해시·스캔 엔진 테스트, 뮤린 모듈 테스트(TrustGuard 11 · LinkSanitizer 22 · V4 클리너 엔진 13), V3 통합 테스트(13).
 
 ## 매일 자동 갱신 (GitHub Actions 템플릿)
 

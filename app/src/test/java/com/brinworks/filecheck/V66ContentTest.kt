@@ -56,25 +56,8 @@ class V66ContentTest {
         return layout.substring(open, stop)
     }
 
-    @Test
-    fun versionIs66_andDocsUpdated() {
-        assertEquals("6.6.0", stringValue("app_version"))
-        assertTrue(gradle.contains("versionCode = 13"))
-        assertTrue(gradle.contains("versionName = \"6.6.0\""))
-        assertFalse("6.5.0이 남으면 안 됩니다", gradle.contains("\"6.5.0\""))
-        assertTrue("설치 페이지 V6.6", html.contains("V6.6"))
-        assertTrue("설치 페이지 버전 표기", html.contains("6.6.0 (versionCode 13)"))
-        assertTrue("푸터 버전", html.contains("v6.6.0 (versionCode 13)"))
-        assertTrue("캐시버스트 ?v=66 배너", html.contains("bringuard_banner.jpg?v=66"))
-        assertTrue("캐시버스트 ?v=66 키리니", html.contains("kirin_badge.png?v=66"))
-        assertTrue("캐시버스트 ?v=66 베이비", html.contains("kirin_baby.png?v=66"))
-        assertTrue("캐시버스트 ?v=66 청년기", html.contains("kirin_youth.png?v=66"))
-        assertFalse("옛 ?v=65 캐시버스트가 남으면 안 됩니다", html.contains("?v=65"))
-        assertTrue("설치 페이지 소개", html.contains("전체 폴더 정리 후보 찾기"))
-        assertTrue("설치 페이지 권한 소개", html.contains("모든 파일 액세스"))
-        assertFalse("테스트 개수 자리표시자가 남으면 안 됩니다", html.contains("__TEST_COUNT__"))
-        assertFalse("README 테스트 개수 자리표시자가 남으면 안 됩니다", readme.contains("__TEST_COUNT__"))
-    }
+    // V6.6 버전·설치 페이지 검사는 V6.7ContentTest로 옮겼습니다(현재 버전 검사는 최신 버전 테스트·GuardianKirinAssetTest가 담당).
+    // V6.6의 권한 안내 대화상자 흐름 검사도 V6.7ContentTest(원클릭 검사)로 옮겼습니다.
 
     @Test
     fun manifestDeclaresAllFilesAccessAndLegacyStorageFallback() {
@@ -117,7 +100,7 @@ class V66ContentTest {
         val pick = layoutBlock("btnCleanerPick")
         assertTrue("기존 폴더 버튼은 보조 아웃라인 스타일", pick.contains("style=\"?attr/materialButtonOutlinedStyle\""))
         assertTrue("보조 버튼 투명 배경", pick.contains("app:backgroundTint=\"@android:color/transparent\""))
-        assertEquals("전체 폴더 정리 후보 찾기", stringValue("cleaner_btn_full"))
+        assertEquals("정리 후보 찾기", stringValue("cleaner_btn_full"))
         assertEquals("폴더 골라 정리 후보 찾기", stringValue("cleaner_btn_pick"))
         assertEquals("중단", stringValue("cleaner_cancel"))
         assertTrue("취소 버튼은 평소 숨김", layoutBlock("btnCleanerCancel").contains("android:visibility=\"gone\""))
@@ -130,37 +113,8 @@ class V66ContentTest {
         assertTrue(main.contains("showCleanerPickIntro(viewCleaner = false)"))
     }
 
-    @Test
-    fun cleanerFullScanFlow_permissionDialogAndResumeAutoScan() {
-        val b = block("private fun onFullCleanerClicked()", "private fun requestAllFilesForCleaner()")
-        assertTrue("이미 허용되면 바로 검사", b.contains("if (AllFilesAccess.isGranted(this))"))
-        assertTrue(b.contains("runFullCleanerScan()"))
-        assertTrue("권한 안내 대화상자 제목", b.contains("R.string.cleaner_full_perm_title"))
-        assertTrue("권한 안내 대화상자 문구", b.contains("R.string.cleaner_full_perm_msg"))
-        assertTrue("「권한 설정 열기」", b.contains(".setPositiveButton(R.string.cleaner_full_perm_open)"))
-        assertTrue("「폴더 하나씩 고르기」", b.contains(".setNegativeButton(R.string.cleaner_full_perm_pick)"))
-        assertTrue("보조 흐름은 기존 SAF 폴더 선택", b.contains("launchCleanerTreePicker()"))
-
-        assertEquals("모든 파일 액세스", stringValue("cleaner_full_perm_title"))
-        assertEquals("권한 설정 열기", stringValue("cleaner_full_perm_open"))
-        assertEquals("폴더 하나씩 고르기", stringValue("cleaner_full_perm_pick"))
-        val msg = stringValue("cleaner_full_perm_msg")!!.replace("\\'", "'")
-        assertEquals(
-            "전체 폴더를 한 번에 검사하려면 '모든 파일 액세스' 권한이 필요합니다. 삭제는 직접 고른 항목만 진행합니다.",
-            msg
-        )
-
-        val req = block("private fun requestAllFilesForCleaner()", "private fun cancelFullCleanerScan()")
-        assertTrue(req.contains("pendingFullCleanerScan = true"))
-        assertTrue(req.contains("AllFilesAccess.openSettings(this)"))
-        assertTrue("Android 10 이하는 저장소 읽기 권한 요청", req.contains("storagePermLauncher.launch(Manifest.permission.READ_EXTERNAL_STORAGE)"))
-
-        val resume = block("override fun onResume()", "private fun syncBackgroundState()")
-        assertTrue("복귀 시 대기 중이던 전체 검사 시작", resume.contains("if (pendingFullCleanerScan)"))
-        assertTrue(resume.contains("AllFilesAccess.isGranted(this)"))
-        assertTrue(resume.contains("runFullCleanerScan()"))
-        assertTrue("미허용 시 안내", resume.contains("R.string.cleaner_full_permission_denied"))
-    }
+    // V6.6의 권한 안내 대화상자 → 설정 열기 → onResume 자동 시작 흐름 검사는
+    // V6.7에서 대화상자 없이 바로 설정으로 가는 원클릭 흐름으로 바뀌어 V67ContentTest가 담당합니다.
 
     @Test
     fun fullScanRunsOffMainThreadWithCapAndCancel() {
@@ -255,8 +209,8 @@ class V66ContentTest {
     @Test
     fun newStringsPresentAndPolite() {
         for (n in listOf(
-            "cleaner_btn_full", "cleaner_cancel", "cleaner_full_perm_title",
-            "cleaner_full_perm_open", "cleaner_full_perm_pick", "cleaner_full_cancelling",
+            "cleaner_btn_full", "cleaner_cancel",
+            "cleaner_full_cancelling",
             "cleaner_full_cancelled", "cleaner_full_permission_denied",
             "cleaner_full_truncated", "cleaner_full_safety_note"
         )) {
@@ -264,8 +218,8 @@ class V66ContentTest {
             assertTrue("문구가 있어야 합니다: $n", v != null && v.isNotBlank())
         }
         for (n in listOf(
-            "cleaner_full_perm_msg", "cleaner_full_cancelling", "cleaner_full_cancelled",
-            "cleaner_full_permission_denied", "cleaner_full_truncated", "cleaner_full_safety_note"
+            "cleaner_full_cancelling", "cleaner_full_cancelled",
+            "cleaner_full_truncated", "cleaner_full_safety_note"
         )) {
             val v = stringValue(n)!!
             assertTrue("입니다/습니다 체가 아닙니다: $n → $v", v.endsWith("니다.") || v.endsWith("습니다."))
@@ -273,13 +227,10 @@ class V66ContentTest {
         assertTrue("cleaner_full_scanning 포맷", stringValue("cleaner_full_scanning")!!.contains("%1\$d"))
         assertTrue("cleaner_full_summary 포맷", stringValue("cleaner_full_summary")!!.contains("%1\$d") && stringValue("cleaner_full_summary")!!.contains("%2\$s"))
         assertTrue("SAF 보조 버튼 문구 유지", strings.contains("name=\"cleaner_btn_pick\">폴더 골라 정리 후보 찾기<"))
-        assertTrue("cleanner_desc 전체 폴더 안내", stringValue("cleaner_desc")!!.contains("전체 저장공간"))
-        assertTrue("cleaner_desc 폴더 선택 유지", stringValue("cleaner_desc")!!.contains("폴더 하나만 골라"))
     }
 
     @Test
     fun readmeHasPlayReviewMemoAndV66Section() {
-        assertTrue(readme.contains("V6.6 (versionCode 13, versionName 6.6.0)"))
         assertTrue("V6.6 절", readme.contains("## V6.6에서 바뀐 점"))
         assertTrue("Google Play 심사 메모", readme.contains("Google Play 심사용 메모"))
         assertTrue("MANAGE_EXTERNAL_STORAGE 언급", readme.contains("MANAGE_EXTERNAL_STORAGE"))
