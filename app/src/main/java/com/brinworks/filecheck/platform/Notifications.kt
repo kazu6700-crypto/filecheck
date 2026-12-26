@@ -8,12 +8,14 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.brinworks.filecheck.MainActivity
 import com.brinworks.filecheck.R
+import com.brinworks.filecheck.engine.PhishingBlockText
 
 /** 브린가드 알림(실시간 감시 상태 1줄, 새 앱 확인, 문자 링크 확인). */
 object Notifications {
@@ -150,20 +152,29 @@ object Notifications {
         }
     }
 
-    /** 문자 속 링크가 위험할 수 있을 때. 탭하면 앱에서 그 링크의 판정 근거를 보여 준다. */
-    fun postLinkAlert(
+    /**
+     * V6.8: 문자 속 링크가 위험할 수 있거나 알림을 가렸을 때. 탭하면 앱에서 그 링크의 판정 근거를 보여 준다.
+     * hidden = true 이면 원래 문자 알림을 cancelNotification()으로 가렸다는 뜻이고 제목이 「피싱 차단 경고」가 됩니다.
+     * 원본 링크를 자동으로 열지 않고 도메인·위험 근거만 보여 줍니다.
+     * 가족 위험 알림 번호가 저장돼 있으면 「가족에게 알리기」 동작(ACTION_SENDTO 문자 초안)을 붙입니다.
+     * 자동 발송이 아니며 사용자가 문자 앱에서 보내기를 눌러야 발송됩니다(SEND_SMS 권한 없음).
+     */
+    fun postPhishingAlert(
         context: Context,
         host: String,
         path: String,
         verdictType: String,
         basis: String,
-        reason: String
+        reason: String,
+        hidden: Boolean = false,
+        familyNumber: String = ""
     ) {
         if (!canPost(context)) return
         ensureChannels(context)
         val display = if (path.isEmpty()) host else "$host$path"
-        val title = "위험한 문자 링크 감지"
+        val title = if (hidden) "피싱 차단 경고" else "위험한 문자 링크 감지"
         val evidence = "근거: $basis — $reason"
+        val hiddenLine = if (hidden) "\n위험한 문자 알림을 가렸습니다. 문자 원본은 문자 앱에서 확인하실 수 있습니다." else ""
         val extras = Intent().apply {
             putExtra(EXTRA_OPEN_LINK_VERDICT, true)
             putExtra(EXTRA_LINK_HOST, host)
@@ -172,20 +183,33 @@ object Notifications {
             putExtra(EXTRA_LINK_BASIS, basis)
             putExtra(EXTRA_LINK_REASON, reason)
         }
-        val n = NotificationCompat.Builder(context, CHANNEL_LINK_ALERT)
+        val builder = NotificationCompat.Builder(context, CHANNEL_LINK_ALERT)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(title)
             .setContentText(evidence)
             .setStyle(
                 NotificationCompat.BigTextStyle()
-                    .bigText("$title\n$evidence\n주소: $display")
+                    .bigText("$title\n$evidence\n주소: $display$hiddenLine")
             )
             .setContentIntent(openAppIntent(context, extras))
             .setAutoCancel(true)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
-            .build()
+        if (familyNumber.isNotBlank()) {
+            try {
+                val digits = familyNumber.trim().replace("-", "").replace(" ", "")
+                val sms = Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:$digits")).apply {
+                    putExtra("sms_body", PhishingBlockText.familySmsDraft(host, path, verdictType))
+                }
+                val send = PendingIntent.getActivity(
+                    context, 12, sms,
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                )
+                builder.addAction(0, context.getString(R.string.phishing_family_action), send)
+            } catch (_: Exception) {
+            }
+        }
         try {
-            NotificationManagerCompat.from(context).notify(NOTIF_ID_LINK_ALERT, n)
+            NotificationManagerCompat.from(context).notify(NOTIF_ID_LINK_ALERT, builder.build())
         } catch (_: SecurityException) {
         }
     }

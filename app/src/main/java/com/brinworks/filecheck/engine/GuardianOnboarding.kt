@@ -57,6 +57,9 @@ object GuardianOnboarding {
     const val GROUP = "감시 · 정리 기능"
     const val FOOTER = "권한 없이 동작합니다: 어플 검사 · 폴더 정리 · 주기 백그라운드 검사"
 
+    /** V6.8: 각 권한 행에 ‘왜 필요한지’ 한 줄을 기본으로 보여 줍니다(ⓘ 안에만 숨기지 않음). */
+    const val WHY_LEAD = "브린가드를 설치하고 검사를 하려면 아래 권한이 필요합니다. 각 권한이 왜 필요한지 먼저 알려 드립니다."
+
     const val BADGE_GRANTED = "✓ 허용됨"
     const val BADGE_ALLOW = "허용"
     const val BADGE_SETTINGS = "설정 열기"
@@ -79,31 +82,31 @@ object GuardianOnboarding {
         PermissionRow(
             permission = OnboardingPermission.POST_NOTIFICATIONS,
             title = "알림",
-            desc = "실시간 감시 상태와 경고를 알림창에 보여 드립니다.",
+            desc = "실시간 검사 결과와 위험 알림을 띄우기 위해 필요합니다.",
             detail = "실시간 감시가 켜져 있는 동안 알림창에 상태를 표시하고, 새로 설치된 어플이나 문자 링크에서 확인할 항목이 있을 때 알려 드립니다."
         ),
         PermissionRow(
             permission = OnboardingPermission.READ_SMS,
             title = "문자 읽기",
-            desc = "최근 문자의 링크를 확인합니다. 문자 내용은 보내지 않습니다.",
+            desc = "스미싱·보이스피싱 문자 링크를 검사하기 위해 필요합니다.",
             detail = "최근 문자에서 링크를 뽑으려면 문자 읽기 권한이 필요합니다. 문자 내용은 저장하거나 외부로 보내지 않으며, 링크의 호스트와 경로만 확인합니다. $SMS_NO_SEND"
         ),
         PermissionRow(
             permission = OnboardingPermission.NOTIFICATION_LISTENER,
             title = "알림 접근",
-            desc = "문자 알림의 링크를 자동으로 확인합니다.",
-            detail = "문자로 온 링크를 알림에서 자동으로 확인하려면 알림 접근을 허용하시면 됩니다. 문자 내용은 저장하거나 외부로 보내지 않습니다. 이 항목을 허용하셔도 문자 감시 스위치는 홈에서 직접 켜시게 됩니다."
+            desc = "위험한 문자 알림이 뜨는 순간 가리고 경고하기 위해 필요합니다.",
+            detail = "문자로 온 링크를 알림에서 자동으로 확인하려면 알림 접근을 허용하시면 됩니다. 문자 내용은 저장하거나 외부로 보내지 않습니다. 이 항목을 허용하셔도 문자 감시 스위치는 홈에서 직접 켜시게 됩니다. 문자 감시를 켜고 「피싱 알림 자동 가리기」가 켜져 있으면 위험한 문자 알림을 가리고 경고합니다. 안드로이드 정책상 문자 원본은 삭제하지 않습니다."
         ),
         PermissionRow(
             permission = OnboardingPermission.USAGE_ACCESS,
             title = "사용 정보 접근",
-            desc = "90일 넘게 사용하지 않은 어플을 찾습니다.",
+            desc = "오래 안 쓴 앱을 찾아 정리하기 위해 필요합니다.",
             detail = "90일 넘게 사용하지 않은 어플을 찾아 드립니다(시스템 앱 · 설치 14일 미만 제외, 사용 기록이 없는 어플은 설치 이후 쓰지 않은 것으로 봅니다). 사용 기록은 이 기기 밖으로 나가지 않습니다."
         ),
         PermissionRow(
             permission = OnboardingPermission.ALL_FILES_ACCESS,
             title = ALL_FILES_TITLE,
-            desc = "저장공간 전체에서 정리 후보를 찾습니다.",
+            desc = "저장공간 전체에서 임시·중복·설치 파일을 한 번에 찾기 위해 필요합니다.",
             detail = "$ALL_FILES_DETAIL $ALL_FILES_SAFETY_NOTE"
         )
     )

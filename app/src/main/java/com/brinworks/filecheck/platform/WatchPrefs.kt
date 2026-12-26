@@ -14,6 +14,8 @@ object WatchPrefs {
     private const val KEY_SCAN_CAUTIONS = "last_scan_cautions"
     private const val KEY_PERIODIC = "periodic_scan_enabled"
     private const val KEY_PERIODIC_LAST_RUN = "periodic_last_run_at"
+    private const val KEY_PHISHING_BLOCK = "phishing_notif_block_enabled"
+    private const val KEY_FAMILY_ALERT_NUMBER = "family_alert_number"
 
     private fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
@@ -64,5 +66,22 @@ object WatchPrefs {
 
     fun setPeriodicLastRunAt(context: Context, atMillis: Long) {
         prefs(context).edit().putLong(KEY_PERIODIC_LAST_RUN, atMillis).apply()
+    }
+
+    /**
+     * V6.8 ‘피싱 알림 자동 가리기’ 토글. 기본값은 켜짐(ON)입니다.
+     * 알림 접근 권한이 허용되고 문자 감시가 켜져 있을 때만 실제로 문자 알림을 가립니다.
+     */
+    fun phishingBlockEnabled(context: Context): Boolean = prefs(context).getBoolean(KEY_PHISHING_BLOCK, true)
+
+    fun setPhishingBlockEnabled(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean(KEY_PHISHING_BLOCK, enabled).apply()
+    }
+
+    /** V6.8 가족 위험 알림 번호(선택). 비어 있으면 가족 알림 동작이 나타나지 않습니다. */
+    fun familyAlertNumber(context: Context): String = prefs(context).getString(KEY_FAMILY_ALERT_NUMBER, "").orEmpty()
+
+    fun setFamilyAlertNumber(context: Context, number: String) {
+        prefs(context).edit().putString(KEY_FAMILY_ALERT_NUMBER, number.trim()).apply()
     }
 }

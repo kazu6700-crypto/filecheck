@@ -50,27 +50,7 @@ class V67ContentTest {
         return layout.substring(open, stop)
     }
 
-    @Test
-    fun versionIs67_andDocsUpdated() {
-        assertEquals("6.7.0", stringValue("app_version"))
-        assertTrue(gradle.contains("versionCode = 14"))
-        assertTrue(gradle.contains("versionName = \"6.7.0\""))
-        assertFalse("6.6.0이 남으면 안 됩니다", gradle.contains("\"6.6.0\""))
-        assertTrue("설치 페이지 V6.7", html.contains("V6.7"))
-        assertTrue("설치 페이지 버전 표기", html.contains("6.7.0 (versionCode 14)"))
-        assertTrue("푸터 버전", html.contains("v6.7.0 (versionCode 14)"))
-        assertTrue("캐시버스트 ?v=67 배너", html.contains("bringuard_banner.jpg?v=67"))
-        assertTrue("캐시버스트 ?v=67 키리니", html.contains("kirin_badge.png?v=67"))
-        assertTrue("캐시버스트 ?v=67 베이비", html.contains("kirin_baby.png?v=67"))
-        assertTrue("캐시버스트 ?v=67 청년기", html.contains("kirin_youth.png?v=67"))
-        assertFalse("옛 ?v=66 캐시버스트가 남으면 안 됩니다", html.contains("?v=66"))
-        assertTrue("설치 페이지 V6.7 변경 카드", html.contains("V6.7에서 바뀐 점"))
-        assertTrue("설치 페이지 원클릭 소개", html.contains("정리 후보 찾기"))
-        assertFalse("테스트 개수 자리표시자가 남으면 안 됩니다", html.contains("__TEST_COUNT__"))
-        assertFalse("README 테스트 개수 자리표시자가 남으면 안 됩니다", readme.contains("__TEST_COUNT__"))
-        assertTrue("README 버전", readme.contains("V6.7 (versionCode 14, versionName 6.7.0)"))
-        assertTrue("README V6.7 절", readme.contains("## V6.7에서 바뀐 점"))
-    }
+    // V6.7 버전·설치 페이지 검사는 V6.8ContentTest로 옮겼습니다(현재 버전 검사는 최신 버전 테스트·GuardianKirinAssetTest가 담당).
 
     @Test
     fun cleanerLayout_oneMainButtonAndSafSecondary() {

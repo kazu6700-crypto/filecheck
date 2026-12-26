@@ -89,6 +89,7 @@ import com.brinworks.filecheck.engine.LinkVerdictType
 import com.brinworks.filecheck.engine.PermissionIncrease
 import com.brinworks.filecheck.engine.PermissionLabels
 import com.brinworks.filecheck.engine.PermissionWatch
+import com.brinworks.filecheck.engine.PhishingBlockText
 import com.brinworks.filecheck.engine.ReasonText
 import com.brinworks.filecheck.engine.ResultCategory
 import com.brinworks.filecheck.engine.ResultItem
@@ -122,6 +123,7 @@ import com.brinworks.filecheck.platform.LinkCheckService
 import com.brinworks.filecheck.platform.Notifications
 import com.brinworks.filecheck.platform.OnboardingPrefs
 import com.brinworks.filecheck.platform.PermissionStore
+import com.brinworks.filecheck.platform.PhishingBlockStore
 import com.brinworks.filecheck.platform.PhishingRepository
 import com.brinworks.filecheck.platform.RealtimeWatchService
 import com.brinworks.filecheck.platform.SafSource
@@ -174,6 +176,8 @@ import kotlin.math.min
 class MainActivity : AppCompatActivity() {
 
     private enum class Screen { DASHBOARD, CLEANER, FILES, LOG, PROGRESS, RESULT, ONBOARDING }
+    /** V6.8: 첫 실행 온보딩의 2단계 — 1단계 인트로(브린가드 소개) → 2단계 권한 안내(리스트 5행). */
+    private enum class OnboardingStage { INTRO, PERMISSIONS }
     private enum class ScanMode { FULL, APP, APK, SMS, FOLDER }
     private enum class ResultFilter { THREAT, CAUTION, INFO, ALL }
     private enum class CleanerMode { SAF, FULL }
@@ -213,6 +217,13 @@ class MainActivity : AppCompatActivity() {
     private var suppressFilter = false
     private var onboardingBuilt = false
     private var onboardingFromSettings = false
+    private var onboardingStage = OnboardingStage.INTRO
+    private var onboardingIntroBuilt = false
+    private var onboardingIntroScroll: ScrollView? = null
+    private var onboardingPermScroll: ScrollView? = null
+    private var onboardingIntroCtaBar: LinearLayout? = null
+    private var onboardingIntroBox: LinearLayout? = null
+    private var introSigText: TextView? = null
     private var tvOnboardLocation: TextView? = null
     private var tvOnboardTitle: TextView? = null
     private var tvOnboardCount: TextView? = null
@@ -674,6 +685,7 @@ class MainActivity : AppCompatActivity() {
         lastScanAt = WatchPrefs.lastScanAt(this)
 
         buildOnboarding()
+        buildOnboardingIntro()
         // V6.3 첫 실행: 권한 온보딩을 먼저 보여 주고, 이미 마쳤으면 홈으로 바로 들어옵니다.
         if (!OnboardingPrefs.isDone(this)) showScreen(Screen.ONBOARDING) else showScreen(Screen.DASHBOARD)
         refreshWatchUi()
@@ -837,6 +849,11 @@ class MainActivity : AppCompatActivity() {
         sectionOnboarding = findViewById(R.id.sectionOnboarding)
         onboardingBox = findViewById(R.id.onboardingBox)
         onboardingCtaBar = findViewById(R.id.onboardingCtaBar)
+        // V6.8: 1단계 인트로(처음 실행에만) — 2단계 권한 안내는 위 onboardingScroll / onboardingBox 그대로
+        onboardingIntroScroll = findViewById(R.id.onboardingIntroScroll)
+        onboardingPermScroll = findViewById(R.id.onboardingScroll)
+        onboardingIntroCtaBar = findViewById(R.id.onboardingIntroCtaBar)
+        onboardingIntroBox = findViewById(R.id.onboardingIntroBox)
         tvKiriniLine = findViewById(R.id.tvKiriniLine)
         progressKirini = findViewById(R.id.progressKirini)
         btnLogBack = findViewById(R.id.btnLogBack)
@@ -904,7 +921,8 @@ class MainActivity : AppCompatActivity() {
         highlightTab(screen)
         if (screen == Screen.DASHBOARD) refreshDashboard()
         if (screen == Screen.LOG) refreshLogScreen()
-        if (screen == Screen.ONBOARDING) refreshOnboardingStates()
+        // V6.8: 처음 실행은 1단계 인트로부터, 설정 → ‘권한 설정’은 곧바로 2단계 권한 안내 리스트.
+        if (screen == Screen.ONBOARDING) showOnboardingStage(if (onboardingFromSettings) OnboardingStage.PERMISSIONS else OnboardingStage.INTRO)
         if (screen == Screen.CLEANER) applyFullCleanerButtonLabel()
     }
 
@@ -946,6 +964,23 @@ class MainActivity : AppCompatActivity() {
         updateTrendCard()
         renderTimeline()
         updateLastScanCard()
+        renderPhishingBlockLog()
+    }
+
+    /** V6.8: ‘로그 보기’의 「피싱 차단 기록」 — 알림 접근 단계에서 가린 위험 문자 알림(최근 10건). */
+    private fun renderPhishingBlockLog() {
+        val tv: TextView = findViewById(R.id.tvPhishingBlockLog)
+        val list = PhishingBlockStore.load(this)
+        if (list.isEmpty()) {
+            tv.text = getString(R.string.phishing_block_log_empty)
+            return
+        }
+        val sb = StringBuilder()
+        for (r in list.take(10)) {
+            if (sb.isNotEmpty()) sb.append("\n")
+            sb.append(PhishingBlockText.line(r, formatDateTime(r.atMillis)))
+        }
+        tv.text = sb.toString()
     }
 
     private fun updateGuardianHero() {
@@ -1289,6 +1324,7 @@ class MainActivity : AppCompatActivity() {
             } else {
                 updateSigTexts()
             }
+            updateIntroSigText()
             if (repository?.isDue(System.currentTimeMillis()) == true) refreshSignature(auto = true)
         }
     }
@@ -1302,6 +1338,18 @@ class MainActivity : AppCompatActivity() {
             getString(R.string.start_sig_meta, gen, whenStr)
         } else {
             getString(R.string.start_sig_meta_asset, gen)
+        }
+        updateIntroSigText()
+    }
+
+    /** V6.8: 인트로의 ‘해시 시그니처 DB 대조’ 묶음 — 현재 시그니처 N개(실제 개수, 로딩 중에는 안내 문구). */
+    private fun updateIntroSigText() {
+        val tv = introSigText ?: return
+        val s = sigSet
+        tv.text = if (s != null) {
+            getString(R.string.intro_sig_count, formatCount(s.count))
+        } else {
+            getString(R.string.intro_sig_loading)
         }
     }
 
@@ -3025,13 +3073,69 @@ class MainActivity : AppCompatActivity() {
     private fun hasReadSms(): Boolean =
         ContextCompat.checkSelfPermission(this, Manifest.permission.READ_SMS) == PackageManager.PERMISSION_GRANTED
 
-    /** 홈의 「문자 감시」 보조 버튼. V6.5: 알림 접근이 없으면 한 번의 대화상자에서 바로 설정으로 갑니다. */
+    /** 홈의 「문자 감시」 보조 버튼. V6.5: 알림 접근이 없으면 한 번의 대화상자에서 바로 설정으로 갑니다.
+     *  V6.8: 「피싱 알림 자동 가리기」 토글(기본 ON · 알림 접근이 허용됐을 때만 실제 동작)을 함께 보여 줍니다. */
     private fun showSmsWatchDialog() {
         val smsOn = WatchPrefs.smsWatchEnabled(this) && isNotificationListenerEnabled()
         val listenerReady = isNotificationListenerEnabled()
+        val c = pal()
+
+        // V6.8: 피싱 알림 자동 가리기 토글
+        val ll = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(4), dp(20), 0)
+        }
+        val tvBlockStatus = TextView(this).apply {
+            textSize = 12f
+            setTextColor(c.muted)
+            setLineSpacing(0f, 1.2f)
+            setPadding(0, dp(2), 0, 0)
+        }
+        fun blockStatusText(): String = when {
+            !WatchPrefs.phishingBlockEnabled(this) -> getString(R.string.phishing_block_off)
+            !listenerReady -> getString(R.string.phishing_block_need_access)
+            !WatchPrefs.smsWatchEnabled(this) -> getString(R.string.phishing_block_need_watch)
+            else -> getString(R.string.phishing_block_on)
+        }
+        tvBlockStatus.text = blockStatusText()
+        val swBlock = MaterialSwitch(this).apply {
+            isChecked = WatchPrefs.phishingBlockEnabled(this@MainActivity)
+            setOnCheckedChangeListener { _, checked ->
+                WatchPrefs.setPhishingBlockEnabled(this@MainActivity, checked)
+                tvBlockStatus.text = blockStatusText()
+            }
+        }
+        val headerRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, dp(12), 0, 0)
+        }
+        val texts = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        texts.addView(TextView(this).apply {
+            text = getString(R.string.phishing_block_title)
+            textSize = 14f
+            setTextColor(c.navy)
+            setTypeface(typeface, android.graphics.Typeface.BOLD)
+        })
+        texts.addView(tvBlockStatus)
+        headerRow.addView(texts, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        headerRow.addView(
+            swBlock,
+            LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { marginStart = dp(10) }
+        )
+        ll.addView(headerRow)
+        ll.addView(TextView(this).apply {
+            text = getString(R.string.phishing_block_scope_note)
+            textSize = 11f
+            setTextColor(c.muted)
+            setLineSpacing(0f, 1.2f)
+            setPadding(0, dp(8), 0, 0)
+        })
+
         val b = AlertDialog.Builder(this)
             .setTitle(R.string.sms_watch_dialog_title)
             .setMessage(getString(if (smsOn) R.string.sms_watch_dialog_on else R.string.sms_watch_dialog_off))
+            .setView(ll)
             .setNeutralButton(R.string.sms_watch_dialog_scan) { _, _ ->
                 lastScanMode = ScanMode.SMS
                 showSmsDialog()
@@ -3763,6 +3867,8 @@ class MainActivity : AppCompatActivity() {
             onboardingFromSettings = true
             showScreen(Screen.ONBOARDING)
         })
+        // V6.8: 가족 위험 알림 번호(선택 입력 · 비어 있으면 동작 안 함)
+        ll.addView(settingsButton(getString(R.string.settings_btn_family_alert)) { showFamilyAlertDialog() })
         ll.addView(settingsButton(getString(R.string.settings_btn_ai)) { showAiSettingsDialog() })
         ll.addView(settingsButton(getString(R.string.settings_btn_sig_refresh)) { refreshSignature(auto = false) })
         ll.addView(settingsButton(getString(R.string.settings_btn_phishing_refresh)) { refreshPhishing() })
@@ -3772,6 +3878,39 @@ class MainActivity : AppCompatActivity() {
             .setTitle(R.string.settings_title)
             .setView(ll)
             .setPositiveButton(R.string.settings_btn_close, null)
+            .show()
+    }
+
+    /** V6.8: 가족 위험 알림 번호(선택 입력). 비어 있으면 동작하지 않습니다.
+     *  SEND_SMS 권한 없이, 경고 알림의 「가족에게 알리기」 버튼(ACTION_SENDTO 문자 초안)에만 씁니다. 자동 발송하지 않습니다. */
+    private fun showFamilyAlertDialog() {
+        val ll = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(8), dp(20), 0)
+        }
+        val info = TextView(this).apply {
+            text = getString(R.string.family_alert_info)
+            textSize = 12f
+            setLineSpacing(0f, 1.2f)
+            setTextColor(pal().muted)
+        }
+        val et = EditText(this).apply {
+            hint = getString(R.string.family_alert_hint)
+            inputType = InputType.TYPE_CLASS_PHONE
+            setText(WatchPrefs.familyAlertNumber(this@MainActivity))
+        }
+        ll.addView(info)
+        ll.addView(et)
+        AlertDialog.Builder(this)
+            .setTitle(R.string.family_alert_title)
+            .setView(ll)
+            .setPositiveButton(R.string.family_alert_save) { _, _ ->
+                val number = et.text?.toString().orEmpty().trim()
+                WatchPrefs.setFamilyAlertNumber(this, number)
+                if (number.isEmpty()) toast(getString(R.string.family_alert_saved_off))
+                else toast(getString(R.string.family_alert_saved, number))
+            }
+            .setNegativeButton(R.string.dialog_close, null)
             .show()
     }
 
@@ -4307,6 +4446,118 @@ class MainActivity : AppCompatActivity() {
             if (stroke != null) setStroke(dp(1), stroke)
         }
 
+    /**
+     * V6.8 1단계 인트로(처음 실행에만): 로고 · 가디언 키리니 · ‘브린가드 — AI 바이러스 체크’ ·
+     * 실제 기술(해시 시그니처 DB 대조 · 현재 시그니처 N개 · 3단 판정 · 원클릭 파일 검사 · 문자 피싱 감시 · 클리너) ·
+     * 광고·계정·구독 없음 · 민감한 본문 외부 전송 없음 안내.
+     * 하단 버튼: [나중에 둘러보기](바로 홈) · [시작하기](2단계 권한 안내로 이동).
+     */
+    private fun buildOnboardingIntro() {
+        if (onboardingIntroBuilt) return
+        onboardingIntroBuilt = true
+        val c = pal()
+        val box = onboardingIntroBox ?: return
+        box.removeAllViews()
+
+        fun label(text: String, size: Float, color: Int, bold: Boolean = false, top: Int = 0): TextView =
+            TextView(this).apply {
+                this.text = text
+                textSize = size
+                setTextColor(color)
+                if (bold) setTypeface(typeface, android.graphics.Typeface.BOLD)
+                setLineSpacing(0f, 1.25f)
+                if (top > 0) setPadding(0, dp(top), 0, 0)
+            }
+
+        // 로고 · 마스코트: 가디언 키리니
+        val mascot = ImageView(this).apply {
+            setImageResource(R.drawable.guardian_kirin_badge)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            contentDescription = getString(R.string.intro_mascot_desc)
+        }
+        box.addView(mascot, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(176)).apply { topMargin = dp(2) })
+
+        box.addView(label(getString(R.string.intro_badge), 11f, c.accentDeep, bold = true, top = 4).apply { gravity = Gravity.CENTER_HORIZONTAL })
+        box.addView(label(getString(R.string.intro_headline), 24f, c.navy, bold = true, top = 4).apply { gravity = Gravity.CENTER_HORIZONTAL })
+        box.addView(label(getString(R.string.intro_lead), 13f, c.muted, top = 6).apply { gravity = Gravity.CENTER_HORIZONTAL })
+
+        // 브린가드의 기술(실제 구현 범위)
+        box.addView(label(getString(R.string.intro_tech_title), 12f, c.accentDeep, bold = true, top = 16))
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = ContextCompat.getDrawable(this@MainActivity, R.drawable.bg_card)
+            setPadding(dp(14), dp(10), dp(14), dp(10))
+        }
+        fun feature(title: String, desc: String, extra: TextView? = null) {
+            card.addView(TextView(this).apply {
+                text = title
+                textSize = 14f
+                setTextColor(c.navy)
+                setTypeface(typeface, android.graphics.Typeface.BOLD)
+                setPadding(0, dp(8), 0, 0)
+            })
+            card.addView(TextView(this).apply {
+                text = desc
+                textSize = 12f
+                setTextColor(c.muted)
+                setLineSpacing(0f, 1.2f)
+                setPadding(0, dp(2), 0, 0)
+            })
+            if (extra != null) card.addView(extra)
+        }
+
+        val sig = label("", 12f, c.accentDeep, bold = true, top = 3)
+        introSigText = sig
+        feature(getString(R.string.intro_feature_sig_title), getString(R.string.intro_feature_sig_desc), sig)
+        feature(getString(R.string.intro_feature_ai_title), getString(R.string.intro_feature_ai_desc))
+        feature(getString(R.string.intro_feature_tools_title), getString(R.string.intro_feature_tools_desc))
+        box.addView(
+            card,
+            LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(6) }
+        )
+
+        // 약속 두 줄 (광고·계정·구독 없음 / 민감한 본문 외부 전송 없음)
+        box.addView(label("✓ " + getString(R.string.intro_promise_no_ads), 12f, c.accentDeep, bold = true, top = 10))
+        box.addView(label("✓ " + getString(R.string.intro_promise_no_upload), 12f, c.accentDeep, bold = true, top = 4))
+        box.addView(label(getString(R.string.intro_honest_note), 11f, c.muted, top = 8))
+
+        // 하단 고정 버튼줄(인트로): [나중에 둘러보기] [시작하기]
+        val bar = onboardingIntroCtaBar
+        bar?.removeAllViews()
+        val lookAround = MaterialButton(this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
+            text = getString(R.string.intro_btn_look_around)
+            isAllCaps = false
+            textSize = 14f
+            setTextColor(c.navy)
+            cornerRadius = dp(16)
+            setOnClickListener { finishOnboarding(skipped = true) }
+        }
+        val start = MaterialButton(this).apply {
+            text = getString(R.string.intro_btn_start)
+            isAllCaps = false
+            textSize = 15f
+            setTextColor(c.onAccent)
+            backgroundTintList = ColorStateList.valueOf(c.accent)
+            cornerRadius = dp(16)
+            setOnClickListener { showOnboardingStage(OnboardingStage.PERMISSIONS) }
+        }
+        val h = dp(52)
+        bar?.addView(lookAround, LinearLayout.LayoutParams(0, h, 1f))
+        bar?.addView(start, LinearLayout.LayoutParams(0, h, 1f).apply { marginStart = dp(10) })
+        updateIntroSigText()
+    }
+
+    /** V6.8: 온보딩 1단계 인트로 ↔ 2단계 권한 안내 전환. 설정에서 열면 곧바로 권한 안내(2단계)만 보여 줍니다. */
+    private fun showOnboardingStage(stage: OnboardingStage) {
+        val showIntro = stage == OnboardingStage.INTRO && !onboardingFromSettings
+        onboardingStage = if (showIntro) OnboardingStage.INTRO else OnboardingStage.PERMISSIONS
+        onboardingIntroScroll?.visibility = if (showIntro) View.VISIBLE else View.GONE
+        onboardingIntroCtaBar?.visibility = if (showIntro) View.VISIBLE else View.GONE
+        onboardingPermScroll?.visibility = if (showIntro) View.GONE else View.VISIBLE
+        onboardingCtaBar?.visibility = if (showIntro) View.GONE else View.VISIBLE
+        if (showIntro) updateIntroSigText() else refreshOnboardingStates()
+    }
+
     /** V6.6: 헤더 + 권한 행 5개(제목 · 한 줄 설명 · 배지 · ⓘ) + footer로 온보딩 화면을 채웁니다. */
     private fun buildOnboarding() {
         if (onboardingBuilt) return
@@ -4331,6 +4582,8 @@ class MainActivity : AppCompatActivity() {
         tvOnboardTitle = label(GuardianOnboarding.TITLE_FIRST, 22f, c.navy, bold = true, top = 4)
         onboardingBox.addView(tvOnboardTitle)
         onboardingBox.addView(label(GuardianOnboarding.HEADER, 18f, c.navy, bold = true, top = 10))
+        // V6.8: 각 권한이 ‘왜 필요한지’ 먼저 안내하고 리스트로 보여 드립니다.
+        onboardingBox.addView(label(GuardianOnboarding.WHY_LEAD, 12f, c.muted, top = 4))
         tvOnboardCount = label("", 13f, c.accentDeep, bold = true, top = 2)
         onboardingBox.addView(tvOnboardCount)
         progressOnboard = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {

@@ -4,7 +4,7 @@
     <string name="app_name">브린가드</string>
     <string name="app_name_en">BRINGUARD</string>
     <string name="app_subtitle">모바일 시큐리티</string>
-    <string name="app_version">6.7.0</string>
+    <string name="app_version">6.8.0</string>
 
     <!-- 첫 화면 -->
     <string name="start_headline">폰을 한 번에 확인합니다.</string>
@@ -170,7 +170,7 @@
     <string name="cleaner_full_cancelling">중단하는 중입니다.</string>
     <string name="cleaner_full_cancelled">전체 폴더 검사를 중단했습니다.</string>
     <string name="cleaner_full_permission_denied">모든 파일 액세스 없이 검사하려면 폴더를 골라 주세요.</string>
-    <string name="cleaner_full_suggest_pick">모든 파일 액세스가 허용되지 않았습니다. 아래 「폴더 골라 정리 후보 찾기」로 폴더를 골라 주세요.</string>
+    <string name="cleaner_full_suggest_pick">모든 파일 액세스가 꺼져 있어요. 아래 「폴더 골라 정리 후보 찾기」를 눌러 주세요.</string>
     <string name="cleaner_full_auto_start">모든 파일 액세스가 허용되어 정리 후보 검사를 시작합니다.</string>
     <string name="cleaner_full_truncated">안전 상한(40,000개)에 도달해 일부만 확인했습니다.</string>
     <string name="cleaner_full_safety_note">Android/data · Android/obb · 숨김 폴더는 건너뜁니다.</string>
@@ -353,4 +353,43 @@
     <string name="watch_sms_enabled_toast">문자 감시를 켰습니다. 문자로 온 링크를 열기 전에 확인해 드립니다.</string>
     <string name="watch_periodic_no_notif">알림 권한이 없어 주기 검사 결과 알림은 표시되지 않지만, 주기 검사는 계속 실행됩니다.</string>
     <string name="skipped_sms_granted_rerun">문자 읽기 권한을 허용했습니다. 전체 검사를 다시 시작합니다.</string>
+
+    <!-- V6.8: 첫 화면 인트로(1단계) — 브린가드 소개 -->
+    <string name="intro_badge">모바일 시큐리티 · BRINGUARD</string>
+    <string name="intro_headline">브린가드 — AI 바이러스 체크</string>
+    <string name="intro_lead">가디언 키리니가 기기 안의 어플·APK·문자 링크를 살펴보는 모바일 백신입니다.</string>
+    <string name="intro_mascot_desc">가디언 키리니 — 브린가드 마스코트</string>
+    <string name="intro_tech_title">브린가드의 기술</string>
+    <string name="intro_feature_sig_title">해시 시그니처 DB 대조</string>
+    <string name="intro_feature_sig_desc">알려진 악성코드의 SHA-256 해시와 기기의 어플·APK를 기기 안에서 대조합니다.</string>
+    <string name="intro_sig_count">현재 시그니처 %1$s개</string>
+    <string name="intro_sig_loading">시그니처 목록을 불러오는 중입니다.</string>
+    <string name="intro_feature_ai_title">AI 추정 3단 판정</string>
+    <string name="intro_feature_ai_desc">기기 안에서 해시 대조와 규칙으로 먼저 판정하고, 확인된 위협 · 주의 · 확인 안 됨 세 단계로 나누어 보여 드립니다.</string>
+    <string name="intro_feature_tools_title">원클릭 파일 검사 · 문자 피싱 감시 · 클리너</string>
+    <string name="intro_feature_tools_desc">전체 검사 한 번, 문자로 온 링크 확인, 저장공간 정리까지 한 앱에서 다룹니다.</string>
+    <string name="intro_promise_no_ads">광고 · 계정 · 유료 구독이 없습니다.</string>
+    <string name="intro_promise_no_upload">민감한 파일 내용 · 문자 본문은 외부로 보내지 않습니다.</string>
+    <string name="intro_honest_note">해시 목록에 없는 어플은 ‘위험’으로 단정하지 않습니다. 확정은 알려진 악성코드 해시와 일치할 때만입니다. AI 추정은 무료 API 키를 직접 넣으셨을 때만 동작하며, 링크의 호스트·경로와 앱 메타데이터만 보냅니다.</string>
+    <string name="intro_btn_start">시작하기</string>
+    <string name="intro_btn_look_around">나중에 둘러보기</string>
+
+    <!-- V6.8: 피싱 문자 차단(알림 가리기 · 가족 알림 · 차단 기록) -->
+    <string name="phishing_block_title">피싱 알림 자동 가리기</string>
+    <string name="phishing_block_on">켜짐 · 위험한 문자 알림을 가리고 피싱 차단 경고를 띄웁니다.</string>
+    <string name="phishing_block_off">꺼짐</string>
+    <string name="phishing_block_need_access">알림 접근을 허용하시면 위험한 문자 알림을 자동으로 가립니다.</string>
+    <string name="phishing_block_need_watch">문자 감시를 켜시면 위험한 문자 알림을 가립니다.</string>
+    <string name="phishing_block_scope_note">안드로이드 정책상 문자 원본은 삭제할 수 없어(기본 문자 앱만 가능) 알림만 가리고 경고를 띄웁니다. 문자는 문자 앱에서 확인하실 수 있습니다.</string>
+    <string name="phishing_family_action">가족에게 알리기</string>
+    <string name="phishing_block_log_title">피싱 차단 기록</string>
+    <string name="phishing_block_log_empty">아직 가린 피싱 문자가 없습니다. 문자 감시와 알림 접근을 켜 두시면 위험한 문자 알림을 가리고 여기에 기록합니다.</string>
+    <string name="phishing_block_log_note">기기에만 저장하며 문자 본문·발신번호는 남기지 않습니다. 최근 10건까지 보여 드립니다.</string>
+    <string name="settings_btn_family_alert">가족 위험 알림 번호</string>
+    <string name="family_alert_title">가족 위험 알림 번호</string>
+    <string name="family_alert_info">위험한 문자를 발견하면 이 번호로 알릴 수 있게 경고 알림에 「가족에게 알리기」 버튼을 띄웁니다. 버튼을 누르시면 문자 앱이 열리고 보내기를 누르시면 발송됩니다. 자동으로 보내지 않으며, 설정한 번호는 이 기기에만 저장됩니다. 비워 두시면 이 버튼이 나타나지 않습니다.</string>
+    <string name="family_alert_hint">휴대폰 번호 (비워 두면 사용 안 함)</string>
+    <string name="family_alert_save">저장</string>
+    <string name="family_alert_saved">가족 위험 알림 번호를 %1$s로 저장했습니다.</string>
+    <string name="family_alert_saved_off">가족 위험 알림 번호를 비웠습니다. 가족 알림 버튼이 나타나지 않습니다.</string>
 </resources>

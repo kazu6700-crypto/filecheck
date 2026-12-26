@@ -141,10 +141,11 @@ class GuardianOnboardingTest {
         }
         val sms = GuardianOnboarding.row(OnboardingPermission.READ_SMS)
         assertTrue("문자를 보내지 않는다는 안내가 있어야 합니다", sms.detail.contains("문자를 보내지는 않으며"))
-        assertTrue("최근 문자 링크 확인 설명", sms.desc.contains("최근 문자"))
+        // V6.8: 각 행의 한 줄 설명은 대표님이 정한 ‘왜 필요한지’ 문구로 바뀌었습니다(기본 노출 · ⓘ 안에만 숨기지 않음).
+        assertEquals("스미싱·보이스피싱 문자 링크를 검사하기 위해 필요합니다.", sms.desc)
         assertEquals("문자를 보내지는 않으며, 최근 문자에서 링크만 확인합니다.", GuardianOnboarding.SMS_NO_SEND)
-        assertTrue("알림 접근 행은 문자 알림 자동 확인을 설명합니다", GuardianOnboarding.row(OnboardingPermission.NOTIFICATION_LISTENER).desc.contains("문자 알림"))
-        assertTrue("사용 정보 접근 행은 미사용 어플을 설명합니다", GuardianOnboarding.row(OnboardingPermission.USAGE_ACCESS).desc.contains("90일"))
+        assertTrue("알림 접근 행은 위험한 문자 알림을 가리고 경고하는 이유를 설명합니다", GuardianOnboarding.row(OnboardingPermission.NOTIFICATION_LISTENER).desc.contains("가리고 경고"))
+        assertTrue("사용 정보 접근 행은 오래 안 쓴 앱 정리 이유를 설명합니다", GuardianOnboarding.row(OnboardingPermission.USAGE_ACCESS).desc.contains("오래 안 쓴 앱"))
         // V6.6: 5번째 행 '모든 파일 액세스' — ⓘ 설명은 대표님이 정한 문구와 안전 안내를 담습니다.
         val allFiles = GuardianOnboarding.row(OnboardingPermission.ALL_FILES_ACCESS)
         assertEquals("모든 파일 액세스", allFiles.title)

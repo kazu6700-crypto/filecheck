@@ -3,12 +3,28 @@ package com.brinworks.filecheck.platform
 import android.app.Notification
 import android.content.Context
 import androidx.core.app.NotificationCompat
+import com.brinworks.filecheck.engine.ActivityEvent
+import com.brinworks.filecheck.engine.ActivityKind
 import com.brinworks.filecheck.engine.LinkGuard
 import com.brinworks.filecheck.engine.LinkVerdictType
+import com.brinworks.filecheck.engine.PhishingBlockRecord
+
+/** 문자 감시가 위험하다고 판정한 링크 하나(메모리에서만 씀 — 문자 본문·발신번호는 담지 않음). */
+data class PhishingHit(
+    val host: String,
+    val path: String,
+    val type: LinkVerdictType,
+    val basis: String,
+    val reason: String
+)
 
 /**
  * 문자 감시 도우미. 문자 본문은 메모리에서만 링크 추출에 쓰고 저장하지 않는다.
- * 링크 자동 열기·문자 삭제·차단·답장은 하지 않는다.
+ * 링크 자동 열기·문자 삭제·답장은 하지 않는다.
+ *
+ * V6.8: 알림 접근 단계(NotificationListenerService)에서 위험 판정된 문자 알림을
+ * cancelNotification()으로 가리고(‘피싱 알림 자동 가리기’, 기본 ON) 차단 기록을 남긴 뒤
+ * 자체 「피싱 차단 경고」 알림을 띄운다. 문자 원본은 안드로이드 정책상 삭제하지 않는다.
  */
 object SmsWatch {
 
@@ -80,22 +96,72 @@ object SmsWatch {
         return true
     }
 
-    /** 문자 본문(메모리)에서 링크를 뽑아 판정하고, 경고 대상이면 알림 하나를 띄운다. */
-    fun handle(context: Context, body: String) {
+    /** 문자 본문(메모리)에서 링크를 뽑아 판정하고, 위험 대상 중 가장 위험한 하나를 돌려줍니다. 없으면 null. */
+    fun findThreat(context: Context, body: String): PhishingHit? {
         val links = LinkGuard.extractLinks(body)
-        if (links.isEmpty()) return
+        if (links.isEmpty()) return null
         val results = LinkCheckService(context).checkAll(links)
         val warn = results
             .filter { it.verdict.shouldWarn }
             .sortedBy { if (it.verdict.type == LinkVerdictType.LISTED) 0 else 1 }
-            .firstOrNull() ?: return
-        Notifications.postLinkAlert(
-            context = context,
+            .firstOrNull() ?: return null
+        return PhishingHit(
             host = warn.link.host,
             path = warn.link.path,
-            verdictType = warn.verdict.type.name,
+            type = warn.verdict.type,
             basis = warn.verdict.basis,
             reason = warn.verdict.reasonWithReference
         )
+    }
+
+    /**
+     * 위험 판정된 문자 알림을 처리합니다.
+     * - hidden = true: 알림 접근 단계에서 원래 문자 알림을 cancelNotification()으로 가렸음 →
+     *   차단 기록(로그 보기) 저장 + 활동 기록 + 「피싱 차단 경고」 알림
+     * - hidden = false: 가리지 않음 → 기존 그대로 「위험한 문자 링크 감지」 알림
+     */
+    fun onThreatDetected(context: Context, hit: PhishingHit, hidden: Boolean) {
+        val now = System.currentTimeMillis()
+        val display = if (hit.path.isEmpty()) hit.host else "${hit.host}${hit.path}"
+        if (hidden) {
+            try {
+                PhishingBlockStore.add(
+                    context,
+                    PhishingBlockRecord(
+                        atMillis = now,
+                        host = hit.host,
+                        path = hit.path,
+                        verdictType = hit.type.name,
+                        basis = hit.basis,
+                        reason = hit.reason,
+                        hidden = true
+                    )
+                )
+            } catch (_: Exception) {
+            }
+            try {
+                GuardianHistoryStore.addEvent(
+                    context,
+                    ActivityEvent(now, ActivityKind.LINK, "피싱 문자 알림 가림", "$display · ${hit.basis}")
+                )
+            } catch (_: Exception) {
+            }
+        }
+        Notifications.postPhishingAlert(
+            context = context,
+            host = hit.host,
+            path = hit.path,
+            verdictType = hit.type.name,
+            basis = hit.basis,
+            reason = hit.reason,
+            hidden = hidden,
+            familyNumber = WatchPrefs.familyAlertNumber(context)
+        )
+    }
+
+    /** 문자 본문(메모리)에서 링크를 뽑아 판정하고, 경고 대상이면 알림 하나를 띄운다(가리지 않는 경로). */
+    fun handle(context: Context, body: String) {
+        val hit = findThreat(context, body) ?: return
+        onThreatDetected(context, hit, hidden = false)
     }
 }

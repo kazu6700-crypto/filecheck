@@ -1,6 +1,6 @@
 # 브린가드 (BRINGUARD) — 모바일 시큐리티
 
-브린웍스(BRINWORKS) 안드로이드 앱. 패키지명 `com.brinworks.filecheck` · **V6.7 (versionCode 14, versionName 6.7.0)**. 옛 이름 `백신온 (VACCINE ON)`.
+브린웍스(BRINWORKS) 안드로이드 앱. 패키지명 `com.brinworks.filecheck` · **V6.8 (versionCode 15, versionName 6.8.0)**. 옛 이름 `백신온 (VACCINE ON)`.
 
 - 설치 페이지: https://kazu6700-crypto.github.io/filecheck/
 - APK: https://kazu6700-crypto.github.io/filecheck/filecheck.apk
@@ -8,7 +8,8 @@
 - 피싱 도메인 목록: https://kazu6700-crypto.github.io/filecheck/phishing.json
 
 폰의 어플·APK 파일·문자 속 링크를 **읽기 전용**으로 확인해 3단 판정으로 담백하게 보여 준다.
-백신 검사는 무엇도 삭제·격리·이동·치료·차단하지 않으며, 링크를 자동으로 열거나 문자에 답장하지 않는다.
+백신 검사는 파일을 삭제·격리·이동하지 않으며, 링크를 자동으로 열거나 문자에 답장하지 않는다.
+V6.8 피싱 문자 차단은 위험 판정된 문자 **알림만** 가리고 경고하며, 문자 원본은 지우지 않는다(안드로이드 정책상 기본 문자 앱만 문자를 삭제할 수 있다).
 V4의 클리너·파일 탭은 사용자가 고른 항목·파일만 확인 대화상자를 거쳐 지운다.
 
 - 앱 이름/부제는 `app/src/main/res/values/strings.xml`의 `app_name` / `app_name_en` / `app_subtitle`에서만 바꾼다.
@@ -16,6 +17,20 @@ V4의 클리너·파일 탭은 사용자가 고른 항목·파일만 확인 대�
 - 이 앱은 일반 백신 제품이 아니다. "안전", "감염", "치료" 같은 보장성·공포성 문구를 쓰지 않는다. "알려진 악성코드 해시 N건 대조 · 미탐 가능 있음"을 함께 표시한다.
 - 모든 문구는 `~입니다 / ~습니다` 체.
 - VPN은 넣지 않는다(서버 비용 0원 원칙).
+
+## V6.8에서 바뀐 점 (첫 화면 2단계 인트로 · 피싱 문자 차단)
+
+대표님이 2026-12-27 04:39~04:49 통화에서 “처음에는 로고 같은 게 필요해. 이 어플이 무슨, 이게 뭐 하는 어플인지가 궁금한 거야 … 이거 백신이다. 바이러스 백신이다 … 우리 기술력이 이렇게 돼 있다 … AI 바이러스 체크 시스템 약간 그런 느낌이 들게”라며 첫 화면 개편을, 이어서 “그럼 피싱 문자 차단 기능 한번 넣어 봐.”라고 하셔서 **2단계 인트로**와 **피싱 문자 차단**을 넣었다.
+
+1. **1단계 인트로(처음 실행에만)** — `MainActivity.buildOnboardingIntro()`가 브린가드 로고(마스코트 `guardian_kirin_badge` · 가디언 키리니), `모바일 시큐리티 · BRINGUARD`, 헤드라인 **`브린가드 — AI 바이러스 체크`**, 한 줄 소개를 보여 주고, 실제 구현 범위 안에서만 담백하게 소개한다 — **해시 시그니처 DB 대조**(SignatureSet · SHA-256, **현재 시그니처 N개** 실제 숫자: `intro_sig_count`를 `formatCount(s.count)`로 표시, 로딩 중에는 `intro_sig_loading`) · **3단 판정**(확인된 위협 · 주의 · 확인 안 됨) · **원클릭 파일 검사 · 문자 피싱 감시 · 클리너** · **광고 · 계정 · 유료 구독 없음** · **민감한 파일 내용 · 문자 본문 외부 전송 없음**. 하단 고정 버튼은 **`시작하기`**(2단계 권한 안내로) · **`나중에 둘러보기`**(바로 홈 진입). AI 추정은 무료 API 키를 직접 넣으셨을 때만 동작한다는 점도 정직하게 적었다(허풍 · ‘자체 연구소’ 같은 과장 없음).
+2. **2단계 권한 안내 — 행마다 ‘왜 필요한지’ 기본 노출** — 「시작하기」를 누르면 기존 리스트형 권한 화면(`허용한 항목 N / 5`)으로 넘어간다. `GuardianOnboarding.rows`의 다섯 행 `desc`를 대표님이 정한 이유 한 줄로 바꿔 ⓘ 안이 아니라 **행에 바로** 보여 준다: 알림 “실시간 검사 결과와 위험 알림을 띄우기 위해 필요합니다.” · 문자 읽기 “스미싱·보이스피싱 문자 링크를 검사하기 위해 필요합니다.” · 알림 접근 “위험한 문자 알림이 뜨는 순간 가리고 경고하기 위해 필요합니다.” · 사용 정보 접근 “오래 안 쓴 앱을 찾아 정리하기 위해 필요합니다.” · 모든 파일 액세스 “저장공간 전체에서 임시·중복·설치 파일을 한 번에 찾기 위해 필요합니다.” 헤더 아래에 `WHY_LEAD`(“브린가드를 설치하고 검사를 하려면 아래 권한이 필요합니다. 각 권한이 왜 필요한지 먼저 알려 드립니다.”)를 더했다. `OnboardingStage { INTRO, PERMISSIONS }` · `showOnboardingStage()`로 1 ↔ 2단계를 전환하고, **설정 → 「권한 설정」은 인트로 없이 곧바로 2단계**로 들어간다. V6.5~V6.7의 상태 머신(`GRANTED/REQUESTABLE/PERMANENT/RESTRICTED`) · 「제한된 설정 허용(⋮)」 안내 · `onResume()` 즉시 갱신 · 「모든 파일 액세스」 허용 후 자동 전체 검사는 그대로다.
+3. **피싱 문자 차단 — 정직한 범위** — 안드로이드 정책상 서드파티 앱은 기본 문자 앱이 아니면 문자 원본을 삭제할 수 없다. 그래서 `SmsLinkListenerService`(알림 접근)가 `SmsWatch.findThreat()`로 위험 판정(기존 `LinkGuard.extractLinks` · `LinkCheckService` · 피싱 도메인 목록 · `LinkSanitizer` 경유 AI 재사용)하면 ① `cancelNotification(sbn.key)`로 위험 판정된 **문자 알림을 즉시 가리기**(`hidden = true`) ② 자체 **「피싱 차단 경고」** 알림(`Notifications.postPhishingAlert`)을 띄우기(제목 `피싱 차단 경고`, 도메인 · 위험 근거만 표시, 원본 링크 자동 열기 없음, 탭하면 앱의 경고 대화상자) ③ `PhishingBlockStore`에 차단 기록 저장(위험 링크 host · path · 판정 · 근거만, **문자 본문 · 발신번호 없음**). 차단 기록은 「로그 보기」의 **피싱 차단 기록** 카드(`tvPhishingBlockLog`, 최근 10건)에 보이고 오늘의 활동 타임라인에도 한 줄 남는다.
+4. **「피싱 알림 자동 가리기」 토글** — 홈 「문자 감시」 안내 대화상자에 `MaterialSwitch`를 넣었다. `WatchPrefs.phishingBlockEnabled` **기본 ON**(`getBoolean(KEY_PHISHING_BLOCK, true)`). 실제 동작은 **알림 접근 권한이 허용되고 문자 감시가 켜져 있을 때만**이며, 미허용이면 “알림 접근을 허용하시면 위험한 문자 알림을 자동으로 가립니다.”, 문자 감시가 꺼져 있으면 “문자 감시를 켜시면 위험한 문자 알림을 가립니다.”라고 안내한다. 대화상자 아래에 “안드로이드 정책상 문자 원본은 삭제할 수 없어(기본 문자 앱만 가능) 알림만 가리고 경고를 띄웁니다. 문자는 문자 앱에서 확인하실 수 있습니다.”를 적었다.
+5. **가족 위험 알림 번호(선택 설정)** — 설정 → **「가족 위험 알림 번호」**(`showFamilyAlertDialog()`, `WatchPrefs.familyAlertNumber`, 기본 빈 값 · 비어 있으면 동작 안 함). 번호가 있으면 「피싱 차단 경고」 알림에 **「가족에게 알리기」** 동작을 붙인다. 자동 발송이 아니고 **`SEND_SMS` 권한을 추가하지 않았다** — `Intent.ACTION_SENDTO` `smsto:<번호>` + `sms_body` 문자 초안으로 문자 앱을 열어 주고, 사용자가 보내기를 누르면 발송된다(`PhishingBlockText.familySmsDraft`: 도메인 · 판정만 담고 원래 문자 본문 · 발신번호 없음).
+6. **V6.7 잔여 미세 관찰 수정** — 모든 파일 액세스를 거부한 뒤 두 번째 탭의 토스트를 두 줄 말줄임 없이 짧게 정리: `cleaner_full_suggest_pick` = “모든 파일 액세스가 꺼져 있어요. 아래 「폴더 골라 정리 후보 찾기」를 눌러 주세요.”
+7. **유지** — V6.7 원클릭 클리너(`정리 후보 찾기` · 거부 루프 방지 · SAF 보조 버튼) · 키리니 성장 · 먹이 · 가챠 · 3D 루프 · `'치료'→'보호'` 3곳(대표님 확인 대기라 임의 수정 금지)은 그대로다. 시그니처 DB 자동 갱신은 저장소에 `.github/workflows/`가 없어(템플릿 `workflow/build-and-signatures.yml`만 있음) 이번에는 앱 기능 · 배포만 다뤘다.
+8. **버전 · 테스트** — `versionCode 15` / `versionName 6.8.0`(`app_version` 6.8.0), `docs/index.html` `V6.8` · `6.8.0 (versionCode 15)` · `?v=68`. JVM 단위 테스트 **314개** 통과(V6.7 304개 − `V67ContentTest`의 버전 검사 1개를 V68ContentTest로 이동 + 신규 `V68ContentTest` 11개: 버전 · docs, 인트로 문구 · 정직성, 2단계 흐름 · 시그니처 개수, 권한 5행 이유 노출, `cancelNotification` 가리기 순서, 경고 알림 · 가족 문자 초안, 토글 기본 ON, 차단 기록 · 코덱, 가족 알림 번호, `치료` 문구 유지, V6.7 클리너 · 토스트 유지). 서명 키(`debug.keystore`, SHA-256 `d9eb63cd…2466`) · 패키지명 · 앱 이름은 그대로라 V6.7 위에 덮어 설치된다.
+9. **실기기 확인 필요** — 첫 실행 1단계 인트로(로고 · 키리니 · 헤드라인 · 현재 시그니처 숫자), 「나중에 둘러보기」 → 홈 · 「시작하기」 → 권한 5행 리스트, 각 행의 이유 한 줄 노출, 설정 → 권한 설정은 인트로 없이 바로 리스트. 피싱 차단: 문자 감시 + 알림 접근 + 토글 ON에서 피싱 링크 문자 알림이 알림창에서 가려지는지 · 「피싱 차단 경고」 · 「로그 보기」의 피싱 차단 기록 · 토글 OFF 시 가리지 않음 · 가족 번호 입력 후 「가족에게 알리기」 → 문자 앱 초안 · 문자 원본이 문자 앱에 그대로 남는지. 이 환경엔 기기가 없어 단위 테스트 · 리소스 · APK 정적으로만 확인했다.
 
 ## V6.7에서 바뀐 점 (클리너 원클릭 검사)
 
@@ -264,7 +279,7 @@ LinkSanitizer 휴리스틱(단축 URL·IP 직접 호출·유사 도메인·APK �
 
 - Kotlin, AGP 8.5.2, Gradle 8.9, compileSdk/targetSdk 34, minSdk 26, JDK 17.
 - debug 서명은 저장소의 `debug.keystore`(공개용 Android debug key)를 사용한다.
-- JVM 단위 테스트 **304개**: V6.7 V67ContentTest 10개(원클릭 흐름) · V6.6 FullFolderScannerTest 8개(분류 · 중복 · 제외 경로 · 보호 경로 · 안전 상한 · 취소/깊이 · 진행 · SHA-256) · V66ContentTest 10개(매니페스트 · 권한 유틸 · 클리너 UI · 삭제 안전 · 5번째 행 · 문서) · V6.5 GuardianOnboardingTest 12개(상태 머신 GRANTED/REQUESTABLE/PERMANENT/RESTRICTED · 행 4개 문구 · 설정 대화상자 닫힘 · onResume 갱신 · 인텐트 배선) · V65ContentTest 7개(클리너 대화상자 중복 수정 · 홈 알림 권한 칩 · 문자 감시 1단계 · 온보딩 알림 접근 비자동 · 새 문구 예의 · `치료` 문구 유지 · 결과/최근 문자 거부 안내), V6.4 FormatStringAuditTest 4개(포맷 문자열 전수 검사 · `link_phishing_version` 회귀 · `%d` 자리 `formatCount` 금지 · 위치/일반 지정자 혼용 금지) · V64ContentTest 6개(결과 화면 스크롤 구조 · 작은 키리니 탭 · 문자 감시 버튼 라벨 · 클리너 탭 안내 · `치료` 문구 유지 · 버전 6.4.0), V6.3 KiriniGrowthTest 13개(3단계 경계 · 성장 막대 비율 · 전체 검사 3개 하루 1회 · 부분 검사 1개 하루 1회 · 가챠 확률대 10% · 황금 먹이 5칸 · 단계 전환 · 24시간 감시 보상 · 안전하게 지킨 기간) · GuardianOnboardingTest 6개 · BackgroundWatchTest 8개 · LastScanTest 4개 · V63ContentTest 11개(용어 통일 · 첫 화면 높이 · 히어로 클릭 · 단계 그림 투명 PNG · 3D 루프 에셋 · 로그 뒤로가기 · 결과 작은 키리니 · 건너뛴 단계 바로가기 · `치료` 문구 유지 · 문구 존댓말), V6.2 GuardianKirinArtTest 5개(가디언 키리니 눈 좌표 · 눈꺼풀 색 · 반짝이 영역) · GuardianKirinAssetTest 8개(투명 PNG · 눈동자 위 좌표 · 옛 문구 잔존 검사 · 버전 6.7.0 · 설치 페이지), V6 신규 21개(GuardianAnimSpec 11 — 서로 다른 주기 · 연속성 · 눈 깜빡임 · 완료 동작 · 스캔 호 / Guardian3dAssetSpec 10 — 에셋 경로 · 메타 파싱 · 프레임 인덱스 · 프레임 이름 규칙 · 루프 파일 경로), V5 가디언 로직(GuardianTheme 2, ProtectionMedal 9, WifiSecurityEvaluator 10, ScanTrendAggregator 7, GuardianMessages 11, GuardianActivity 9), 판정(화이트리스트·사이드로드·접근성·해시 일치), 설치 경로 변환, 권한 스냅샷 비교/JSON, 링크 추출·화이트리스트·쿼리스트링 제거·피싱 목록 일치, APK 사전 판정, 결과 요약·내보내기, 기존 형식·해시·스캔 엔진 테스트, 뮤린 모듈 테스트(TrustGuard 11 · LinkSanitizer 22 · V4 클리너 엔진 13), V3 통합 테스트(13).
+- JVM 단위 테스트 **314개**: V6.8 V68ContentTest 11개(인트로 2단계 · 권한 5행 이유 · 피싱 차단 · 가족 알림 · 차단 기록 · `치료` 문구 유지) · V6.7 V67ContentTest 9개(원클릭 흐름) · V6.6 FullFolderScannerTest 8개(분류 · 중복 · 제외 경로 · 보호 경로 · 안전 상한 · 취소/깊이 · 진행 · SHA-256) · V66ContentTest 10개(매니페스트 · 권한 유틸 · 클리너 UI · 삭제 안전 · 5번째 행 · 문서) · V6.5 GuardianOnboardingTest 12개(상태 머신 GRANTED/REQUESTABLE/PERMANENT/RESTRICTED · 행 5개 문구 · 설정 대화상자 닫힘 · onResume 갱신 · 인텐트 배선) · V65ContentTest 7개(클리너 대화상자 중복 수정 · 홈 알림 권한 칩 · 문자 감시 1단계 · 온보딩 알림 접근 비자동 · 새 문구 예의 · `치료` 문구 유지 · 결과/최근 문자 거부 안내), V6.4 FormatStringAuditTest 4개(포맷 문자열 전수 검사 · `link_phishing_version` 회귀 · `%d` 자리 `formatCount` 금지 · 위치/일반 지정자 혼용 금지) · V64ContentTest 6개(결과 화면 스크롤 구조 · 작은 키리니 탭 · 문자 감시 버튼 라벨 · 클리너 탭 안내 · `치료` 문구 유지 · 버전 6.4.0), V6.3 KiriniGrowthTest 13개(3단계 경계 · 성장 막대 비율 · 전체 검사 3개 하루 1회 · 부분 검사 1개 하루 1회 · 가챠 확률대 10% · 황금 먹이 5칸 · 단계 전환 · 24시간 감시 보상 · 안전하게 지킨 기간) · GuardianOnboardingTest 6개 · BackgroundWatchTest 8개 · LastScanTest 4개 · V63ContentTest 11개(용어 통일 · 첫 화면 높이 · 히어로 클릭 · 단계 그림 투명 PNG · 3D 루프 에셋 · 로그 뒤로가기 · 결과 작은 키리니 · 건너뛴 단계 바로가기 · `치료` 문구 유지 · 문구 존댓말), V6.2 GuardianKirinArtTest 5개(가디언 키리니 눈 좌표 · 눈꺼풀 색 · 반짝이 영역) · GuardianKirinAssetTest 8개(투명 PNG · 눈동자 위 좌표 · 옛 문구 잔존 검사 · 버전 6.8.0 · 설치 페이지), V6 신규 21개(GuardianAnimSpec 11 — 서로 다른 주기 · 연속성 · 눈 깜빡임 · 완료 동작 · 스캔 호 / Guardian3dAssetSpec 10 — 에셋 경로 · 메타 파싱 · 프레임 인덱스 · 프레임 이름 규칙 · 루프 파일 경로), V5 가디언 로직(GuardianTheme 2, ProtectionMedal 9, WifiSecurityEvaluator 10, ScanTrendAggregator 7, GuardianMessages 11, GuardianActivity 9), 판정(화이트리스트·사이드로드·접근성·해시 일치), 설치 경로 변환, 권한 스냅샷 비교/JSON, 링크 추출·화이트리스트·쿼리스트링 제거·피싱 목록 일치, APK 사전 판정, 결과 요약·내보내기, 기존 형식·해시·스캔 엔진 테스트, 뮤린 모듈 테스트(TrustGuard 11 · LinkSanitizer 22 · V4 클리너 엔진 13), V3 통합 테스트(13).
 
 ## 매일 자동 갱신 (GitHub Actions 템플릿)
 
