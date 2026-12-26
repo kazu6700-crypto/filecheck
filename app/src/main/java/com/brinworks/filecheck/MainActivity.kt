@@ -38,6 +38,7 @@ import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
+import androidx.core.widget.NestedScrollView
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.brinworks.filecheck.engine.ActivityEvent
@@ -333,6 +334,9 @@ class MainActivity : AppCompatActivity() {
     private lateinit var ivResultKirini: ImageView
     private lateinit var tvFoodGrant: TextView
     private lateinit var skippedBox: LinearLayout
+    private lateinit var resultScroll: NestedScrollView
+    private var onboardNotifAction: MaterialButton? = null
+    private var onboardSmsAction: MaterialButton? = null
     private var palette: ThemeColors? = null
     private var lastWifiAssessment: WifiAssessment? = null
     private var pendingSmsWarning: SmsWarning? = null
@@ -527,6 +531,7 @@ class MainActivity : AppCompatActivity() {
         }
         btnDashScan.setOnClickListener { startFullScan() }
         heroCard.setOnClickListener { onKiriniTapped() }
+        ivResultKirini.setOnClickListener { onResultKiriniTapped() }
         btnCleanerShortcut.setOnClickListener { showCleanerPickIntro(viewCleaner = true) }
         btnSmsWatchShortcut.setOnClickListener { showSmsWatchDialog() }
         btnLogBack.setOnClickListener {
@@ -539,7 +544,8 @@ class MainActivity : AppCompatActivity() {
         tabFiles.setOnClickListener { showScreen(Screen.FILES) }
         btnCleanerPick.setOnClickListener {
             if (cleanerBusy) return@setOnClickListener
-            launchCleanerTreePicker()
+            // V6.4: 클리너 탭의 버튼도 홈 ‘정리’ 카드와 같은 설명 대화상자를 거친 뒤 폴더 선택기로 넘어갑니다.
+            showCleanerPickIntro(viewCleaner = false)
         }
         btnCleanerDelete.setOnClickListener { confirmCleanerDelete() }
         btnCleanerSelectAll.setOnClickListener { toggleCleanerSelectAll() }
@@ -775,6 +781,7 @@ class MainActivity : AppCompatActivity() {
         ivResultKirini = findViewById(R.id.ivResultKirini)
         tvFoodGrant = findViewById(R.id.tvFoodGrant)
         skippedBox = findViewById(R.id.skippedBox)
+        resultScroll = findViewById(R.id.resultScroll)
         tabHome = findViewById(R.id.tabHome)
         tabCleaner = findViewById(R.id.tabCleaner)
         tabFiles = findViewById(R.id.tabFiles)
@@ -879,6 +886,8 @@ class MainActivity : AppCompatActivity() {
         ivHero.bindArtwork()
         tvKiriniLine.text = KiriniGrowth.homeLine(st)
         progressKirini.progress = (KiriniGrowth.progressFraction(st) * 1000f).toInt().coerceIn(0, 1000)
+        // V6.4: 키리니 방에서 먹이를 준 뒤 돌아왔을 때 결과 화면의 작은 키리니도 현재 단계로 맞춥니다.
+        if (::ivResultKirini.isInitialized) ivResultKirini.setImageResource(GuardianKirinArt.resFor(st.stage))
     }
 
     private fun updateHomeWatchUi() {
@@ -3039,6 +3048,8 @@ class MainActivity : AppCompatActivity() {
             pendingSmsWarning = null
             showSmsRiskWarningDialog(warned)
         }
+        resultScroll.scrollTo(0, 0)
+        resultScroll.post { if (!isDestroyed) resultScroll.scrollTo(0, 0) }
         rvResults.scrollToPosition(0)
         Anim.fadeInUp(tvVerdict, 0, 8f, 240)
         Anim.fadeInUp(tvVerdictNote, 35, 8f, 240)
@@ -3613,6 +3624,17 @@ class MainActivity : AppCompatActivity() {
         }, 380)
     }
 
+    /** V6.4: 결과 화면의 작은 키리니를 누르면 반짝·바운스 반응 뒤 키리니 방을 엽니다. */
+    private fun onResultKiriniTapped() {
+        ivResultKirini.animate().cancel()
+        ivResultKirini.scaleX = 1f
+        ivResultKirini.scaleY = 1f
+        Anim.popIn(ivResultKirini)
+        ivResultKirini.postDelayed({
+            if (!isFinishing && !isDestroyed) showKiriniRoom()
+        }, 220)
+    }
+
     /** 키리니 방: 현재 단계 그림 · “성장 중” · 숫자 없는 성장 막대 · 보유 먹이 · 먹이 주기. */
     private fun showKiriniRoom() {
         val c = pal()
@@ -3790,6 +3812,7 @@ class MainActivity : AppCompatActivity() {
                         }
                     }
                 }
+                if (perm == OnboardingPermission.POST_NOTIFICATIONS) onboardNotifAction = action else onboardSmsAction = action
                 cardView.addView(action, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(44)).apply { topMargin = dp(8) })
             } else {
                 cardView.addView(label(getString(R.string.onboarding_noperm), 12f, c.accentDeep, bold = true, top = 6))
@@ -3820,8 +3843,19 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun refreshOnboardingStates() {
-        tvOnboardNotifState?.text = GuardianOnboarding.stateLine(OnboardingPermission.POST_NOTIFICATIONS, Notifications.canPost(this))
-        tvOnboardSmsState?.text = GuardianOnboarding.stateLine(OnboardingPermission.READ_SMS, hasReadSms())
+        val notifGranted = Notifications.canPost(this)
+        val smsGranted = hasReadSms()
+        tvOnboardNotifState?.text = GuardianOnboarding.stateLine(OnboardingPermission.POST_NOTIFICATIONS, notifGranted)
+        tvOnboardSmsState?.text = GuardianOnboarding.stateLine(OnboardingPermission.READ_SMS, smsGranted)
+        // V6.4: 허용을 마친 권한은 버튼 문구를 ‘알림 허용됨’ · ‘문자 허용됨’으로 바꾸고 비활성으로 둡니다.
+        onboardNotifAction?.let {
+            it.text = GuardianOnboarding.actionLabel(OnboardingPermission.POST_NOTIFICATIONS, notifGranted)
+            it.isEnabled = !notifGranted
+        }
+        onboardSmsAction?.let {
+            it.text = GuardianOnboarding.actionLabel(OnboardingPermission.READ_SMS, smsGranted)
+            it.isEnabled = !smsGranted
+        }
     }
 
     /** 온보딩을 마치거나 ‘나중에 설정하기’를 누르면 플래그를 저장하고 홈으로 넘어갑니다. */

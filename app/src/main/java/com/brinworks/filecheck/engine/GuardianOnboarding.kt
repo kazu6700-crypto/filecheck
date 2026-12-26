@@ -70,4 +70,18 @@ object GuardianOnboarding {
         }
         else -> NOT_ALLOWED
     }
+
+    /**
+     * V6.4: 권한을 허용한 뒤에도 버튼이 ‘허용하기’ 그대로 남아 오해를 주지 않도록
+     * 허용된 권한의 버튼 문구를 ‘알림 허용됨’ · ‘문자 허용됨’으로 바꿔 보여 줍니다(버튼은 비활성).
+     */
+    fun actionLabel(permission: OnboardingPermission, granted: Boolean): String {
+        if (!granted) {
+            return cards.firstOrNull { it.permission == permission }?.actionLabel ?: ALLOW
+        }
+        return when (permission) {
+            OnboardingPermission.POST_NOTIFICATIONS -> "알림 $ALLOWED"
+            OnboardingPermission.READ_SMS -> "문자 $ALLOWED"
+        }
+    }
 }

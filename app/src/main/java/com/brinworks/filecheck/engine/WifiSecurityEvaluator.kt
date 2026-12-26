@@ -66,7 +66,8 @@ object WifiSecurityEvaluator {
     const val SECURITY_TYPE_PASSPOINT_R3 = 12
     const val SECURITY_TYPE_DPP = 13
 
-    private const val FALLBACK_WIFI_NAME = "Wi-Fi 연결됨"
+    /** SSID를 읽지 못했을 때(위치 권한 없음 등) 쓰는 대체 이름입니다. V6.4부터 홈 알약은 이 이름에 ‘Wi-Fi · ’ 접두를 붙이지 않습니다. */
+    const val FALLBACK_WIFI_NAME = "Wi-Fi 연결됨"
     private const val UNKNOWN_CIPHER_LABEL = "연결 확인 불가"
 
     /** WifiInfo.currentSecurityType(정수)을 암호화 방식으로 바꿉니다. */

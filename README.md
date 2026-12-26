@@ -1,6 +1,6 @@
 # 브린가드 (BRINGUARD) — 모바일 시큐리티
 
-브린웍스(BRINWORKS) 안드로이드 앱. 패키지명 `com.brinworks.filecheck` · **V6.3 (versionCode 10, versionName 6.3.0)**. 옛 이름 `백신온 (VACCINE ON)`.
+브린웍스(BRINWORKS) 안드로이드 앱. 패키지명 `com.brinworks.filecheck` · **V6.4 (versionCode 11, versionName 6.4.0)**. 옛 이름 `백신온 (VACCINE ON)`.
 
 - 설치 페이지: https://kazu6700-crypto.github.io/filecheck/
 - APK: https://kazu6700-crypto.github.io/filecheck/filecheck.apk
@@ -16,6 +16,20 @@ V4의 클리너·파일 탭은 사용자가 고른 항목·파일만 확인 대�
 - 이 앱은 일반 백신 제품이 아니다. "안전", "감염", "치료" 같은 보장성·공포성 문구를 쓰지 않는다. "알려진 악성코드 해시 N건 대조 · 미탐 가능 있음"을 함께 표시한다.
 - 모든 문구는 `~입니다 / ~습니다` 체.
 - VPN은 넣지 않는다(서버 비용 0원 원칙).
+
+## V6.4에서 바뀐 점 (브린폰 실기기 QA 결함 수정)
+
+실기기 QA(`work/bringuard/v63_brinphone_qa_report.md`, 브린폰 SM-A336N · Android 16)에서 V6.3에 재현된 결함을 고쳤다. `치료`→`보호` 3곳은 대표님 확인 대기라 이번에도 그대로 두었다.
+
+1. **P1-1 「설정」 버튼 100% 강제 종료 수정** — `MainActivity.showSettingsDialog()`의 `getString(R.string.link_phishing_version, ph.version, formatCount(ph.hosts.size))`가 `%2$d` 지정자에 `formatCount(...)` 문자열을 넘겨 `IllegalFormatConversionException: d != java.lang.String`이 났다. 문자열 리소스 `link_phishing_version`을 `"피싱 도메인 목록 %1$s · %2$s개"`로 고쳐 쉼표 구분 숫자(`formatCount`)를 그대로 받게 했다. 소스 전체의 `getString(R.string.이름, …)` 호출 지점마다 지정자 개수·타입·실제 `String.format` 실행을 검사하는 `FormatStringAuditTest`(4개)를 추가했다(같은 버그를 되돌리면 3개 테스트가 실패하는 것까지 확인). 전수 검사 결과 `%d`·`%x`·`%o` 자리에 문자열을 넘기는 다른 호출은 없었다.
+2. **P1-2 / P2-1 / P2-3 결과 화면 목록 0높이 · 하단 버튼 가림 수정** — `activity_main.xml`의 `sectionResult`를 세로 `LinearLayout`으로 두고, `resultScroll`(`NestedScrollView`, `layout_height=0dp` · `weight=1`) 안에 헤더(`resultHeader`)·건너뜀 안내·필터 칩·목록(`rvResults`, `wrap_content` · `nestedScrollingEnabled=false` · `tvResultEmpty`를 담은 `FrameLayout`은 `minHeight=120dp`)을 넣어 함께 스크롤되게 했다. `내보내기 · 다시 검사 · 처음으로` 버튼 줄은 스크롤 밖 `resultActionBar`로 분리해 탭바 위에 항상 온전히 고정된다. `renderResult()`는 `resultScroll.scrollTo(0, 0)`으로 맨 위에서 시작한다. 목록이 다시 보이므로 로그 화면 안내(“다시 실행하시면 보실 수 있습니다”)도 사실과 맞아진다.
+3. **P2-2 결과 화면 작은 키리니 탭 연결** — `ivResultKirini`에 `clickable`·터치 피드백을 주고 `setOnClickListener { onResultKiriniTapped() }` → `Anim.popIn(ivResultKirini)` 반짝 반응 뒤 `showKiriniRoom()`을 연다. 먹이를 준 뒤에는 `updateKiriniHome()`이 결과 화면의 작은 키리니 그림도 현재 성장 단계로 맞춘다.
+4. **P2-4 홈 알약 ‘Wi-Fi · Wi-Fi 연결됨’ 중복 수정** — `WifiSecurityEvaluator.FALLBACK_WIFI_NAME`을 공개 상수로 두고 `GuardianMessages.pillWifiLine()`이 대체 이름일 때는 `Wi-Fi · ` 접두를 붙이지 않아 `"Wi-Fi 연결됨"` 한 번만 표시한다(실제 SSID는 예전처럼 `"Wi-Fi · Home_5G"`).
+5. **P2-5 ‘문자 감시’ 대화상자 중립 버튼 라벨** — `sms_watch_dialog_scan`을 `"문자 감시"` → **`"문자 감시 화면 보기"`**로 바꿔 제목과 겹치지 않고 하는 일이 드러나게 했다.
+6. **P3-1 온보딩 허용 뒤 버튼 문구** — `GuardianOnboarding.actionLabel(permission, granted)`을 추가해 허용 전에는 `알림 허용하기` · `문자 허용하기`, 허용 후에는 **`알림 허용됨` · `문자 허용됨`**으로 바뀌고 버튼을 비활성화한다(`refreshOnboardingStates()`).
+7. **P3-2 클리너 탭 진입 안내 통일** — 클리너 탭의 `btnCleanerPick`(「폴더 골라 정리 후보 찾기」)도 홈 ‘정리’ 카드와 같은 `showCleanerPickIntro(viewCleaner = false)` 설명 대화상자를 거친 뒤 폴더 선택기를 연다.
+8. **버전 · 테스트** — `versionCode 11` / `versionName 6.4.0`(`app_version` 6.4.0). JVM 단위 테스트 **264개** 통과(V6.3 251개 + V6.4 신규 13개: `FormatStringAuditTest` 4 · `V64ContentTest` 7 · `GuardianOnboardingTest` +1 · `GuardianMessagesTest` +1, `GuardianKirinAssetTest`는 6.4.0 / versionCode 11 / `?v=64`로 갱신). 서명 키(`debug.keystore`, SHA-256 `d9eb63cd…2466`) · 패키지명 · 앱 이름은 그대로라 V6.3 위에 덮어 설치된다.
+9. **실기기 확인 필요** — 「설정」 대화상자 전체 항목 표시, 결과 화면 스크롤·하단 버튼 노출, 작은 키리니 탭 → 키리니 방, 홈 Wi-Fi 문구, 문자 감시 대화상자 라벨, 온보딩 허용 후 버튼 문구, 클리너 탭 설명 대화상자. 이 환경엔 기기가 없어 단위 테스트 · 리소스 · APK 정적으로만 확인했다.
 
 ## V6.3에서 바뀐 점 (키리니 키우기 · 권한 온보딩 · 백그라운드 감시)
 
@@ -207,7 +221,7 @@ LinkSanitizer 휴리스틱(단축 URL·IP 직접 호출·유사 도메인·APK �
 
 - Kotlin, AGP 8.5.2, Gradle 8.9, compileSdk/targetSdk 34, minSdk 26, JDK 17.
 - debug 서명은 저장소의 `debug.keystore`(공개용 Android debug key)를 사용한다.
-- JVM 단위 테스트 **251개**: V6.3 KiriniGrowthTest 13개(3단계 경계 · 성장 막대 비율 · 전체 검사 3개 하루 1회 · 부분 검사 1개 하루 1회 · 가챠 확률대 10% · 황금 먹이 5칸 · 단계 전환 · 24시간 감시 보상 · 안전하게 지킨 기간) · GuardianOnboardingTest 5개 · BackgroundWatchTest 8개 · LastScanTest 4개 · V63ContentTest 11개(용어 통일 · 첫 화면 높이 · 히어로 클릭 · 단계 그림 투명 PNG · 3D 루프 에셋 · 로그 뒤로가기 · 결과 작은 키리니 · 건너뛴 단계 바로가기 · `치료` 문구 유지 · 문구 존댓말), V6.2 GuardianKirinArtTest 5개(가디언 키리니 눈 좌표 · 눈꺼풀 색 · 반짝이 영역) · GuardianKirinAssetTest 8개(투명 PNG · 눈동자 위 좌표 · 옛 문구 잔존 검사 · 버전 6.3.0 · 설치 페이지), V6 신규 21개(GuardianAnimSpec 11 — 서로 다른 주기 · 연속성 · 눈 깜빡임 · 완료 동작 · 스캔 호 / Guardian3dAssetSpec 10 — 에셋 경로 · 메타 파싱 · 프레임 인덱스 · 프레임 이름 규칙 · 루프 파일 경로), V5 가디언 로직(GuardianTheme 2, ProtectionMedal 9, WifiSecurityEvaluator 10, ScanTrendAggregator 7, GuardianMessages 10, GuardianActivity 9), 판정(화이트리스트·사이드로드·접근성·해시 일치), 설치 경로 변환, 권한 스냅샷 비교/JSON, 링크 추출·화이트리스트·쿼리스트링 제거·피싱 목록 일치, APK 사전 판정, 결과 요약·내보내기, 기존 형식·해시·스캔 엔진 테스트, 뮤린 모듈 테스트(TrustGuard 11 · LinkSanitizer 22 · V4 클리너 엔진 13), V3 통합 테스트(13).
+- JVM 단위 테스트 **264개**: V6.4 FormatStringAuditTest 4개(포맷 문자열 전수 검사 · `link_phishing_version` 회귀 · `%d` 자리 `formatCount` 금지 · 위치/일반 지정자 혼용 금지) · V64ContentTest 7개(결과 화면 스크롤 구조 · 작은 키리니 탭 · 문자 감시 버튼 라벨 · 클리너 탭 안내 · `치료` 문구 유지 · 버전 6.4.0), V6.3 KiriniGrowthTest 13개(3단계 경계 · 성장 막대 비율 · 전체 검사 3개 하루 1회 · 부분 검사 1개 하루 1회 · 가챠 확률대 10% · 황금 먹이 5칸 · 단계 전환 · 24시간 감시 보상 · 안전하게 지킨 기간) · GuardianOnboardingTest 6개 · BackgroundWatchTest 8개 · LastScanTest 4개 · V63ContentTest 11개(용어 통일 · 첫 화면 높이 · 히어로 클릭 · 단계 그림 투명 PNG · 3D 루프 에셋 · 로그 뒤로가기 · 결과 작은 키리니 · 건너뛴 단계 바로가기 · `치료` 문구 유지 · 문구 존댓말), V6.2 GuardianKirinArtTest 5개(가디언 키리니 눈 좌표 · 눈꺼풀 색 · 반짝이 영역) · GuardianKirinAssetTest 8개(투명 PNG · 눈동자 위 좌표 · 옛 문구 잔존 검사 · 버전 6.4.0 · 설치 페이지), V6 신규 21개(GuardianAnimSpec 11 — 서로 다른 주기 · 연속성 · 눈 깜빡임 · 완료 동작 · 스캔 호 / Guardian3dAssetSpec 10 — 에셋 경로 · 메타 파싱 · 프레임 인덱스 · 프레임 이름 규칙 · 루프 파일 경로), V5 가디언 로직(GuardianTheme 2, ProtectionMedal 9, WifiSecurityEvaluator 10, ScanTrendAggregator 7, GuardianMessages 11, GuardianActivity 9), 판정(화이트리스트·사이드로드·접근성·해시 일치), 설치 경로 변환, 권한 스냅샷 비교/JSON, 링크 추출·화이트리스트·쿼리스트링 제거·피싱 목록 일치, APK 사전 판정, 결과 요약·내보내기, 기존 형식·해시·스캔 엔진 테스트, 뮤린 모듈 테스트(TrustGuard 11 · LinkSanitizer 22 · V4 클리너 엔진 13), V3 통합 테스트(13).
 
 ## 매일 자동 갱신 (GitHub Actions 템플릿)
 

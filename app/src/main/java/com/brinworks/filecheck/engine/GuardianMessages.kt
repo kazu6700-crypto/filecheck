@@ -49,9 +49,16 @@ object GuardianMessages {
         ProtectionState.NEEDS_SCAN -> "검사가 필요합니다"
     }
 
-    /** 상단 알약 아래 줄: 실제 Wi-Fi 이름 또는 연결 상태. */
-    fun pillWifiLine(wifi: WifiAssessment): String =
-        if (wifi.isWifi) "Wi-Fi · ${wifi.networkName}" else wifi.networkName
+    /**
+     * 상단 알약 아래 줄: 실제 Wi-Fi 이름 또는 연결 상태.
+     * V6.4: SSID를 읽지 못해 대체 이름(WifiSecurityEvaluator.FALLBACK_WIFI_NAME = “Wi-Fi 연결됨”)을 쓰는
+     * 경우에는 ‘Wi-Fi · ’ 접두를 또 붙이지 않아 “Wi-Fi · Wi-Fi 연결됨” 처럼 중복되지 않게 합니다.
+     */
+    fun pillWifiLine(wifi: WifiAssessment): String {
+        if (!wifi.isWifi) return wifi.networkName
+        val fallback = wifi.networkName == WifiSecurityEvaluator.FALLBACK_WIFI_NAME
+        return if (fallback) wifi.networkName else "Wi-Fi · ${wifi.networkName}"
+    }
 
     fun heroBadge(state: ProtectionState): String = when (state) {
         ProtectionState.PROTECTED -> "가디언 키리니 보호 중"

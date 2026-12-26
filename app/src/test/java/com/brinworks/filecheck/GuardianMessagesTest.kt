@@ -50,6 +50,19 @@ class GuardianMessagesTest {
         assertEquals("오프라인", GuardianMessages.pillWifiLine(off))
     }
 
+    @Test fun pillWifiLine_fallbackNameIsNotPrefixedTwice() {
+        // V6.4: SSID를 읽지 못한 기기(위치 권한 없음)에서는 “Wi-Fi · Wi-Fi 연결됨” 중복 대신 “Wi-Fi 연결됨” 한 번만 보여 줍니다.
+        val fallback = WifiSecurityEvaluator.assess(WifiSnapshot(WifiTransport.WIFI, null, WifiCipher.WPA2))
+        assertEquals(WifiSecurityEvaluator.FALLBACK_WIFI_NAME, fallback.networkName)
+        assertEquals("Wi-Fi 연결됨", GuardianMessages.pillWifiLine(fallback))
+        assertFalse(GuardianMessages.pillWifiLine(fallback).contains("Wi-Fi · Wi-Fi"))
+        val copy = GuardianMessages.homeCopy(GuardianHomeState(true, 0, 0, fallback), "방금")
+        assertEquals("Wi-Fi 연결됨", copy.pillWifiLine)
+        assertFalse(copy.pillWifiLine.contains("Wi-Fi · Wi-Fi"))
+        // 실제 SSID가 있으면 예전처럼 “Wi-Fi · SSID”로 보여 줍니다.
+        assertEquals("Wi-Fi · Home_5G", GuardianMessages.pillWifiLine(protectedWifi))
+    }
+
     @Test fun homeCopy_unscanned_isPoliteKiriniAndGuidesFullScan() {
         val state = GuardianHomeState(false, 0, 0, protectedWifi)
         val copy = GuardianMessages.homeCopy(state, "-")

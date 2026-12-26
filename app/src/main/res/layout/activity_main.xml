@@ -1793,13 +1793,26 @@
                 app:strokeColor="?attr/g_divider" />
         </LinearLayout>
 
-        <!-- ===== 결과 화면 ===== -->
+        <!-- ===== 결과 화면 (V6.4: 헤더·요약·필터·목록이 함께 스크롤하고, 하단 버튼 줄은 탭바 위에 항상 고정) ===== -->
         <LinearLayout
             android:id="@+id/sectionResult"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
             android:orientation="vertical"
             android:visibility="gone">
+
+            <androidx.core.widget.NestedScrollView
+                android:id="@+id/resultScroll"
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1"
+                android:fillViewport="true"
+                android:scrollbars="vertical">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical">
 
             <LinearLayout
                 android:id="@+id/resultHeader"
@@ -1843,7 +1856,10 @@
                     android:layout_height="84dp"
                     android:layout_gravity="end"
                     android:layout_marginTop="2dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:clickable="true"
                     android:contentDescription="@string/result_kirini_desc"
+                    android:focusable="true"
                     android:scaleType="fitCenter"
                     android:src="@drawable/guardian_kirin_badge" />
 
@@ -1990,16 +2006,20 @@
                 </HorizontalScrollView>
             </LinearLayout>
 
+            <!-- V6.4: 목록은 헤더와 함께 스크롤됩니다. 높이 wrap_content + nestedScrollingEnabled=false 로 모든 항목을 펼쳐 둡니다.
+                 최소 높이를 두어 ‘해당하는 결과가 없습니다’ 안내가 보일 공간을 보장합니다. -->
             <FrameLayout
                 android:layout_width="match_parent"
-                android:layout_height="0dp"
-                android:layout_weight="1">
+                android:layout_height="wrap_content"
+                android:minHeight="120dp">
 
                 <androidx.recyclerview.widget.RecyclerView
                     android:id="@+id/rvResults"
                     android:layout_width="match_parent"
-                    android:layout_height="match_parent"
+                    android:layout_height="wrap_content"
                     android:clipToPadding="false"
+                    android:nestedScrollingEnabled="false"
+                    android:overScrollMode="never"
                     android:paddingBottom="8dp" />
 
                 <TextView
@@ -2015,10 +2035,15 @@
                     android:textSize="14sp"
                     android:visibility="gone" />
             </FrameLayout>
+                </LinearLayout>
+            </androidx.core.widget.NestedScrollView>
 
+            <!-- 하단 고정 버튼 줄: 탭바 위에 항상 온전히 보입니다 -->
             <LinearLayout
+                android:id="@+id/resultActionBar"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:background="?attr/g_bg"
                 android:orientation="horizontal"
                 android:paddingStart="12dp"
                 android:paddingTop="10dp"

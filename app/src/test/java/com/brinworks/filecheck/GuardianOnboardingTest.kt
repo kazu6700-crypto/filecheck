@@ -74,4 +74,20 @@ class GuardianOnboardingTest {
         assertTrue(main.contains("R.string.read_sms_rationale"))
         assertTrue(main.contains("skippedSmsPermLauncher.launch(Manifest.permission.READ_SMS)"))
     }
+
+    @Test fun grantedPermissionButtonLabelChangesAndIsDisabled() {
+        // V6.4 P3-1: 알림·문자를 허용한 뒤에는 버튼이 ‘허용하기’ 그대로 남지 않고 ‘알림 허용됨’ · ‘문자 허용됨’으로 바뀝니다.
+        assertEquals("알림 허용하기", GuardianOnboarding.actionLabel(OnboardingPermission.POST_NOTIFICATIONS, false))
+        assertEquals("문자 허용하기", GuardianOnboarding.actionLabel(OnboardingPermission.READ_SMS, false))
+        assertEquals("알림 허용됨", GuardianOnboarding.actionLabel(OnboardingPermission.POST_NOTIFICATIONS, true))
+        assertEquals("문자 허용됨", GuardianOnboarding.actionLabel(OnboardingPermission.READ_SMS, true))
+        for (p in OnboardingPermission.entries) {
+            assertFalse("허용된 권한에 ‘허용하기’가 남으면 안 됩니다", GuardianOnboarding.actionLabel(p, true).endsWith("허용하기"))
+        }
+        // 화면 배선: 온보딩 버튼을 기억해 두고 상태 갱신 때 문구·활성 상태를 바꿉니다.
+        assertTrue(main.contains("GuardianOnboarding.actionLabel(OnboardingPermission.POST_NOTIFICATIONS, notifGranted)"))
+        assertTrue(main.contains("GuardianOnboarding.actionLabel(OnboardingPermission.READ_SMS, smsGranted)"))
+        assertTrue(main.contains("it.isEnabled = !notifGranted"))
+        assertTrue(main.contains("it.isEnabled = !smsGranted"))
+    }
 }
