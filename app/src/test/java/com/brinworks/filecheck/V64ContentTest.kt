@@ -24,7 +24,6 @@ class V64ContentTest {
     private val layout = File("src/main/res/layout/activity_main.xml").readText()
     private val main = File("src/main/java/com/brinworks/filecheck/MainActivity.kt").readText()
     private val messages = File("src/main/java/com/brinworks/filecheck/engine/GuardianMessages.kt").readText()
-    private val gradle = File("build.gradle.kts").readText()
 
     private fun stringValue(name: String): String? {
         val m = Regex("<string name=\"$name\">([^<]*)</string>").find(strings) ?: return null
@@ -131,9 +130,4 @@ class V64ContentTest {
         assertEquals("문자열 리소스의 ‘치료’ 문구는 dash_heal_note · heal_scanning 두 곳 그대로", 2, Regex("치료").findAll(strings).count())
     }
 
-    @Test fun versionIs64() {
-        assertEquals("6.4.0", stringValue("app_version"))
-        assertTrue(gradle.contains("versionCode = 11"))
-        assertTrue(gradle.contains("versionName = \"6.4.0\""))
-    }
 }

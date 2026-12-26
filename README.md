@@ -1,6 +1,6 @@
 # 브린가드 (BRINGUARD) — 모바일 시큐리티
 
-브린웍스(BRINWORKS) 안드로이드 앱. 패키지명 `com.brinworks.filecheck` · **V6.4 (versionCode 11, versionName 6.4.0)**. 옛 이름 `백신온 (VACCINE ON)`.
+브린웍스(BRINWORKS) 안드로이드 앱. 패키지명 `com.brinworks.filecheck` · **V6.5 (versionCode 12, versionName 6.5.0)**. 옛 이름 `백신온 (VACCINE ON)`.
 
 - 설치 페이지: https://kazu6700-crypto.github.io/filecheck/
 - APK: https://kazu6700-crypto.github.io/filecheck/filecheck.apk
@@ -16,6 +16,20 @@ V4의 클리너·파일 탭은 사용자가 고른 항목·파일만 확인 대�
 - 이 앱은 일반 백신 제품이 아니다. "안전", "감염", "치료" 같은 보장성·공포성 문구를 쓰지 않는다. "알려진 악성코드 해시 N건 대조 · 미탐 가능 있음"을 함께 표시한다.
 - 모든 문구는 `~입니다 / ~습니다` 체.
 - VPN은 넣지 않는다(서버 비용 0원 원칙).
+
+## V6.5에서 바뀐 점 (권한 흐름 · 온보딩 전면 개편)
+
+실기기 권한 감사(`work/bringuard/v64_permission_audit.md` — 브린폰 SM-A336N · Android 16)에서 재현된 “권한 설정이 잘 안 된다”의 원인을 모두 고치고 온보딩 UI를 리스트형으로 바꿨다. `치료`→`보호` 3곳은 대표님 확인 대기라 이번에도 그대로 두었다.
+
+1. **P1-1 설정 → 「권한 설정」이 대화상자 뒤에 가려지던 문제** — `showSettingsDialog()`가 `AlertDialog`를 변수(`settingsDialog`)에 담아, 「권한 설정」을 누르면 `settingsDialog?.dismiss()`로 먼저 닫고 `onboardingFromSettings = true` 뒤 `showScreen(Screen.ONBOARDING)`으로 넘어간다. 설정에서 열면 상단이 `설정 › 권한 설정` / **“권한 설정”**, 처음 실행이면 `처음 시작 › 권한 설정` / **“권한 안내”**, 하단 버튼은 설정에서 열었을 때 「닫기」 하나다. 설정 버튼 라벨도 `권한 안내 다시 보기` → **`권한 설정`**으로 짧게 바꿨다.
+2. **P1-2 `READ_SMS` 영구 거부 무반응 → 상태 머신** — `engine/GuardianOnboarding.kt`에 `PermState { GRANTED, REQUESTABLE, PERMANENT, RESTRICTED }`와 `runtimeState()` · `settingsOnlyState()` · `stateFor()`를 추가했다. 요청을 launch하기 전에 `filecheck_perm` SharedPreferences(`perm_asked_<key>`)에 `asked`를 저장하고 `shouldShowRequestPermissionRationale`과 조합해 요청 전·1차 거부(REQUESTABLE)와 2차 거부(PERMANENT)를 구분한다. 2차 거부 즉시 `onOnboardingPermResult()`가 토스트 **“앱 설정에서 허용하실 수 있습니다.”**를 띄우고 배지가 앰버 **「설정 열기」**로 바뀌며(`onPermRowClicked` → `showPermBlockedDialog`), 탭하면 `ACTION_APPLICATION_DETAILS_SETTINGS`(앱 정보)로 이동한다. 결과 화면 `skippedSmsPermLauncher` · 최근 문자 `smsPermLauncher`도 거부되면 토스트 대신 `onSmsPermissionDenied()` 대화상자(「앱 정보 열기」)를 보여 준다.
+3. **P1-3 Android 13+ 사이드로딩 ‘제한된 설정’ 안내** — 영구 거부 대화상자와 설정에서 돌아온 뒤 `RESTRICTED` 행에 **“오른쪽 위 ⋮ → ‘제한된 설정 허용’을 먼저 누르신 뒤 허용해 주세요.”** 한 줄 안내 + **「앱 정보 열기」** 버튼(`openPermAppDetails` · `ACTION_APPLICATION_DETAILS_SETTINGS`)을 보여 준다. 설정 화면을 열었다 돌아왔는지는 `perm_settings_<key>` 플래그로 판별한다(`runtimeState(settingsOpened=true)` → RESTRICTED, `settingsOnlyState(settingsOpened=true)` → RESTRICTED).
+4. **P1-4 온보딩 리스트형 전면 개편** — 카드 5장을 헤더(`기본 보호를 준비합니다` · `허용한 항목 N/4` · 진행 막대 · `허용하지 않으셔도 기본 검사는 바로 사용하실 수 있습니다.`)와 **권한 행 4개**(① 알림 `POST_NOTIFICATIONS` ② 문자 읽기 `READ_SMS` ③ 알림 접근 `NotificationListenerService` ④ 사용 정보 접근 `PACKAGE_USAGE_STATS`)로 바꿨다. 각 행은 제목 + 한 줄 설명 + 오른쪽 배지(`✓ 허용됨` 초록 / `허용` / `설정 열기` 앰버) + **ⓘ** 정보 버튼(긴 설명은 짧은 대화상자로 분리), `RESTRICTED`이면 안내와 「앱 정보 열기」가 행 아래에 나타난다. 하단 CTA `[나중에 설정하기][시작하기]`는 `onboardingCtaBar`로 스크롤 밖에 고정했고, 권한 없이 되는 기능은 footer 한 줄(`권한 없이 동작합니다: 어플 검사 · 폴더 정리 · 주기 백그라운드 검사`)로만 표시한다. 알림 접근은 API 30+에서 `ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS` + `EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME`(`SmsLinkListenerService`)으로 앱 전용 상세 화면을 바로 열고, 그 아래는 `ACTION_NOTIFICATION_LISTENER_SETTINGS` 목록으로 폴백한다. 온보딩에서 알림 접근을 허용해도 문자 감시 스위치는 자동으로 켜지 않는다(홈에서 들어온 흐름의 `pendingSmsSettings` 자동 ON은 그대로).
+5. **P2-1 `onResume()` 즉시 갱신** — `onResume()`에 `if (currentScreen == Screen.ONBOARDING) refreshOnboardingStates()`를 추가해 시스템 설정에서 돌아오면 배지와 N/4·진행 막대가 바로 바뀐다. `onNotificationPermissionResult()`에서도 온보딩이면 갱신한다.
+6. **P2-2 홈 정리** — 홈 ‘백그라운드 감시’ 카드(`homeWatchCard`)에 `tvHomeRealtimePermChip`(**“알림 권한 필요 · 허용”**)를 추가해 알림 권한이 없을 때만 보이고, 탭하면 요청·영구 거부 대화상자로 이어지게 했다(`requestNotifFromHomeChip` · `updateNotifPermChip`). 홈 ‘문자 감시’ 카드는 알림 접근이 없으면 두 단계 대화상자 대신 **한 번의 대화상자**에서 `설정 열기`로 바로 알림 접근 설정으로 간다(`showSmsWatchDialog` → `openSmsListenerSettingsFromHome`). 클리너 탭 안내 대화상자의 좌측 `닫기 / 닫기` 중복을 없애 `if (viewCleaner)`일 때만 중립 버튼「정리 화면 보기」를 붙인다.
+7. **문구** — 새 문구는 모두 `~입니다/~습니다` 체. 사용자에게 보이는 긴 설명은 ⓘ 대화상자로 옮겼고, 목록 첫 줄은 한 줄 설명만 둔다. `치료`→`보호` 3곳은 대표님 확인 대기로 유지.
+8. **버전 · 테스트** — `versionCode 12` / `versionName 6.5.0`(`app_version` 6.5.0). JVM 단위 테스트 **278개** 통과(264개 기준선에서 V64ContentTest 버전 검사 1개 제거 · `GuardianOnboardingTest` 12개로 개편 · 신규 `V65ContentTest` 9개 · `GuardianKirinAssetTest` 6.5.0 / versionCode 12 / `?v=65` 갱신). 서명 키(`debug.keystore`, SHA-256 `d9eb63cd…2466`) 그대로.
+9. **실기기 확인 필요** — 첫 실행 온보딩 1화면(1080×2400 스크롤 없음), 설정 → 「권한 설정」 대화상자 닫힘, 문자 2차 거부 → 토스트·앰버 「설정 열기」, 사용 정보 접근 ‘제한된 설정’ 복귀 안내 + 「앱 정보 열기」, 알림 접근 허용 복귀 시 ✓·N/4 즉시 갱신, 홈 문자 감시 1단계 대화상자, 홈 백그라운드 감시 알림 권한 칩, 클리너 탭 대화상자 버튼 2개. 이 환경엔 기기가 없어 단위 테스트 · 리소스 · APK 정적으로만 확인했다.
 
 ## V6.4에서 바뀐 점 (브린폰 실기기 QA 결함 수정)
 
@@ -221,7 +235,7 @@ LinkSanitizer 휴리스틱(단축 URL·IP 직접 호출·유사 도메인·APK �
 
 - Kotlin, AGP 8.5.2, Gradle 8.9, compileSdk/targetSdk 34, minSdk 26, JDK 17.
 - debug 서명은 저장소의 `debug.keystore`(공개용 Android debug key)를 사용한다.
-- JVM 단위 테스트 **264개**: V6.4 FormatStringAuditTest 4개(포맷 문자열 전수 검사 · `link_phishing_version` 회귀 · `%d` 자리 `formatCount` 금지 · 위치/일반 지정자 혼용 금지) · V64ContentTest 7개(결과 화면 스크롤 구조 · 작은 키리니 탭 · 문자 감시 버튼 라벨 · 클리너 탭 안내 · `치료` 문구 유지 · 버전 6.4.0), V6.3 KiriniGrowthTest 13개(3단계 경계 · 성장 막대 비율 · 전체 검사 3개 하루 1회 · 부분 검사 1개 하루 1회 · 가챠 확률대 10% · 황금 먹이 5칸 · 단계 전환 · 24시간 감시 보상 · 안전하게 지킨 기간) · GuardianOnboardingTest 6개 · BackgroundWatchTest 8개 · LastScanTest 4개 · V63ContentTest 11개(용어 통일 · 첫 화면 높이 · 히어로 클릭 · 단계 그림 투명 PNG · 3D 루프 에셋 · 로그 뒤로가기 · 결과 작은 키리니 · 건너뛴 단계 바로가기 · `치료` 문구 유지 · 문구 존댓말), V6.2 GuardianKirinArtTest 5개(가디언 키리니 눈 좌표 · 눈꺼풀 색 · 반짝이 영역) · GuardianKirinAssetTest 8개(투명 PNG · 눈동자 위 좌표 · 옛 문구 잔존 검사 · 버전 6.4.0 · 설치 페이지), V6 신규 21개(GuardianAnimSpec 11 — 서로 다른 주기 · 연속성 · 눈 깜빡임 · 완료 동작 · 스캔 호 / Guardian3dAssetSpec 10 — 에셋 경로 · 메타 파싱 · 프레임 인덱스 · 프레임 이름 규칙 · 루프 파일 경로), V5 가디언 로직(GuardianTheme 2, ProtectionMedal 9, WifiSecurityEvaluator 10, ScanTrendAggregator 7, GuardianMessages 11, GuardianActivity 9), 판정(화이트리스트·사이드로드·접근성·해시 일치), 설치 경로 변환, 권한 스냅샷 비교/JSON, 링크 추출·화이트리스트·쿼리스트링 제거·피싱 목록 일치, APK 사전 판정, 결과 요약·내보내기, 기존 형식·해시·스캔 엔진 테스트, 뮤린 모듈 테스트(TrustGuard 11 · LinkSanitizer 22 · V4 클리너 엔진 13), V3 통합 테스트(13).
+- JVM 단위 테스트 **278개**: V6.5 GuardianOnboardingTest 12개(상태 머신 GRANTED/REQUESTABLE/PERMANENT/RESTRICTED · 행 4개 문구 · 설정 대화상자 닫힘 · onResume 갱신 · 인텐트 배선) · V65ContentTest 9개(버전 6.5.0 · 설치 페이지 V6.5 · 클리너 대화상자 중복 수정 · 홈 알림 권한 칩 · 문자 감시 1단계 · 온보딩 알림 접근 비자동 · 새 문구 예의 · `치료` 문구 유지 · 결과/최근 문자 거부 안내), V6.4 FormatStringAuditTest 4개(포맷 문자열 전수 검사 · `link_phishing_version` 회귀 · `%d` 자리 `formatCount` 금지 · 위치/일반 지정자 혼용 금지) · V64ContentTest 6개(결과 화면 스크롤 구조 · 작은 키리니 탭 · 문자 감시 버튼 라벨 · 클리너 탭 안내 · `치료` 문구 유지 · 버전 6.4.0), V6.3 KiriniGrowthTest 13개(3단계 경계 · 성장 막대 비율 · 전체 검사 3개 하루 1회 · 부분 검사 1개 하루 1회 · 가챠 확률대 10% · 황금 먹이 5칸 · 단계 전환 · 24시간 감시 보상 · 안전하게 지킨 기간) · GuardianOnboardingTest 6개 · BackgroundWatchTest 8개 · LastScanTest 4개 · V63ContentTest 11개(용어 통일 · 첫 화면 높이 · 히어로 클릭 · 단계 그림 투명 PNG · 3D 루프 에셋 · 로그 뒤로가기 · 결과 작은 키리니 · 건너뛴 단계 바로가기 · `치료` 문구 유지 · 문구 존댓말), V6.2 GuardianKirinArtTest 5개(가디언 키리니 눈 좌표 · 눈꺼풀 색 · 반짝이 영역) · GuardianKirinAssetTest 8개(투명 PNG · 눈동자 위 좌표 · 옛 문구 잔존 검사 · 버전 6.4.0 · 설치 페이지), V6 신규 21개(GuardianAnimSpec 11 — 서로 다른 주기 · 연속성 · 눈 깜빡임 · 완료 동작 · 스캔 호 / Guardian3dAssetSpec 10 — 에셋 경로 · 메타 파싱 · 프레임 인덱스 · 프레임 이름 규칙 · 루프 파일 경로), V5 가디언 로직(GuardianTheme 2, ProtectionMedal 9, WifiSecurityEvaluator 10, ScanTrendAggregator 7, GuardianMessages 11, GuardianActivity 9), 판정(화이트리스트·사이드로드·접근성·해시 일치), 설치 경로 변환, 권한 스냅샷 비교/JSON, 링크 추출·화이트리스트·쿼리스트링 제거·피싱 목록 일치, APK 사전 판정, 결과 요약·내보내기, 기존 형식·해시·스캔 엔진 테스트, 뮤린 모듈 테스트(TrustGuard 11 · LinkSanitizer 22 · V4 클리너 엔진 13), V3 통합 테스트(13).
 
 ## 매일 자동 갱신 (GitHub Actions 템플릿)
 

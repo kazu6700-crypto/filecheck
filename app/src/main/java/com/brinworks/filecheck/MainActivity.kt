@@ -2,9 +2,11 @@ package com.brinworks.filecheck
 
 import android.Manifest
 import android.animation.ValueAnimator
+import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.ColorStateList
+import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -55,6 +57,8 @@ import com.brinworks.filecheck.engine.KiriniStage
 import com.brinworks.filecheck.engine.LastScanCodec
 import com.brinworks.filecheck.engine.LastScanSummary
 import com.brinworks.filecheck.engine.OnboardingPermission
+import com.brinworks.filecheck.engine.PermState
+import com.brinworks.filecheck.engine.PermissionRow
 import com.brinworks.filecheck.engine.ScanReward
 import com.brinworks.filecheck.engine.AppFinding
 import com.brinworks.filecheck.engine.AppJudge
@@ -121,6 +125,7 @@ import com.brinworks.filecheck.platform.PhishingRepository
 import com.brinworks.filecheck.platform.RealtimeWatchService
 import com.brinworks.filecheck.platform.SafSource
 import com.brinworks.filecheck.platform.SignatureRepository
+import com.brinworks.filecheck.platform.SmsLinkListenerService
 import com.brinworks.filecheck.platform.ThemePrefs
 import com.brinworks.filecheck.platform.WatchPrefs
 import com.brinworks.filecheck.platform.WifiSecuritySource
@@ -204,8 +209,17 @@ class MainActivity : AppCompatActivity() {
     private var suppressWatchToggle = false
     private var suppressFilter = false
     private var onboardingBuilt = false
-    private var tvOnboardNotifState: TextView? = null
-    private var tvOnboardSmsState: TextView? = null
+    private var onboardingFromSettings = false
+    private var tvOnboardLocation: TextView? = null
+    private var tvOnboardTitle: TextView? = null
+    private var tvOnboardCount: TextView? = null
+    private var progressOnboard: ProgressBar? = null
+    private val permRowViews = LinkedHashMap<OnboardingPermission, PermRowViews>()
+    private var onboardStartBtn: MaterialButton? = null
+    private var onboardSkipBtn: MaterialButton? = null
+    private var onboardCloseBtn: MaterialButton? = null
+    private var onboardingCtaBar: LinearLayout? = null
+    private var pendingNotifFromChip = false
 
     // 라이브 진행 상태(IO 스레드에서 갱신, UI가 130ms 간격으로 모아서 반영)
     private val uiLock = Any()
@@ -328,6 +342,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var switchHomePeriodic: MaterialSwitch
     private lateinit var switchPeriodicWatch: MaterialSwitch
     private lateinit var tvHomeRealtimeStatus: TextView
+    private lateinit var tvHomeRealtimePermChip: TextView
     private lateinit var tvHomePeriodicStatus: TextView
     private lateinit var tvPeriodicStatus: TextView
     private lateinit var tvHomeMeta: TextView
@@ -335,13 +350,18 @@ class MainActivity : AppCompatActivity() {
     private lateinit var tvFoodGrant: TextView
     private lateinit var skippedBox: LinearLayout
     private lateinit var resultScroll: NestedScrollView
-    private var onboardNotifAction: MaterialButton? = null
-    private var onboardSmsAction: MaterialButton? = null
     private var palette: ThemeColors? = null
     private var lastWifiAssessment: WifiAssessment? = null
     private var pendingSmsWarning: SmsWarning? = null
     private var healFound = false
     private var pendingCelebrate = false
+
+    /** V6.5: 권한 행 하나의 배지 · 보조 안내 · 「앱 정보 열기」 버튼 뷰 묶음. */
+    private data class PermRowViews(
+        val badge: TextView,
+        val note: TextView,
+        val appInfo: MaterialButton
+    )
 
     /** 위험한 문자 링크 경고 대화상자에 넘기는 값. */
     private data class SmsWarning(
@@ -464,29 +484,30 @@ class MainActivity : AppCompatActivity() {
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
             if (pendingSmsRecent) {
                 pendingSmsRecent = false
-                if (granted) startRecentSmsScan() else toast(getString(R.string.sms_no_permission))
+                if (granted) startRecentSmsScan() else onSmsPermissionDenied()
             }
         }
 
-    // V6.3: 온보딩 화면의 알림·문자 권한 버튼 (다른 토글의 pending 플래그와 섞이지 않게 따로 둡니다)
+    // V6.5: 온보딩 알림·문자 권한 행. 결과를 무시하지 않고 상태 머신(onOnboardingPermResult)으로 처리합니다.
     private val onboardNotifLauncher =
-        registerForActivityResult(ActivityResultContracts.RequestPermission()) { _ ->
-            refreshOnboardingStates()
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            onOnboardingPermResult(OnboardingPermission.POST_NOTIFICATIONS, granted)
         }
 
     private val onboardSmsLauncher =
-        registerForActivityResult(ActivityResultContracts.RequestPermission()) { _ ->
-            refreshOnboardingStates()
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            onOnboardingPermResult(OnboardingPermission.READ_SMS, granted)
         }
 
     // V6.3: 검사 결과에서 ‘문자 권한 주기’를 눌러 허용했으면 곧바로 전체 검사를 다시 시작합니다.
+    // V6.5: 거부 · 영구 거부이면 토스트만 띄우지 않고 앱 설정으로 가는 대화상자를 보여 줍니다.
     private val skippedSmsPermLauncher =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
             if (granted) {
                 toast(getString(R.string.skipped_sms_granted_rerun))
                 startFullScan()
             } else {
-                toast(getString(R.string.sms_no_permission))
+                onSmsPermissionDenied()
             }
         }
 
@@ -539,6 +560,7 @@ class MainActivity : AppCompatActivity() {
             refreshWatchUi()
         }
         btnWifiCheck.setOnClickListener { runWifiCheck() }
+        tvHomeRealtimePermChip.setOnClickListener { requestNotifFromHomeChip() }
         tabHome.setOnClickListener { showScreen(Screen.DASHBOARD) }
         tabCleaner.setOnClickListener { showScreen(Screen.CLEANER) }
         tabFiles.setOnClickListener { showScreen(Screen.FILES) }
@@ -571,7 +593,7 @@ class MainActivity : AppCompatActivity() {
                     Screen.CLEANER, Screen.FILES, Screen.LOG, Screen.RESULT -> showScreen(Screen.DASHBOARD)
                     Screen.PROGRESS -> cancelScan()
                     Screen.ONBOARDING -> {
-                        if (!OnboardingPrefs.isDone(this@MainActivity)) finishOnboarding(skipped = true) else showScreen(Screen.DASHBOARD)
+                        if (!OnboardingPrefs.isDone(this@MainActivity) && !onboardingFromSettings) finishOnboarding(skipped = true) else showScreen(Screen.DASHBOARD)
                     }
                     else -> {
                         isEnabled = false
@@ -653,6 +675,8 @@ class MainActivity : AppCompatActivity() {
             pendingUnusedRefresh = false
             runUnusedScan()
         }
+        // V6.5: 시스템 설정 화면에서 돌아오면 온보딩 배지·진행률(N/4)을 즉시 갱신합니다.
+        if (currentScreen == Screen.ONBOARDING) refreshOnboardingStates()
         // V6.3: 재부팅·강제 종료 뒤에도 ‘켜짐’ 표시와 실제 서비스가 어긋나지 않도록 동기화합니다.
         syncBackgroundState()
         refreshWatchUi()
@@ -767,6 +791,7 @@ class MainActivity : AppCompatActivity() {
         // V6.3
         sectionOnboarding = findViewById(R.id.sectionOnboarding)
         onboardingBox = findViewById(R.id.onboardingBox)
+        onboardingCtaBar = findViewById(R.id.onboardingCtaBar)
         tvKiriniLine = findViewById(R.id.tvKiriniLine)
         progressKirini = findViewById(R.id.progressKirini)
         btnLogBack = findViewById(R.id.btnLogBack)
@@ -775,6 +800,7 @@ class MainActivity : AppCompatActivity() {
         switchHomePeriodic = findViewById(R.id.switchHomePeriodic)
         switchPeriodicWatch = findViewById(R.id.switchPeriodicWatch)
         tvHomeRealtimeStatus = findViewById(R.id.tvHomeRealtimeStatus)
+        tvHomeRealtimePermChip = findViewById(R.id.tvHomeRealtimePermChip)
         tvHomePeriodicStatus = findViewById(R.id.tvHomePeriodicStatus)
         tvPeriodicStatus = findViewById(R.id.tvPeriodicStatus)
         tvHomeMeta = findViewById(R.id.tvHomeMeta)
@@ -899,6 +925,13 @@ class MainActivity : AppCompatActivity() {
         switchHomePeriodic.isChecked = pEnabled
         tvHomePeriodicStatus.text = BackgroundWatch.periodicLine(pEnabled, WatchPrefs.periodicLastRunAt(this))
         suppressWatchToggle = false
+        updateNotifPermChip()
+    }
+
+    /** V6.5: 홈 ‘백그라운드 감시’ 카드의 실시간 감시 아래에 알림 권한 상태 칩을 보여 줍니다. */
+    private fun updateNotifPermChip() {
+        if (!::tvHomeRealtimePermChip.isInitialized) return
+        tvHomeRealtimePermChip.visibility = if (Notifications.canPost(this)) View.GONE else View.VISIBLE
     }
 
     /** V6.3: 마지막 검사 시각과 안전하게 지킨 기간(일). */
@@ -1303,6 +1336,7 @@ class MainActivity : AppCompatActivity() {
             else -> getString(R.string.home_btn_sms_off)
         }
         suppressWatchToggle = false
+        updateNotifPermChip()
     }
 
     /** V6.3: 실시간 감시가 실제로 돌고 있을 때만 24시간 타이머를 진행합니다. */
@@ -1329,6 +1363,7 @@ class MainActivity : AppCompatActivity() {
         if (checked) {
             if (!Notifications.canPost(this)) {
                 pendingRealtimeEnable = true
+                markPermAsked(OnboardingPermission.POST_NOTIFICATIONS)
                 notifPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                 refreshWatchUi()
                 return
@@ -1353,6 +1388,7 @@ class MainActivity : AppCompatActivity() {
         if (checked) {
             if (!Notifications.canPost(this)) {
                 pendingSmsEnable = true
+                markPermAsked(OnboardingPermission.POST_NOTIFICATIONS)
                 notifPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                 refreshWatchUi()
                 return
@@ -1377,9 +1413,7 @@ class MainActivity : AppCompatActivity() {
                 .setMessage(R.string.sms_need_access_msg)
                 .setPositiveButton(R.string.sms_need_access_open) { _, _ ->
                     pendingSmsSettings = true
-                    try {
-                        startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
-                    } catch (_: Exception) {
+                    if (!openNotificationListenerSettings()) {
                         pendingSmsSettings = false
                         toast("알림 접근 설정을 열지 못했습니다.")
                     }
@@ -1389,7 +1423,64 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    /** V6.5: API 30+는 브린가드 전용 알림 접근 상세 화면을 바로 열고, 그 아래는 목록 화면으로 엽니다. */
+    private fun openNotificationListenerSettings(): Boolean {
+        return try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                val component = ComponentName(this, SmsLinkListenerService::class.java).flattenToString()
+                startActivity(
+                    Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS)
+                        .putExtra(Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME, component)
+                )
+            } else {
+                startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+            }
+            true
+        } catch (_: Exception) {
+            try {
+                startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+                true
+            } catch (_: Exception) {
+                false
+            }
+        }
+    }
+
+    /** V6.5: 홈 ‘문자 감시’ 카드에서 한 번의 대화상자로 알림 접근 설정까지 바로 갑니다. */
+    private fun openSmsListenerSettingsFromHome() {
+        pendingSmsSettings = true
+        if (!openNotificationListenerSettings()) {
+            pendingSmsSettings = false
+            toast("알림 접근 설정을 열지 못했습니다.")
+        }
+    }
+
+    /** V6.5: 홈 ‘백그라운드 감시’ 카드의 알림 권한 칩을 눌렀을 때. */
+    private fun requestNotifFromHomeChip() {
+        when (onboardingPermState(OnboardingPermission.POST_NOTIFICATIONS)) {
+            PermState.GRANTED -> return
+            PermState.PERMANENT -> showPermBlockedDialog(OnboardingPermission.POST_NOTIFICATIONS)
+            PermState.RESTRICTED -> openPermAppDetails(OnboardingPermission.POST_NOTIFICATIONS)
+            PermState.REQUESTABLE -> {
+                pendingNotifFromChip = true
+                markPermAsked(OnboardingPermission.POST_NOTIFICATIONS)
+                notifPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            }
+        }
+    }
+
+    /** V6.5: 알림 권한 요청 결과. 영구 거부면 토스트에서 끝내지 않고 ‘앱 정보 열기’로 안내합니다. */
     private fun onNotificationPermissionResult(granted: Boolean) {
+        val notifPermanent = onboardingPermState(OnboardingPermission.POST_NOTIFICATIONS) == PermState.PERMANENT
+        if (pendingNotifFromChip) {
+            pendingNotifFromChip = false
+            if (!granted) {
+                if (notifPermanent) showPermBlockedDialog(OnboardingPermission.POST_NOTIFICATIONS)
+                else toast(getString(R.string.perm_notif_denied_toast))
+            }
+            refreshWatchUi()
+            if (currentScreen == Screen.DASHBOARD) refreshDashboard()
+        }
         if (pendingRealtimeEnable) {
             pendingRealtimeEnable = false
             if (granted) {
@@ -1397,7 +1488,8 @@ class MainActivity : AppCompatActivity() {
                 RealtimeWatchService.start(this)
             } else {
                 WatchPrefs.setRealtimeEnabled(this, false)
-                toast(getString(R.string.watch_realtime_denied))
+                if (notifPermanent) showPermBlockedDialog(OnboardingPermission.POST_NOTIFICATIONS)
+                else toast(getString(R.string.watch_realtime_denied))
             }
             refreshWatchUi()
         }
@@ -1407,10 +1499,12 @@ class MainActivity : AppCompatActivity() {
                 proceedSmsEnable()
             } else {
                 WatchPrefs.setSmsWatchEnabled(this, false)
-                toast(getString(R.string.watch_sms_notif_denied))
+                if (notifPermanent) showPermBlockedDialog(OnboardingPermission.POST_NOTIFICATIONS)
+                else toast(getString(R.string.watch_sms_notif_denied))
                 refreshWatchUi()
             }
         }
+        if (currentScreen == Screen.ONBOARDING) refreshOnboardingStates()
     }
 
     // ---------- 검사 시작 공통 ----------
@@ -1964,14 +2058,17 @@ class MainActivity : AppCompatActivity() {
         runUnusedScan()
     }
 
-    private fun openUsageAccessSettings() {
-        try {
+    private fun openUsageAccessSettings(): Boolean {
+        return try {
             startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS, Uri.parse("package:$packageName")))
+            true
         } catch (_: Exception) {
             try {
                 startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
+                true
             } catch (_: Exception) {
                 toast(getString(R.string.cleaner_unused_access_denied))
+                false
             }
         }
     }
@@ -2669,22 +2766,24 @@ class MainActivity : AppCompatActivity() {
     private fun hasReadSms(): Boolean =
         ContextCompat.checkSelfPermission(this, Manifest.permission.READ_SMS) == PackageManager.PERMISSION_GRANTED
 
-    /** 홈의 「문자 감시」 보조 버튼: 현재 상태를 보여 주고 켜기/끄기 · 문자 감시를 고르게 합니다. */
+    /** 홈의 「문자 감시」 보조 버튼. V6.5: 알림 접근이 없으면 한 번의 대화상자에서 바로 설정으로 갑니다. */
     private fun showSmsWatchDialog() {
         val smsOn = WatchPrefs.smsWatchEnabled(this) && isNotificationListenerEnabled()
-        val message = getString(if (smsOn) R.string.sms_watch_dialog_on else R.string.sms_watch_dialog_off)
-        AlertDialog.Builder(this)
+        val listenerReady = isNotificationListenerEnabled()
+        val b = AlertDialog.Builder(this)
             .setTitle(R.string.sms_watch_dialog_title)
-            .setMessage(message)
-            .setPositiveButton(getString(if (smsOn) R.string.sms_watch_dialog_turn_off else R.string.sms_watch_dialog_turn_on)) { _, _ ->
-                onSmsToggled(!smsOn)
-            }
+            .setMessage(getString(if (smsOn) R.string.sms_watch_dialog_on else R.string.sms_watch_dialog_off))
             .setNeutralButton(R.string.sms_watch_dialog_scan) { _, _ ->
                 lastScanMode = ScanMode.SMS
                 showSmsDialog()
             }
             .setNegativeButton(R.string.dialog_close, null)
-            .show()
+        when {
+            smsOn -> b.setPositiveButton(R.string.sms_watch_dialog_turn_off) { _, _ -> onSmsToggled(false) }
+            !listenerReady -> b.setPositiveButton(R.string.sms_need_access_open) { _, _ -> openSmsListenerSettingsFromHome() }
+            else -> b.setPositiveButton(R.string.sms_watch_dialog_turn_on) { _, _ -> onSmsToggled(true) }
+        }
+        b.show()
     }
 
     private fun showSmsDialog() {
@@ -2743,6 +2842,7 @@ class MainActivity : AppCompatActivity() {
             lastScanMode = ScanMode.SMS
             startRecentSmsScan()
         } else {
+            markPermAsked(OnboardingPermission.READ_SMS)
             pendingSmsRecent = true
             smsPermLauncher.launch(Manifest.permission.READ_SMS)
         }
@@ -3143,6 +3243,7 @@ class MainActivity : AppCompatActivity() {
             .setTitle(R.string.skipped_sms_rationale_title)
             .setMessage(R.string.read_sms_rationale)
             .setPositiveButton(GuardianOnboarding.ALLOW) { _, _ ->
+                markPermAsked(OnboardingPermission.READ_SMS)
                 skippedSmsPermLauncher.launch(Manifest.permission.READ_SMS)
             }
             .setNegativeButton(R.string.dialog_close, null)
@@ -3394,15 +3495,21 @@ class MainActivity : AppCompatActivity() {
             setLineSpacing(0f, 1.25f)
             setTextColor(pal().textPrimary)
         }
+        var settingsDialog: AlertDialog? = null
         ll.addView(msg)
         ll.addView(settingsButton(getString(R.string.settings_btn_guardian)) { showGuardianSettingsDialog() })
-        ll.addView(settingsButton(getString(R.string.settings_btn_permissions)) { showScreen(Screen.ONBOARDING) })
+        ll.addView(settingsButton(getString(R.string.settings_btn_permissions)) {
+            // V6.5: 온보딩 화면으로 바꾸기 전에 설정 대화상자를 먼저 닫아야 뒤에 가려지지 않습니다.
+            settingsDialog?.dismiss()
+            onboardingFromSettings = true
+            showScreen(Screen.ONBOARDING)
+        })
         ll.addView(settingsButton(getString(R.string.settings_btn_ai)) { showAiSettingsDialog() })
         ll.addView(settingsButton(getString(R.string.settings_btn_sig_refresh)) { refreshSignature(auto = false) })
         ll.addView(settingsButton(getString(R.string.settings_btn_phishing_refresh)) { refreshPhishing() })
         ll.addView(settingsButton(getString(R.string.settings_btn_folder)) { openFolderPicker() })
 
-        AlertDialog.Builder(this)
+        settingsDialog = AlertDialog.Builder(this)
             .setTitle(R.string.settings_title)
             .setView(ll)
             .setPositiveButton(R.string.settings_btn_close, null)
@@ -3752,20 +3859,160 @@ class MainActivity : AppCompatActivity() {
                 if (viewCleaner) showScreen(Screen.CLEANER)
                 if (!cleanerBusy) launchCleanerTreePicker()
             }
-            .setNeutralButton(R.string.cleaner_pick_intro_view) { _, _ ->
+            .setNegativeButton(R.string.dialog_close, null)
+        // V6.5: 클리너 탭에서 열면 중립 버튼이 ‘닫기’와 겹쳐 좌측에 버튼이 두 개 보이던 문제를 고칩니다.
+        if (viewCleaner) {
+            b.setNeutralButton(R.string.cleaner_pick_intro_view) { _, _ ->
                 showScreen(Screen.CLEANER)
             }
-            .setNegativeButton(R.string.dialog_close, null)
-        if (!viewCleaner) b.setNeutralButton(R.string.dialog_close, null)
+        }
         b.show()
     }
 
-    /** V6.3 첫 실행 권한 온보딩 화면을 GuardianOnboarding 카드로 채웁니다. */
+    // ---------- V6.5 권한 상태 머신 · 온보딩 ----------
+
+    private fun permPrefs() = getSharedPreferences("filecheck_perm", MODE_PRIVATE)
+
+    private fun isPermAsked(permission: OnboardingPermission): Boolean =
+        permPrefs().getBoolean("perm_asked_${permission.key}", false)
+
+    /** 권한 요청을 launch하기 전에 기록합니다(요청 전과 2차 거부를 구분). */
+    private fun markPermAsked(permission: OnboardingPermission) {
+        permPrefs().edit().putBoolean("perm_asked_${permission.key}", true).apply()
+    }
+
+    private fun isPermSettingsOpened(permission: OnboardingPermission): Boolean =
+        permPrefs().getBoolean("perm_settings_${permission.key}", false)
+
+    private fun markPermSettingsOpened(permission: OnboardingPermission) {
+        permPrefs().edit().putBoolean("perm_settings_${permission.key}", true).apply()
+    }
+
+    private fun isPermGranted(permission: OnboardingPermission): Boolean = when (permission) {
+        OnboardingPermission.POST_NOTIFICATIONS -> Notifications.canPost(this)
+        OnboardingPermission.READ_SMS -> hasReadSms()
+        OnboardingPermission.NOTIFICATION_LISTENER -> isNotificationListenerEnabled()
+        OnboardingPermission.USAGE_ACCESS -> UsageStatsSource.hasUsageAccess(this)
+    }
+
+    /**
+     * V6.5: 허용 여부 · asked 플래그 · shouldShowRequestPermissionRationale · 설정 다녀옴 여부로
+     * GRANTED / REQUESTABLE / PERMANENT / RESTRICTED를 정합니다.
+     */
+    private fun onboardingPermState(permission: OnboardingPermission): PermState {
+        val granted = isPermGranted(permission)
+        val asked = isPermAsked(permission)
+        val rationale = when (permission) {
+            OnboardingPermission.POST_NOTIFICATIONS ->
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS)
+                } else {
+                    false
+                }
+            OnboardingPermission.READ_SMS ->
+                shouldShowRequestPermissionRationale(Manifest.permission.READ_SMS)
+            else -> false
+        }
+        return GuardianOnboarding.stateFor(permission, granted, asked, rationale, isPermSettingsOpened(permission))
+    }
+
+    /** 온보딩 런타임 권한 결과. 2차 거부(영구 차단)이면 즉시 토스트로 알리고 배지를 ‘설정 열기’로 바꿉니다. */
+    private fun onOnboardingPermResult(permission: OnboardingPermission, granted: Boolean) {
+        if (!granted && onboardingPermState(permission) == PermState.PERMANENT) {
+            toast(getString(R.string.perm_denied_toast))
+        }
+        refreshOnboardingStates()
+    }
+
+    /** V6.5: 결과 화면 · 최근 문자에서 문자 권한이 거부되면 토스트 대신 설정 열기를 안내합니다. */
+    private fun onSmsPermissionDenied() {
+        val state = onboardingPermState(OnboardingPermission.READ_SMS)
+        val msg = if (state == PermState.PERMANENT) {
+            GuardianOnboarding.DENIED_NOTE + "\n" + GuardianOnboarding.RESTRICTED_ONELINE
+        } else {
+            getString(R.string.read_sms_rationale)
+        }
+        AlertDialog.Builder(this)
+            .setTitle(R.string.skipped_sms_rationale_title)
+            .setMessage(msg)
+            .setPositiveButton(R.string.perm_open_app_info) { _, _ -> openPermAppDetails(OnboardingPermission.READ_SMS) }
+            .setNegativeButton(R.string.dialog_close, null)
+            .show()
+    }
+
+    /** V6.5: 영구 거부(PERMANENT)에서 ‘제한된 설정’ 한 줄 안내와 함께 「앱 정보 열기」로 유도합니다. */
+    private fun showPermBlockedDialog(permission: OnboardingPermission) {
+        AlertDialog.Builder(this)
+            .setTitle(GuardianOnboarding.row(permission).title)
+            .setMessage(GuardianOnboarding.DENIED_NOTE + "\n" + GuardianOnboarding.RESTRICTED_ONELINE)
+            .setPositiveButton(R.string.perm_open_app_info) { _, _ -> openPermAppDetails(permission) }
+            .setNegativeButton(R.string.dialog_close, null)
+            .show()
+    }
+
+    /** V6.5: 앱 정보 화면(ACTION_APPLICATION_DETAILS_SETTINGS)으로 열고, 다녀온 것을 기록합니다. */
+    private fun openPermAppDetails(permission: OnboardingPermission) {
+        try {
+            startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
+            markPermSettingsOpened(permission)
+        } catch (_: Exception) {
+            toast(getString(R.string.perm_denied_toast))
+        }
+    }
+
+    private fun openOnboardingListenerSettings() {
+        // 온보딩에서는 문자 감시 스위치를 자동으로 켜지 않습니다(기능 스위치는 홈에서 직접 켭니다).
+        if (openNotificationListenerSettings()) {
+            markPermSettingsOpened(OnboardingPermission.NOTIFICATION_LISTENER)
+        } else {
+            toast("알림 접근 설정을 열지 못했습니다.")
+        }
+    }
+
+    private fun openOnboardingUsageSettings() {
+        if (openUsageAccessSettings()) markPermSettingsOpened(OnboardingPermission.USAGE_ACCESS)
+    }
+
+    /** 배지 탭 동작: 상태에 따라 권한 요청 · 설정 열기 · 앱 정보 열기로 나갑니다. */
+    private fun onPermRowClicked(permission: OnboardingPermission) {
+        when (onboardingPermState(permission)) {
+            PermState.GRANTED -> return
+            PermState.REQUESTABLE -> when (permission) {
+                OnboardingPermission.POST_NOTIFICATIONS -> {
+                    markPermAsked(permission)
+                    onboardNotifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                }
+                OnboardingPermission.READ_SMS -> {
+                    markPermAsked(permission)
+                    onboardSmsLauncher.launch(Manifest.permission.READ_SMS)
+                }
+                OnboardingPermission.NOTIFICATION_LISTENER -> openOnboardingListenerSettings()
+                OnboardingPermission.USAGE_ACCESS -> openOnboardingUsageSettings()
+            }
+            PermState.PERMANENT -> showPermBlockedDialog(permission)
+            PermState.RESTRICTED -> when (permission) {
+                OnboardingPermission.NOTIFICATION_LISTENER -> openOnboardingListenerSettings()
+                OnboardingPermission.USAGE_ACCESS -> openOnboardingUsageSettings()
+                else -> openPermAppDetails(permission)
+            }
+        }
+    }
+
+    private fun pillBackground(fill: Int, stroke: Int?): GradientDrawable =
+        GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = dp(22).toFloat()
+            setColor(fill)
+            if (stroke != null) setStroke(dp(1), stroke)
+        }
+
+    /** V6.5: 헤더 + 권한 행 4개(제목 · 한 줄 설명 · 배지 · ⓘ) + footer로 온보딩 화면을 채웁니다. */
     private fun buildOnboarding() {
         if (onboardingBuilt) return
         onboardingBuilt = true
         val c = pal()
         onboardingBox.removeAllViews()
+        permRowViews.clear()
 
         fun label(text: String, size: Float, color: Int, bold: Boolean = false, top: Int = 0): TextView =
             TextView(this).apply {
@@ -3773,55 +4020,68 @@ class MainActivity : AppCompatActivity() {
                 textSize = size
                 setTextColor(color)
                 if (bold) setTypeface(typeface, android.graphics.Typeface.BOLD)
-                setLineSpacing(0f, 1.25f)
+                setLineSpacing(0f, 1.22f)
                 if (top > 0) setPadding(0, dp(top), 0, 0)
             }
 
-        onboardingBox.addView(label(getString(R.string.onboarding_location), 11f, c.accentDeep, bold = true))
-        onboardingBox.addView(label(getString(R.string.onboarding_title), 22f, c.navy, bold = true, top = 4))
-        onboardingBox.addView(label(getString(R.string.onboarding_intro), 13f, c.muted, top = 6))
-
-        for (card in GuardianOnboarding.cards) {
-            val cardView = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                background = ContextCompat.getDrawable(this@MainActivity, R.drawable.bg_card)
-                setPadding(dp(14), dp(12), dp(14), dp(12))
-            }
-            cardView.addView(label(card.title, 15f, c.navy, bold = true))
-            cardView.addView(label(card.body, 12.5f, c.muted, top = 4))
-            val perm = card.permission
-            if (perm != null) {
-                val state = TextView(this).apply {
-                    textSize = 12f
-                    setTextColor(c.accentDeep)
-                    setPadding(0, dp(6), 0, 0)
-                }
-                cardView.addView(state)
-                if (perm == OnboardingPermission.POST_NOTIFICATIONS) tvOnboardNotifState = state else tvOnboardSmsState = state
-                val action = MaterialButton(this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
-                    text = card.actionLabel ?: GuardianOnboarding.ALLOW
-                    textSize = 13f
-                    isAllCaps = false
-                    cornerRadius = dp(12)
-                    setTextColor(c.navy)
-                    setOnClickListener {
-                        if (perm == OnboardingPermission.POST_NOTIFICATIONS) {
-                            onboardNotifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                        } else {
-                            onboardSmsLauncher.launch(Manifest.permission.READ_SMS)
-                        }
-                    }
-                }
-                if (perm == OnboardingPermission.POST_NOTIFICATIONS) onboardNotifAction = action else onboardSmsAction = action
-                cardView.addView(action, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(44)).apply { topMargin = dp(8) })
-            } else {
-                cardView.addView(label(getString(R.string.onboarding_noperm), 12f, c.accentDeep, bold = true, top = 6))
-            }
-            onboardingBox.addView(cardView, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(10) })
+        // 1화면 · 1핵심 헤더: 제목 + 허용한 항목 N/4 + 진행 막대 + 한 줄 안내
+        tvOnboardLocation = label(GuardianOnboarding.LOCATION_FIRST, 11f, c.accentDeep, bold = true)
+        onboardingBox.addView(tvOnboardLocation)
+        tvOnboardTitle = label(GuardianOnboarding.TITLE_FIRST, 22f, c.navy, bold = true, top = 4)
+        onboardingBox.addView(tvOnboardTitle)
+        onboardingBox.addView(label(GuardianOnboarding.HEADER, 18f, c.navy, bold = true, top = 10))
+        tvOnboardCount = label("", 13f, c.accentDeep, bold = true, top = 2)
+        onboardingBox.addView(tvOnboardCount)
+        progressOnboard = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+            max = 1000
+            progressDrawable = ContextCompat.getDrawable(this@MainActivity, R.drawable.progress_bar)
+            progress = 0
         }
+        onboardingBox.addView(
+            progressOnboard,
+            LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(6)).apply { topMargin = dp(6) }
+        )
+        onboardingBox.addView(label(GuardianOnboarding.HEADER_NOTE, 12f, c.muted, top = 5))
 
+        onboardingBox.addView(label(GuardianOnboarding.GROUP, 12f, c.accentDeep, bold = true, top = 14))
+
+        val listCard = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = ContextCompat.getDrawable(this@MainActivity, R.drawable.bg_card)
+            setPadding(0, dp(2), 0, dp(2))
+        }
+        GuardianOnboarding.rows.forEachIndexed { index, row ->
+            if (index > 0) {
+                listCard.addView(
+                    View(this).apply { setBackgroundColor(c.divider) },
+                    LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(1)).apply {
+                        setMargins(dp(14), 0, dp(14), 0)
+                    }
+                )
+            }
+            listCard.addView(buildPermRow(row))
+        }
+        onboardingBox.addView(
+            listCard,
+            LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(6) }
+        )
+
+        // 권한 없이 바로 되는 기능은 footer 한 줄로만 표시
+        onboardingBox.addView(label(GuardianOnboarding.FOOTER, 12f, c.accentDeep, bold = true, top = 10))
+
+        // 하단 고정 버튼줄: 처음 실행 [나중에 설정하기][시작하기], 설정에서 열면 [닫기]만
+        val bar = onboardingCtaBar
+        bar?.removeAllViews()
+        val skip = MaterialButton(this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
+            text = GuardianOnboarding.SKIP
+            isAllCaps = false
+            textSize = 14f
+            setTextColor(c.navy)
+            cornerRadius = dp(16)
+            setOnClickListener { finishOnboarding(skipped = true) }
+        }
         val start = MaterialButton(this).apply {
-            text = getString(R.string.onboarding_start)
+            text = GuardianOnboarding.START
             isAllCaps = false
             textSize = 15f
             setTextColor(c.onAccent)
@@ -3829,32 +4089,159 @@ class MainActivity : AppCompatActivity() {
             cornerRadius = dp(16)
             setOnClickListener { finishOnboarding(skipped = false) }
         }
-        onboardingBox.addView(start, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(52)).apply { topMargin = dp(16) })
-
-        val skip = MaterialButton(this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
-            text = getString(R.string.onboarding_skip)
+        val close = MaterialButton(this).apply {
+            text = GuardianOnboarding.CLOSE
             isAllCaps = false
-            textSize = 14f
-            setTextColor(c.navy)
+            textSize = 15f
+            setTextColor(c.onAccent)
+            backgroundTintList = ColorStateList.valueOf(c.accent)
             cornerRadius = dp(16)
-            setOnClickListener { finishOnboarding(skipped = true) }
+            setOnClickListener { showScreen(Screen.DASHBOARD) }
         }
-        onboardingBox.addView(skip, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(48)).apply { topMargin = dp(8) })
+        onboardSkipBtn = skip
+        onboardStartBtn = start
+        onboardCloseBtn = close
+        val h = dp(52)
+        bar?.addView(skip, LinearLayout.LayoutParams(0, h, 1f))
+        bar?.addView(start, LinearLayout.LayoutParams(0, h, 1f).apply { marginStart = dp(10) })
+        bar?.addView(close, LinearLayout.LayoutParams(0, h, 1f))
     }
 
-    private fun refreshOnboardingStates() {
-        val notifGranted = Notifications.canPost(this)
-        val smsGranted = hasReadSms()
-        tvOnboardNotifState?.text = GuardianOnboarding.stateLine(OnboardingPermission.POST_NOTIFICATIONS, notifGranted)
-        tvOnboardSmsState?.text = GuardianOnboarding.stateLine(OnboardingPermission.READ_SMS, smsGranted)
-        // V6.4: 허용을 마친 권한은 버튼 문구를 ‘알림 허용됨’ · ‘문자 허용됨’으로 바꾸고 비활성으로 둡니다.
-        onboardNotifAction?.let {
-            it.text = GuardianOnboarding.actionLabel(OnboardingPermission.POST_NOTIFICATIONS, notifGranted)
-            it.isEnabled = !notifGranted
+    /** 온보딩 행 하나: 왼쪽에 제목·한 줄 설명·보조 안내·「앱 정보 열기」, 오른쪽에 ⓘ와 상태 배지. */
+    private fun buildPermRow(row: PermissionRow): View {
+        val c = pal()
+        val container = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(12), dp(9), dp(8), dp(9))
         }
-        onboardSmsAction?.let {
-            it.text = GuardianOnboarding.actionLabel(OnboardingPermission.READ_SMS, smsGranted)
-            it.isEnabled = !smsGranted
+        val line = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        val texts = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        texts.addView(TextView(this).apply {
+            text = row.title
+            textSize = 15f
+            setTextColor(c.navy)
+            setTypeface(typeface, android.graphics.Typeface.BOLD)
+        })
+        texts.addView(TextView(this).apply {
+            text = row.desc
+            textSize = 12f
+            setTextColor(c.muted)
+            setLineSpacing(0f, 1.15f)
+            setPadding(0, dp(1), 0, 0)
+        })
+        val note = TextView(this).apply {
+            textSize = 11f
+            setTextColor(c.caution)
+            setLineSpacing(0f, 1.2f)
+            setPadding(0, dp(4), 0, 0)
+            visibility = View.GONE
+        }
+        texts.addView(note)
+        val appInfo = smallOutlineButton(getString(R.string.perm_open_app_info)) {
+            openPermAppDetails(row.permission)
+        }.apply {
+            textSize = 12f
+            minHeight = 0
+            minimumHeight = 0
+            visibility = View.GONE
+        }
+        texts.addView(
+            appInfo,
+            LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(40)).apply { topMargin = dp(4) }
+        )
+        line.addView(texts, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+
+        // ⓘ: 긴 설명은 탭했을 때만 짧은 대화상자로 보여 줍니다.
+        val info = TextView(this).apply {
+            text = "ⓘ"
+            textSize = 18f
+            setTextColor(c.accentDeep)
+            gravity = Gravity.CENTER
+            contentDescription = getString(R.string.perm_info_desc) + " · " + row.title
+            setOnClickListener {
+                AlertDialog.Builder(this@MainActivity)
+                    .setTitle(row.title)
+                    .setMessage(row.detail)
+                    .setPositiveButton(R.string.dialog_close, null)
+                    .show()
+            }
+        }
+        line.addView(info, LinearLayout.LayoutParams(dp(36), dp(44)).apply { marginStart = dp(2) })
+
+        val badge = TextView(this).apply {
+            textSize = 12f
+            gravity = Gravity.CENTER
+            setTypeface(typeface, android.graphics.Typeface.BOLD)
+            minWidth = dp(76)
+            setPadding(dp(10), 0, dp(10), 0)
+            setOnClickListener { onPermRowClicked(row.permission) }
+        }
+        line.addView(
+            badge,
+            LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(44)).apply { marginStart = dp(4) }
+        )
+
+        container.addView(line)
+        permRowViews[row.permission] = PermRowViews(badge, note, appInfo)
+        return container
+    }
+
+    /** V6.5: 헤더 제목·진행률(N/4)·각 행 배지(✓ 허용됨 / 허용 / 설정 열기)·보조 안내를 현재 상태로 갱신합니다. */
+    private fun refreshOnboardingStates() {
+        val c = pal()
+        if (onboardingFromSettings) {
+            tvOnboardLocation?.text = GuardianOnboarding.LOCATION_SETTINGS
+            tvOnboardTitle?.text = GuardianOnboarding.TITLE_SETTINGS
+        } else {
+            tvOnboardLocation?.text = GuardianOnboarding.LOCATION_FIRST
+            tvOnboardTitle?.text = GuardianOnboarding.TITLE_FIRST
+        }
+        val grantedCount = OnboardingPermission.entries.count { onboardingPermState(it) == PermState.GRANTED }
+        tvOnboardCount?.text = getString(
+            R.string.perm_header_count,
+            OnboardingPermission.entries.count { onboardingPermState(it) == PermState.GRANTED },
+            OnboardingPermission.entries.size
+        )
+        progressOnboard?.progress = (grantedCount * 1000 / OnboardingPermission.entries.size).coerceIn(0, 1000)
+
+        for (row in GuardianOnboarding.rows) {
+            val views = permRowViews[row.permission] ?: continue
+            val state = onboardingPermState(row.permission)
+            views.badge.text = GuardianOnboarding.badgeLabel(state)
+            views.badge.contentDescription = GuardianOnboarding.badgeContentDescription(row.title, state)
+            views.badge.isClickable = GuardianOnboarding.isActionable(state)
+            views.badge.isFocusable = GuardianOnboarding.isActionable(state)
+            when (state) {
+                PermState.GRANTED -> {
+                    views.badge.background = pillBackground(c.accentSoft, null)
+                    views.badge.setTextColor(c.accentDeep)
+                }
+                PermState.REQUESTABLE -> {
+                    views.badge.background = pillBackground(c.surface, c.accent)
+                    views.badge.setTextColor(c.accentDeep)
+                }
+                PermState.PERMANENT, PermState.RESTRICTED -> {
+                    views.badge.background = pillBackground(c.cautionBg, null)
+                    views.badge.setTextColor(c.caution)
+                }
+            }
+            val note = GuardianOnboarding.stateNote(state)
+            views.note.text = note.orEmpty()
+            views.note.visibility = if (note == null) View.GONE else View.VISIBLE
+            views.appInfo.visibility = if (GuardianOnboarding.showsAppInfoButton(state)) View.VISIBLE else View.GONE
+        }
+
+        if (onboardingFromSettings) {
+            onboardSkipBtn?.visibility = View.GONE
+            onboardStartBtn?.visibility = View.GONE
+            onboardCloseBtn?.visibility = View.VISIBLE
+        } else {
+            onboardSkipBtn?.visibility = View.VISIBLE
+            onboardStartBtn?.visibility = View.VISIBLE
+            onboardCloseBtn?.visibility = View.GONE
         }
     }
 
@@ -3863,6 +4250,7 @@ class MainActivity : AppCompatActivity() {
         val firstTime = !OnboardingPrefs.isDone(this)
         OnboardingPrefs.setDone(this, true)
         if (skipped && firstTime) toast(getString(R.string.onboarding_skip_toast))
+        onboardingFromSettings = false
         showScreen(Screen.DASHBOARD)
         refreshWatchUi()
     }

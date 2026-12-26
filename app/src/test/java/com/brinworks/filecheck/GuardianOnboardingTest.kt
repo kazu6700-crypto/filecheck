@@ -2,13 +2,20 @@ package com.brinworks.filecheck
 
 import com.brinworks.filecheck.engine.GuardianOnboarding
 import com.brinworks.filecheck.engine.OnboardingPermission
+import com.brinworks.filecheck.engine.PermState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 
-/** V6.3 첫 설치·첫 실행 권한 온보딩 검증(문구·실제 권한·화면 배선). */
+/**
+ * V6.5 권한 온보딩 개편 검증.
+ * - 상태 머신: GRANTED / REQUESTABLE / PERMANENT / RESTRICTED
+ * - 리스트형 행 4개(알림 · 문자 읽기 · 알림 접근 · 사용 정보 접근) 문구
+ * - 설정 대화상자 닫힘 · onResume 즉시 갱신 · 설정/앱 정보 인텐트 배선
+ */
 class GuardianOnboardingTest {
 
     private val strings = File("src/main/res/values/strings.xml").readText()
@@ -16,78 +23,247 @@ class GuardianOnboardingTest {
     private val main = File("src/main/java/com/brinworks/filecheck/MainActivity.kt").readText()
     private val manifest = File("src/main/AndroidManifest.xml").readText()
 
-    @Test fun cards_coverRealPermissionsWithReasons() {
-        val cards = GuardianOnboarding.cards
-        assertTrue("온보딩 카드는 3장 이상이어야 합니다", cards.size >= 3)
-        val perms = cards.mapNotNull { it.permission }.toSet()
-        assertEquals(setOf(OnboardingPermission.POST_NOTIFICATIONS, OnboardingPermission.READ_SMS), perms)
-        for (p in OnboardingPermission.entries) {
-            assertTrue("매니페스트에 선언된 권한이어야 합니다: ${p.androidPermission}", manifest.contains(p.androidPermission.removePrefix("android.permission.")))
-        }
-        for (c in cards) {
-            assertTrue("제목이 있어야 합니다", c.title.isNotBlank())
-            assertTrue("설명이 있어야 합니다: ${c.title}", c.body.length > 15)
-            assertTrue("설명은 입니다/습니다 체여야 합니다: ${c.title}", c.body.endsWith("니다.") || c.body.endsWith("습니다."))
-        }
-        val text = cards.joinToString(" ") { it.title + " " + it.body }
-        assertTrue("알림 이유를 설명해야 합니다", text.contains("알림"))
-        assertTrue("문자 읽기 이유를 설명해야 합니다", text.contains("문자 읽기 권한"))
-        assertTrue("저장공간·폴더 접근 설명이 있어야 합니다", text.contains("폴더"))
-        assertTrue("실시간 감시·백그라운드 설명이 있어야 합니다", text.contains("실시간 감시"))
+    private fun stringValue(name: String): String? {
+        val m = Regex("<string name=\"$name\">([^<]*)</string>").find(strings) ?: return null
+        return m.groupValues[1]
     }
 
-    @Test fun skip_andDenyAreSafe() {
-        assertTrue(GuardianOnboarding.SKIP.contains("나중에"))
-        assertTrue(GuardianOnboarding.INTRO.contains("허용하지 않으셔도"))
-        assertTrue(GuardianOnboarding.INTRO.contains("나중에 설정에서"))
+    private fun onResumeBlock(): String {
+        val start = main.indexOf("override fun onResume()")
+        val end = main.indexOf("private fun syncBackgroundState()")
+        assertTrue("onResume 블록을 찾지 못했습니다", start > 0 && end > start)
+        return main.substring(start, end)
+    }
+
+    private fun showSettingsDialogBlock(): String {
+        val start = main.indexOf("private fun showSettingsDialog()")
+        val end = main.indexOf("private fun showGuardianSettingsDialog()")
+        assertTrue("showSettingsDialog 블록을 찾지 못했습니다", start > 0 && end > start)
+        return main.substring(start, end)
+    }
+
+    // ---- 상태 머신 ----
+
+    @Test fun runtimeStateMachine_distinguishesRequestablePermanentRestricted() {
+        // 요청 전: asked=false, rationale=false → 아직 물어볼 수 있음(REQUESTABLE)
+        assertEquals(PermState.REQUESTABLE, GuardianOnboarding.runtimeState(granted = false, asked = false, showRationale = false, settingsOpened = false))
+        // 1차 거부: asked=true, rationale=true → 다시 요청 가능(REQUESTABLE)
+        assertEquals(PermState.REQUESTABLE, GuardianOnboarding.runtimeState(granted = false, asked = true, showRationale = true, settingsOpened = false))
+        // 2차 거부(다시 묻지 않음): asked=true, rationale=false → 영구 차단(PERMANENT)
+        assertEquals(PermState.PERMANENT, GuardianOnboarding.runtimeState(granted = false, asked = true, showRationale = false, settingsOpened = false))
+        // 설정에 다녀왔는데도 여전히 미허용 → RESTRICTED
+        assertEquals(PermState.RESTRICTED, GuardianOnboarding.runtimeState(granted = false, asked = true, showRationale = false, settingsOpened = true))
+        assertEquals(PermState.RESTRICTED, GuardianOnboarding.runtimeState(granted = false, asked = true, showRationale = true, settingsOpened = true))
+        // 허용되면 다른 조건과 무관하게 GRANTED
+        assertEquals(PermState.GRANTED, GuardianOnboarding.runtimeState(granted = true, asked = true, showRationale = false, settingsOpened = true))
+    }
+
+    @Test fun settingsOnlyStateMachine_forListenerAndUsage() {
+        // 알림 접근 · 사용 정보 접근은 런타임 대화상자가 없고 설정 화면에서만 켭니다.
+        assertEquals(PermState.REQUESTABLE, GuardianOnboarding.settingsOnlyState(granted = false, settingsOpened = false))
+        assertEquals(PermState.RESTRICTED, GuardianOnboarding.settingsOnlyState(granted = false, settingsOpened = true))
+        assertEquals(PermState.GRANTED, GuardianOnboarding.settingsOnlyState(granted = true, settingsOpened = true))
+        assertEquals(PermState.GRANTED, GuardianOnboarding.settingsOnlyState(granted = true, settingsOpened = false))
+    }
+
+    @Test fun stateFor_picksMachineByPermissionType() {
+        assertEquals(
+            PermState.PERMANENT,
+            GuardianOnboarding.stateFor(OnboardingPermission.READ_SMS, granted = false, asked = true, showRationale = false, settingsOpened = false)
+        )
+        assertEquals(
+            PermState.RESTRICTED,
+            GuardianOnboarding.stateFor(OnboardingPermission.USAGE_ACCESS, granted = false, asked = false, showRationale = false, settingsOpened = true)
+        )
+        assertEquals(
+            PermState.REQUESTABLE,
+            GuardianOnboarding.stateFor(OnboardingPermission.NOTIFICATION_LISTENER, granted = false, asked = false, showRationale = false, settingsOpened = false)
+        )
+        assertEquals(
+            PermState.GRANTED,
+            GuardianOnboarding.stateFor(OnboardingPermission.POST_NOTIFICATIONS, granted = true, asked = true, showRationale = false, settingsOpened = true)
+        )
+    }
+
+    @Test fun badgesAndNotes_matchStateMatrix() {
+        assertEquals("✓ 허용됨", GuardianOnboarding.badgeLabel(PermState.GRANTED))
+        assertEquals("허용", GuardianOnboarding.badgeLabel(PermState.REQUESTABLE))
+        assertEquals("설정 열기", GuardianOnboarding.badgeLabel(PermState.PERMANENT))
+        assertEquals("설정 열기", GuardianOnboarding.badgeLabel(PermState.RESTRICTED))
+
+        assertNull(GuardianOnboarding.stateNote(PermState.GRANTED))
+        assertNull(GuardianOnboarding.stateNote(PermState.REQUESTABLE))
+        assertTrue(GuardianOnboarding.stateNote(PermState.PERMANENT)!!.contains("앱 설정에서 허용"))
+        val restricted = GuardianOnboarding.stateNote(PermState.RESTRICTED)!!
+        assertTrue("제한된 설정 안내가 있어야 합니다", restricted.contains("제한된 설정"))
+        assertTrue("⋮ 메뉴 경로를 알려야 합니다", restricted.contains("⋮"))
+        assertTrue("앱 정보 위치를 알려야 합니다", restricted.contains("앱 정보"))
+        assertTrue(GuardianOnboarding.RESTRICTED_ONELINE.contains("제한된 설정 허용"))
+
+        assertFalse(GuardianOnboarding.isActionable(PermState.GRANTED))
+        assertTrue(GuardianOnboarding.isActionable(PermState.REQUESTABLE))
+        assertTrue(GuardianOnboarding.isActionable(PermState.PERMANENT))
+        assertTrue(GuardianOnboarding.isActionable(PermState.RESTRICTED))
+
+        assertFalse(GuardianOnboarding.showsAppInfoButton(PermState.GRANTED))
+        assertFalse(GuardianOnboarding.showsAppInfoButton(PermState.REQUESTABLE))
+        assertFalse(GuardianOnboarding.showsAppInfoButton(PermState.PERMANENT))
+        assertTrue(GuardianOnboarding.showsAppInfoButton(PermState.RESTRICTED))
+
+        assertTrue(GuardianOnboarding.badgeContentDescription("문자 읽기", PermState.GRANTED).contains("문자 읽기"))
+        assertTrue(GuardianOnboarding.badgeContentDescription("문자 읽기", PermState.GRANTED).contains("허용됨"))
+    }
+
+    // ---- 문구 · 행 구성 ----
+
+    @Test fun rows_coverFourPermissionsInOrder_withOneLineDescriptions() {
+        val rows = GuardianOnboarding.rows
+        assertEquals(
+            listOf(
+                OnboardingPermission.POST_NOTIFICATIONS,
+                OnboardingPermission.READ_SMS,
+                OnboardingPermission.NOTIFICATION_LISTENER,
+                OnboardingPermission.USAGE_ACCESS
+            ),
+            rows.map { it.permission }
+        )
+        assertEquals(listOf("알림", "문자 읽기", "알림 접근", "사용 정보 접근"), rows.map { it.title })
         for (p in OnboardingPermission.entries) {
-            val denied = GuardianOnboarding.stateLine(p, false)
-            assertTrue(denied.contains("허용하지 않으셔도"))
-            val granted = GuardianOnboarding.stateLine(p, true)
-            assertTrue(granted.contains("허용됨"))
+            val perm = p.androidPermission ?: continue
+            assertTrue("매니페스트에 선언된 권한이어야 합니다: $perm", manifest.contains(perm.removePrefix("android.permission.")))
         }
-        // 앱이 죽지 않고 홈으로 넘어가는 코드가 있어야 합니다.
+        for (row in rows) {
+            assertTrue("설명이 있어야 합니다: ${row.title}", row.desc.length > 10)
+            assertTrue("설명은 입니다/습니다 체여야 합니다: ${row.title} → ${row.desc}", row.desc.endsWith("니다.") || row.desc.endsWith("습니다."))
+            assertTrue("긴 설명이 있어야 합니다: ${row.title}", row.detail.length > 30)
+            assertTrue("긴 설명은 입니다/습니다 체여야 합니다: ${row.title}", row.detail.endsWith("니다.") || row.detail.endsWith("습니다."))
+        }
+        val sms = GuardianOnboarding.row(OnboardingPermission.READ_SMS)
+        assertTrue("문자를 보내지 않는다는 안내가 있어야 합니다", sms.detail.contains("문자를 보내지는 않으며"))
+        assertTrue("최근 문자 링크 확인 설명", sms.desc.contains("최근 문자"))
+        assertEquals("문자를 보내지는 않으며, 최근 문자에서 링크만 확인합니다.", GuardianOnboarding.SMS_NO_SEND)
+        assertTrue("알림 접근 행은 문자 알림 자동 확인을 설명합니다", GuardianOnboarding.row(OnboardingPermission.NOTIFICATION_LISTENER).desc.contains("문자 알림"))
+        assertTrue("사용 정보 접근 행은 미사용 어플을 설명합니다", GuardianOnboarding.row(OnboardingPermission.USAGE_ACCESS).desc.contains("90일"))
+    }
+
+    @Test fun headerFooterAndTitles_matchNewCopy() {
+        assertEquals("권한 안내", GuardianOnboarding.TITLE_FIRST)
+        assertEquals("권한 설정", GuardianOnboarding.TITLE_SETTINGS)
+        assertTrue(GuardianOnboarding.LOCATION_FIRST.startsWith("처음 시작"))
+        assertTrue(GuardianOnboarding.LOCATION_SETTINGS.startsWith("설정 ›"))
+        assertEquals("기본 보호를 준비합니다", GuardianOnboarding.HEADER)
+        assertTrue(GuardianOnboarding.HEADER_NOTE.endsWith("습니다."))
+        assertTrue(GuardianOnboarding.HEADER_NOTE.contains("허용하지 않으셔도"))
+        val footer = GuardianOnboarding.FOOTER
+        assertTrue(footer.contains("어플 검사"))
+        assertTrue(footer.contains("폴더 정리"))
+        assertTrue(footer.contains("주기 백그라운드 검사"))
+        assertEquals("시작하기", GuardianOnboarding.START)
+        assertEquals("나중에 설정하기", GuardianOnboarding.SKIP)
+        assertEquals("닫기", GuardianOnboarding.CLOSE)
+
+        // strings.xml — 헤더 카운트 · 앱 정보 열기 · 설정 버튼 라벨
+        assertEquals("허용한 항목 %1\$d / %2\$d", stringValue("perm_header_count"))
+        assertEquals("앱 정보 열기", stringValue("perm_open_app_info"))
+        assertEquals("권한 설정", stringValue("settings_btn_permissions"))
+        assertEquals("앱 설정에서 허용하실 수 있습니다.", stringValue("perm_denied_toast"))
+        assertTrue(stringValue("perm_notif_denied_toast")!!.endsWith("습니다."))
+    }
+
+    // ---- 화면 배선 ----
+
+    @Test fun skipAndBackAreSafe() {
         assertTrue(main.contains("OnboardingPrefs.setDone(this, true)"))
         assertTrue(main.contains("showScreen(Screen.DASHBOARD)"))
         assertTrue(main.contains("fun finishOnboarding(skipped: Boolean)"))
+        assertTrue(main.contains("fun onOnboardingPermResult("))
+        // 온보딩에서 뒤로가기 · 나중에 설정하기를 눌러도 앱이 죽지 않고 홈으로 갑니다.
+        assertFalse("첫 실행 플래그를 되돌리면 안 됩니다", main.contains("OnboardingPrefs.setDone(this, false)"))
+        assertTrue(main.contains("if (!OnboardingPrefs.isDone(this@MainActivity) && !onboardingFromSettings) finishOnboarding(skipped = true) else showScreen(Screen.DASHBOARD)"))
     }
 
-    @Test fun onboardingShownOnFirstRunByFlag() {
-        assertTrue("첫 실행 플래그 검사가 있어야 합니다", main.contains("if (!OnboardingPrefs.isDone(this)) showScreen(Screen.ONBOARDING)"))
-        assertTrue("온보딩 화면이 레이아웃에 있어야 합니다", layout.contains("android:id=\"@+id/sectionOnboarding\""))
+    @Test fun onboardingIsBuiltAsListWithFixedCtaBar() {
+        assertTrue("첫 실행 플래그 검사가 있어야 합니다", main.contains("if (!OnboardingPrefs.isDone(this)) showScreen(Screen.ONBOARDING) else showScreen(Screen.DASHBOARD)"))
+        assertTrue(layout.contains("android:id=\"@+id/sectionOnboarding\""))
         assertTrue(layout.contains("android:id=\"@+id/onboardingBox\""))
-        assertTrue("온보딩 빌더가 있어야 합니다", main.contains("buildOnboarding()"))
-        assertTrue("onboardingBuilt 가드", main.contains("onboardingBuilt"))
+        assertTrue(layout.contains("android:id=\"@+id/onboardingScroll\""))
+        assertTrue(layout.contains("android:id=\"@+id/onboardingCtaBar\""))
+        // 하단 CTA 줄은 스크롤 영역 밖(아래)에 고정
+        val secStart = layout.indexOf("android:id=\"@+id/sectionOnboarding\"")
+        val secEnd = layout.indexOf("android:id=\"@+id/sectionDashboard\"")
+        assertTrue(secStart > 0 && secEnd > secStart)
+        val sec = layout.substring(secStart, secEnd)
+        val scrollEnd = sec.indexOf("</ScrollView>")
+        val cta = sec.indexOf("android:id=\"@+id/onboardingCtaBar\"")
+        val box = sec.indexOf("android:id=\"@+id/onboardingBox\"")
+        assertTrue("onboardingBox는 스크롤 안", box in 0 until scrollEnd)
+        assertTrue("CTA 줄은 스크롤 밖 아래에 고정", scrollEnd > 0 && cta > scrollEnd)
+
+        assertTrue(main.contains("fun buildOnboarding()"))
+        assertTrue(main.contains("onboardingBuilt"))
+        assertTrue(main.contains("fun buildPermRow("))
+        assertTrue(main.contains("GuardianOnboarding.rows.forEachIndexed"))
+        assertTrue(main.contains("permRowViews["))
+        assertTrue(main.contains("progressOnboard?.progress"))
+        assertTrue(main.contains("\"ⓘ\""))
+        assertTrue(main.contains("R.string.perm_info_desc"))
+        // 상태 배지 · 보조 안내 · 앱 정보 버튼을 상태 머신 값으로 갱신
+        assertTrue(main.contains("GuardianOnboarding.badgeLabel(state)"))
+        assertTrue(main.contains("GuardianOnboarding.stateNote(state)"))
+        assertTrue(main.contains("GuardianOnboarding.showsAppInfoButton(state)"))
+        assertTrue(main.contains("GuardianOnboarding.TITLE_FIRST"))
+        assertTrue(main.contains("GuardianOnboarding.TITLE_SETTINGS"))
+        assertTrue(main.contains("R.string.perm_header_count"))
+        assertTrue(main.contains("GuardianOnboarding.FOOTER"))
     }
 
-    @Test fun permissionsCanBeRequestedAgainFromSettings() {
-        assertTrue(strings.contains("name=\"settings_btn_permissions\""))
-        assertTrue(main.contains("settings_btn_permissions"))
+    @Test fun settingsDialogDismissesBeforeOpeningPermissions() {
+        val block = showSettingsDialogBlock()
+        val dismissIdx = block.indexOf("settingsDialog?.dismiss()")
+        val showIdx = block.indexOf("showScreen(Screen.ONBOARDING)", dismissIdx)
+        assertTrue("설정 대화상자를 변수에 담아야 합니다", block.contains("var settingsDialog: AlertDialog? = null"))
+        assertTrue("권한 설정 버튼은 대화상자를 먼저 닫아야 합니다", dismissIdx > 0 && showIdx > dismissIdx)
+        assertTrue("설정에서 열면 제목을 ‘권한 설정’으로 구분합니다", block.contains("onboardingFromSettings = true"))
+        assertTrue("설정 버튼 라벨 리소스 사용", block.contains("R.string.settings_btn_permissions"))
+    }
+
+    @Test fun settingsIntentsAndRestrictedGuideAreWired() {
+        assertTrue(main.contains("Settings.ACTION_APPLICATION_DETAILS_SETTINGS"))
+        assertTrue(main.contains("Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS"))
+        assertTrue(main.contains("Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME"))
+        assertTrue(main.contains("SmsLinkListenerService::class.java"))
+        assertTrue(main.contains("Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS"))
+        assertTrue(main.contains("Settings.ACTION_USAGE_ACCESS_SETTINGS"))
+        assertTrue(main.contains("shouldShowRequestPermissionRationale(Manifest.permission.READ_SMS)"))
+        assertTrue(main.contains("shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS)"))
+        assertTrue(main.contains("GuardianOnboarding.RESTRICTED_ONELINE"))
+        assertTrue(main.contains("R.string.perm_open_app_info"))
+        assertTrue(main.contains("fun openPermAppDetails("))
+        assertTrue(main.contains("fun showPermBlockedDialog("))
+    }
+
+    @Test fun permissionLaunchersRecordAskedAndHandleDenial() {
         assertTrue(main.contains("onboardNotifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)"))
         assertTrue(main.contains("onboardSmsLauncher.launch(Manifest.permission.READ_SMS)"))
-        // 온보딩에서 거부해도 다시 물을 수 있으므로 첫 실행 플래그를 되돌리지 않습니다.
-        assertFalse(main.contains("OnboardingPrefs.setDone(this, false)"))
-    }
-
-    @Test fun readSmsRationaleStringIsActuallyUsed() {
-        // V6.2에서 정의만 되고 쓰이지 않던 read_sms_rationale을 결과 화면 바로가기에서 사용합니다.
-        assertTrue(main.contains("R.string.read_sms_rationale"))
+        assertTrue(main.contains("onOnboardingPermResult(OnboardingPermission.POST_NOTIFICATIONS, granted)"))
+        assertTrue(main.contains("onOnboardingPermResult(OnboardingPermission.READ_SMS, granted)"))
+        assertTrue(main.contains("markPermAsked(OnboardingPermission.POST_NOTIFICATIONS)"))
+        assertTrue(main.contains("markPermAsked(OnboardingPermission.READ_SMS)"))
+        assertTrue(main.contains("R.string.perm_denied_toast"))
+        // 결과 화면 · 최근 문자 경로도 거부 시 설정 열기로 유도
         assertTrue(main.contains("skippedSmsPermLauncher.launch(Manifest.permission.READ_SMS)"))
+        assertTrue(main.contains("smsPermLauncher.launch(Manifest.permission.READ_SMS)"))
+        assertTrue(main.contains("fun onSmsPermissionDenied()"))
+        assertTrue(main.contains("onSmsPermissionDenied()"))
     }
 
-    @Test fun grantedPermissionButtonLabelChangesAndIsDisabled() {
-        // V6.4 P3-1: 알림·문자를 허용한 뒤에는 버튼이 ‘허용하기’ 그대로 남지 않고 ‘알림 허용됨’ · ‘문자 허용됨’으로 바뀝니다.
-        assertEquals("알림 허용하기", GuardianOnboarding.actionLabel(OnboardingPermission.POST_NOTIFICATIONS, false))
-        assertEquals("문자 허용하기", GuardianOnboarding.actionLabel(OnboardingPermission.READ_SMS, false))
-        assertEquals("알림 허용됨", GuardianOnboarding.actionLabel(OnboardingPermission.POST_NOTIFICATIONS, true))
-        assertEquals("문자 허용됨", GuardianOnboarding.actionLabel(OnboardingPermission.READ_SMS, true))
-        for (p in OnboardingPermission.entries) {
-            assertFalse("허용된 권한에 ‘허용하기’가 남으면 안 됩니다", GuardianOnboarding.actionLabel(p, true).endsWith("허용하기"))
-        }
-        // 화면 배선: 온보딩 버튼을 기억해 두고 상태 갱신 때 문구·활성 상태를 바꿉니다.
-        assertTrue(main.contains("GuardianOnboarding.actionLabel(OnboardingPermission.POST_NOTIFICATIONS, notifGranted)"))
-        assertTrue(main.contains("GuardianOnboarding.actionLabel(OnboardingPermission.READ_SMS, smsGranted)"))
-        assertTrue(main.contains("it.isEnabled = !notifGranted"))
-        assertTrue(main.contains("it.isEnabled = !smsGranted"))
+    @Test fun onResumeRefreshesOnboardingStatesImmediately() {
+        val block = onResumeBlock()
+        assertTrue(
+            "onResume에서 온보딩 화면이면 refreshOnboardingStates()를 호출해야 합니다",
+            block.contains("if (currentScreen == Screen.ONBOARDING) refreshOnboardingStates()")
+        )
+        // 권한 결과 콜백에서도 즉시 갱신
+        assertTrue(main.contains("fun onOnboardingPermResult("))
     }
 }

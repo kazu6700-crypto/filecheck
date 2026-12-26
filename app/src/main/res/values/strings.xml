@@ -4,7 +4,7 @@
     <string name="app_name">브린가드</string>
     <string name="app_name_en">BRINGUARD</string>
     <string name="app_subtitle">모바일 시큐리티</string>
-    <string name="app_version">6.4.0</string>
+    <string name="app_version">6.5.0</string>
 
     <!-- 첫 화면 -->
     <string name="start_headline">폰을 한 번에 확인합니다.</string>
@@ -302,7 +302,15 @@
     <string name="onboarding_skip_toast">나중에 설정에서 다시 허용하실 수 있습니다.</string>
     <string name="onboarding_noperm">별도 권한 없이 사용할 수 있습니다.</string>
     <string name="onboarding_location">처음 시작 › 권한 안내</string>
-    <string name="settings_btn_permissions">권한 안내 다시 보기</string>
+    <string name="settings_btn_permissions">권한 설정</string>
+
+    <!-- V6.5: 권한 설정(온보딩) 리스트형 개편 -->
+    <string name="perm_header_count">허용한 항목 %1$d / %2$d</string>
+    <string name="perm_open_app_info">앱 정보 열기</string>
+    <string name="perm_denied_toast">앱 설정에서 허용하실 수 있습니다.</string>
+    <string name="perm_notif_denied_toast">알림 권한이 허용되지 않았습니다.</string>
+    <string name="home_notif_perm_chip">알림 권한 필요 · 허용</string>
+    <string name="perm_info_desc">요구 권한 자세히 보기</string>
 
     <!-- V6.3: 정리·문자 감시 진입 안내 -->
     <string name="cleaner_pick_intro_title">정리할 폴더를 고르셔야 합니다</string>

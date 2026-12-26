@@ -11,8 +11,8 @@ android {
         applicationId = "com.brinworks.filecheck"
         minSdk = 26
         targetSdk = 34
-        versionCode = 11
-        versionName = "6.4.0"
+        versionCode = 12
+        versionName = "6.5.0"
     }
 
     signingConfigs {

@@ -1,87 +1,163 @@
 package com.brinworks.filecheck.engine
 
-/** 첫 실행 권한 온보딩에서 실제로 요청하는 런타임 권한. */
-enum class OnboardingPermission(val key: String, val androidPermission: String) {
-    POST_NOTIFICATIONS("notifications", "android.permission.POST_NOTIFICATIONS"),
-    READ_SMS("read_sms", "android.permission.READ_SMS")
+/**
+ * V6.5 권한 온보딩의 행 4개(알림 · 문자 읽기 · 알림 접근 · 사용 정보 접근).
+ * `runtime`은 런타임 권한 대화상자로 요청하는 권한인지 여부입니다.
+ * 알림 접근(NotificationListenerService)과 사용 정보 접근(PACKAGE_USAGE_STATS)은
+ * 시스템 설정 화면에서만 켤 수 있습니다.
+ */
+enum class OnboardingPermission(
+    val key: String,
+    val androidPermission: String?,
+    val runtime: Boolean
+) {
+    POST_NOTIFICATIONS("notifications", "android.permission.POST_NOTIFICATIONS", true),
+    READ_SMS("read_sms", "android.permission.READ_SMS", true),
+    NOTIFICATION_LISTENER("notification_listener", null, false),
+    USAGE_ACCESS("usage_access", "android.permission.PACKAGE_USAGE_STATS", false)
 }
 
-/** 온보딩 카드 한 장. permission이 null이면 설명만 하고 권한은 요청하지 않습니다. */
-data class OnboardingCard(
+/**
+ * V6.5 권한 상태 머신.
+ *
+ * - GRANTED: 허용됨
+ * - REQUESTABLE: 아직 묻지 않았거나 1차 거부(다시 요청 가능)
+ * - PERMANENT: 두 번째 거부로 시스템에서 막힘(앱 설정으로 안내)
+ * - RESTRICTED: 설정 화면에 다녀왔는데도 여전히 미허용(‘제한된 설정’ 안내 + 앱 정보 열기)
+ */
+enum class PermState { GRANTED, REQUESTABLE, PERMANENT, RESTRICTED }
+
+/** 온보딩 행 한 줄. 긴 설명은 `detail`로 옮겨 ⓘ 버튼을 눌렀을 때만 보여 줍니다. */
+data class PermissionRow(
+    val permission: OnboardingPermission,
     val title: String,
-    val body: String,
-    val permission: OnboardingPermission? = null,
-    val actionLabel: String? = null
+    val desc: String,
+    val detail: String
 )
 
 /**
- * V6.3 첫 설치·첫 실행 권한 온보딩 문구입니다(모두 ~입니다/~습니다 체).
- * 실제 앱이 선언·사용하는 권한만 다룹니다:
- * - POST_NOTIFICATIONS: 실시간 감시 상태 알림, 새 앱·문자 링크 경고 알림
- * - READ_SMS: 문자 감시 > 최근 문자 확인
- * - 저장공간: SAF 폴더 선택기로 이용자가 고른 폴더만 접근(별도 저장소 권한 없음)
- * - 알림 접근(문자 감시): 시스템 설정에서 ‘브린가드’를 허용(온보딩에서는 설명만)
- * - PACKAGE_USAGE_STATS(정리 > 미사용 앱): 필요할 때 설정에서 허용(온보딩에서는 설명만)
+ * V6.5 권한 온보딩 문구 · 상태 판별입니다(모두 ~입니다/~습니다 체).
+ *
+ * 런타임 권한(알림 · 문자 읽기)은 `asked`(요청 전 SharedPreferences 저장)와
+ * `shouldShowRequestPermissionRationale`을 조합해 요청 전/1차 거부(REQUESTABLE)와
+ * 2차 거부(영구 차단, PERMANENT)를 구분합니다. 설정 화면에 다녀왔는데도 여전히
+ * 미허용이면 RESTRICTED로 보고 ‘제한된 설정’ 안내와 「앱 정보 열기」 버튼을 보여 줍니다.
  */
 object GuardianOnboarding {
 
-    const val TITLE = "브린가드를 처음 시작합니다"
-    const val INTRO = "가디언 키리니가 기기를 살펴보는 데 필요한 권한을 하나씩 알려 드립니다. 허용하지 않으셔도 앱은 그대로 사용하실 수 있고, 나중에 설정에서 다시 허용하실 수 있습니다."
+    const val TITLE_FIRST = "권한 안내"
+    const val TITLE_SETTINGS = "권한 설정"
+    const val LOCATION_FIRST = "처음 시작 › 권한 설정"
+    const val LOCATION_SETTINGS = "설정 › 권한 설정"
+
+    const val HEADER = "기본 보호를 준비합니다"
+    const val HEADER_NOTE = "허용하지 않으셔도 기본 검사는 바로 사용하실 수 있습니다."
+    const val GROUP = "감시 · 정리 기능"
+    const val FOOTER = "권한 없이 동작합니다: 어플 검사 · 폴더 정리 · 주기 백그라운드 검사"
+
+    const val BADGE_GRANTED = "✓ 허용됨"
+    const val BADGE_ALLOW = "허용"
+    const val BADGE_SETTINGS = "설정 열기"
+    const val ALLOW = "허용"
+
+    const val DENIED_NOTE = "시스템에서 차단되었습니다. 앱 설정에서 허용하실 수 있습니다."
+    const val RESTRICTED_NOTE = "제한된 설정으로 막혀 있으면 앱 정보 오른쪽 위 ⋮ → '제한된 설정 허용'을 먼저 누르신 뒤 허용해 주세요."
+    const val RESTRICTED_ONELINE = "오른쪽 위 ⋮ → '제한된 설정 허용'을 먼저 누르신 뒤 허용해 주세요."
+    const val SMS_NO_SEND = "문자를 보내지는 않으며, 최근 문자에서 링크만 확인합니다."
+
     const val START = "시작하기"
     const val SKIP = "나중에 설정하기"
+    const val CLOSE = "닫기"
     const val SKIP_NOTE = "나중에 설정에서 다시 허용하실 수 있습니다."
-    const val ALLOW = "허용하기"
-    const val ALLOWED = "허용됨"
-    const val NOT_ALLOWED = "아직 허용하지 않았습니다. 허용하지 않으셔도 이 화면을 넘어가실 수 있습니다."
-    const val OPEN_SETTINGS = "설정에서 다시 보기"
-    const val REOPEN_TITLE = "권한 안내"
 
-    val cards: List<OnboardingCard> = listOf(
-        OnboardingCard(
-            title = "어플 검사 · 권한 없이 바로 됩니다",
-            body = "설치된 어플의 이름·설치 경로·요청 권한·서명을 기기 안에서 확인합니다. 확인 결과는 외부로 보내지 않습니다."
-        ),
-        OnboardingCard(
-            title = "알림",
-            body = "실시간 감시가 켜져 있는 동안 알림창에 상태를 표시하고, 새로 설치된 앱이나 문자 링크에서 확인할 항목이 있을 때 알려 드립니다.",
+    val rows: List<PermissionRow> = listOf(
+        PermissionRow(
             permission = OnboardingPermission.POST_NOTIFICATIONS,
-            actionLabel = "알림 허용하기"
+            title = "알림",
+            desc = "실시간 감시 상태와 경고를 알림창에 보여 드립니다.",
+            detail = "실시간 감시가 켜져 있는 동안 알림창에 상태를 표시하고, 새로 설치된 어플이나 문자 링크에서 확인할 항목이 있을 때 알려 드립니다."
         ),
-        OnboardingCard(
-            title = "문자 감시 · 최근 문자 확인",
-            body = "최근 문자에서 링크를 뽑으려면 문자 읽기 권한이 필요합니다. 문자 내용은 저장하거나 외부로 보내지 않으며, 링크의 호스트와 경로만 확인합니다. 문자로 온 링크를 자동으로 감시하려면 문자 감시를 켜실 때 알림 접근을 허용하시면 됩니다.",
+        PermissionRow(
             permission = OnboardingPermission.READ_SMS,
-            actionLabel = "문자 허용하기"
+            title = "문자 읽기",
+            desc = "최근 문자의 링크를 확인합니다. 문자 내용은 보내지 않습니다.",
+            detail = "최근 문자에서 링크를 뽑으려면 문자 읽기 권한이 필요합니다. 문자 내용은 저장하거나 외부로 보내지 않으며, 링크의 호스트와 경로만 확인합니다. $SMS_NO_SEND"
         ),
-        OnboardingCard(
-            title = "정리 · 파일 접근",
-            body = "정리와 파일 기능은 이용자가 직접 고른 폴더에만 접근합니다. 안드로이드 저장소 권한을 따로 요청하지 않으며, 고른 폴더 밖의 파일은 읽지 않습니다. 미사용 앱 찾기는 필요하실 때 ‘사용 정보 접근’을 설정에서 허용하시면 됩니다."
+        PermissionRow(
+            permission = OnboardingPermission.NOTIFICATION_LISTENER,
+            title = "알림 접근",
+            desc = "문자 알림의 링크를 자동으로 확인합니다.",
+            detail = "문자로 온 링크를 알림에서 자동으로 확인하려면 알림 접근을 허용하시면 됩니다. 문자 내용은 저장하거나 외부로 보내지 않습니다. 이 항목을 허용하셔도 문자 감시 스위치는 홈에서 직접 켜시게 됩니다."
         ),
-        OnboardingCard(
-            title = "실시간 감시 · 백그라운드 검사",
-            body = "실시간 감시를 켜시면 알림창에 ‘실시간 감시 중’이 표시되고 새 앱을 바로 확인합니다. 주기 백그라운드 검사는 충전 중이거나 배터리가 넉넉할 때 하루에 한 번 어플을 다시 확인합니다. 안드로이드 절전 정책에 따라 늦어지거나 건너뛸 수 있습니다."
+        PermissionRow(
+            permission = OnboardingPermission.USAGE_ACCESS,
+            title = "사용 정보 접근",
+            desc = "90일 넘게 사용하지 않은 어플을 찾습니다.",
+            detail = "90일 넘게 사용하지 않은 어플을 찾아 드립니다(시스템 앱 · 설치 14일 미만 제외, 사용 기록이 없는 어플은 설치 이후 쓰지 않은 것으로 봅니다). 사용 기록은 이 기기 밖으로 나가지 않습니다."
         )
     )
 
-    fun stateLine(permission: OnboardingPermission, granted: Boolean): String = when {
-        granted -> when (permission) {
-            OnboardingPermission.POST_NOTIFICATIONS -> "$ALLOWED · 알림창에 감시 상태와 경고를 표시합니다."
-            OnboardingPermission.READ_SMS -> "$ALLOWED · 전체 검사에서 최근 문자도 함께 확인합니다."
-        }
-        else -> NOT_ALLOWED
-    }
+    fun row(permission: OnboardingPermission): PermissionRow =
+        rows.first { it.permission == permission }
 
     /**
-     * V6.4: 권한을 허용한 뒤에도 버튼이 ‘허용하기’ 그대로 남아 오해를 주지 않도록
-     * 허용된 권한의 버튼 문구를 ‘알림 허용됨’ · ‘문자 허용됨’으로 바꿔 보여 줍니다(버튼은 비활성).
+     * 런타임 권한(알림 · 문자 읽기)의 상태를 판별합니다.
+     * 설정 화면에 다녀왔는데도 여전히 미허용이면(settingsOpened) RESTRICTED입니다.
      */
-    fun actionLabel(permission: OnboardingPermission, granted: Boolean): String {
-        if (!granted) {
-            return cards.firstOrNull { it.permission == permission }?.actionLabel ?: ALLOW
-        }
-        return when (permission) {
-            OnboardingPermission.POST_NOTIFICATIONS -> "알림 $ALLOWED"
-            OnboardingPermission.READ_SMS -> "문자 $ALLOWED"
-        }
+    fun runtimeState(
+        granted: Boolean,
+        asked: Boolean,
+        showRationale: Boolean,
+        settingsOpened: Boolean
+    ): PermState = when {
+        granted -> PermState.GRANTED
+        settingsOpened -> PermState.RESTRICTED
+        asked && !showRationale -> PermState.PERMANENT
+        else -> PermState.REQUESTABLE
     }
+
+    /** 시스템 설정 화면에서만 켜는 접근(알림 접근 · 사용 정보 접근)의 상태를 판별합니다. */
+    fun settingsOnlyState(granted: Boolean, settingsOpened: Boolean): PermState = when {
+        granted -> PermState.GRANTED
+        settingsOpened -> PermState.RESTRICTED
+        else -> PermState.REQUESTABLE
+    }
+
+    fun stateFor(
+        permission: OnboardingPermission,
+        granted: Boolean,
+        asked: Boolean,
+        showRationale: Boolean,
+        settingsOpened: Boolean
+    ): PermState =
+        if (permission.runtime) runtimeState(granted, asked, showRationale, settingsOpened)
+        else settingsOnlyState(granted, settingsOpened)
+
+    /** 오른쪽 배지 문구: ✓ 허용됨(초록) · 허용 · 설정 열기(앰버). */
+    fun badgeLabel(state: PermState): String = when (state) {
+        PermState.GRANTED -> BADGE_GRANTED
+        PermState.REQUESTABLE -> BADGE_ALLOW
+        PermState.PERMANENT, PermState.RESTRICTED -> BADGE_SETTINGS
+    }
+
+    /** 행 아래 보조 안내(필요할 때만). */
+    fun stateNote(state: PermState): String? = when (state) {
+        PermState.PERMANENT -> DENIED_NOTE
+        PermState.RESTRICTED -> RESTRICTED_NOTE
+        else -> null
+    }
+
+    /** RESTRICTED에서 함께 보여 주는 「앱 정보 열기」 버튼을 띄울지. */
+    fun showsAppInfoButton(state: PermState): Boolean = state == PermState.RESTRICTED
+
+    /** 행 탭이 실제로 동작하는지(허용된 행은 비활성 느낌). */
+    fun isActionable(state: PermState): Boolean = state != PermState.GRANTED
+
+    /** 접근성용 설명: 예) “문자 읽기 권한 허용”. */
+    fun badgeContentDescription(title: String, state: PermState): String =
+        "$title 권한 ${when (state) {
+            PermState.GRANTED -> "허용됨"
+            PermState.REQUESTABLE -> "허용"
+            PermState.PERMANENT, PermState.RESTRICTED -> "설정에서 허용"
+        }}"
 }
