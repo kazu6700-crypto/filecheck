@@ -36,23 +36,7 @@ class V65ContentTest {
         return main.substring(s, e)
     }
 
-    @Test fun versionIs65() {
-        assertEquals("6.5.0", stringValue("app_version"))
-        assertTrue(gradle.contains("versionCode = 12"))
-        assertTrue(gradle.contains("versionName = \"6.5.0\""))
-    }
-
-    @Test fun docsPage_usesV65And65CacheBust() {
-        val html = File("../docs/index.html").readText()
-        assertTrue("설치 페이지에 V6.5가 있어야 합니다", html.contains("V6.5"))
-        assertTrue("설치 페이지 버전 표기", html.contains("6.5.0 (versionCode 12)"))
-        assertTrue("캐시버스트 ?v=65", html.contains("bringuard_banner.jpg?v=65"))
-        assertTrue("캐시버스트 ?v=65", html.contains("kirin_badge.png?v=65"))
-        assertTrue("가디언 키리니 소개", html.contains("가디언 키리니"))
-        assertFalse("옛 강아지 문구가 남으면 안 됩니다", html.contains("강아지"))
-        assertFalse("옛 로봇 가디언 문구가 남으면 안 됩니다", html.contains("로봇 가디언"))
-    }
-
+    // V6.5 버전·설치 페이지 검사는 V6.6ContentTest로 옮겼습니다(현재 버전 검사는 최신 버전 테스트·GuardianKirinAssetTest가 담당).
     @Test fun cleanerIntroDialog_hasNoDuplicateCloseButton() {
         val b = block("private fun showCleanerPickIntro(", "// ---------- V6.5 권한 상태 머신")
         assertFalse("좌측 중립 버튼을 ‘닫기’로 덮어쓰던 코드가 남으면 안 됩니다", b.contains("if (!viewCleaner) b.setNeutralButton(R.string.dialog_close, null)"))

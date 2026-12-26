@@ -111,6 +111,7 @@ import com.brinworks.filecheck.engine.formatDate
 import com.brinworks.filecheck.engine.formatDateTime
 import com.brinworks.filecheck.engine.title
 import com.brinworks.filecheck.platform.AiAdvisor
+import com.brinworks.filecheck.platform.AllFilesAccess
 import com.brinworks.filecheck.platform.ApkFileInspector
 import com.brinworks.filecheck.platform.AppInventory
 import com.brinworks.filecheck.platform.BackgroundScan
@@ -141,6 +142,7 @@ import com.brinworks.filecheck.engine.ByteFormat
 import com.brinworks.filecheck.engine.DuplicateFinder
 import com.brinworks.filecheck.engine.FileEntry
 import com.brinworks.filecheck.engine.FileManagerBackend
+import com.brinworks.filecheck.engine.FullFolderScanner
 import com.brinworks.filecheck.engine.JunkItem
 import com.brinworks.filecheck.engine.JunkScanner
 import com.brinworks.filecheck.platform.SafFileOps
@@ -174,6 +176,7 @@ class MainActivity : AppCompatActivity() {
     private enum class Screen { DASHBOARD, CLEANER, FILES, LOG, PROGRESS, RESULT, ONBOARDING }
     private enum class ScanMode { FULL, APP, APK, SMS, FOLDER }
     private enum class ResultFilter { THREAT, CAUTION, INFO, ALL }
+    private enum class CleanerMode { SAF, FULL }
 
     private data class FoundCard(val tag: String, val title: String, val reason: String, val threat: Boolean)
 
@@ -373,7 +376,9 @@ class MainActivity : AppCompatActivity() {
     )
 
     // V4 클리너
+    private lateinit var btnCleanerFullScan: MaterialButton
     private lateinit var btnCleanerPick: MaterialButton
+    private lateinit var btnCleanerCancel: TextView
     private lateinit var btnCleanerDelete: MaterialButton
     private lateinit var btnCleanerSelectAll: TextView
     private lateinit var tvCleanerNote: TextView
@@ -382,7 +387,8 @@ class MainActivity : AppCompatActivity() {
     private lateinit var tvCleanerUnusedNote: TextView
     private lateinit var cleanerUnusedList: LinearLayout
     private var cleanerTreeUri: Uri? = null
-    private var cleanerEntries: List<Pair<FileEntry, String>> = emptyList()
+    private var cleanerEntries: List<FileEntry> = emptyList()
+    private var cleanerDocByPath: Map<String, String> = emptyMap()
     private val cleanerSelected = mutableSetOf<String>()
     private val cleanerChecks = mutableMapOf<String, CheckBox>()
     private var cleanerBusy = false
@@ -390,6 +396,11 @@ class MainActivity : AppCompatActivity() {
     private var cleanerUnusedBusy = false
     private var pendingUsageAccess = false
     private var pendingUnusedRefresh = false
+    // V6.6 전체 폴더 검사(모든 파일 액세스)
+    private var cleanerMode = CleanerMode.SAF
+    private var cleanerFullRoot = ""
+    @Volatile private var cleanerFullCancelRequested = false
+    private var pendingFullCleanerScan = false
 
     // V4 파일 관리
     private lateinit var filesBrowserBox: View
@@ -499,6 +510,12 @@ class MainActivity : AppCompatActivity() {
             onOnboardingPermResult(OnboardingPermission.READ_SMS, granted)
         }
 
+    // V6.6: Android 10 이하에서만 쓰는 '모든 파일 액세스' 행의 저장소 읽기 권한 요청입니다.
+    private val onboardStorageLauncher =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            onOnboardingPermResult(OnboardingPermission.ALL_FILES_ACCESS, granted)
+        }
+
     // V6.3: 검사 결과에서 ‘문자 권한 주기’를 눌러 허용했으면 곧바로 전체 검사를 다시 시작합니다.
     // V6.5: 거부 · 영구 거부이면 토스트만 띄우지 않고 앱 설정으로 가는 대화상자를 보여 줍니다.
     private val skippedSmsPermLauncher =
@@ -514,6 +531,16 @@ class MainActivity : AppCompatActivity() {
     private val exportLauncher =
         registerForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
             onExportUri(uri)
+        }
+
+    // V6.6: Android 10 이하에서 '전체 폴더 정리 후보 찾기' 권한 대화상자의 저장소 읽기 권한 요청 결과입니다.
+    private val storagePermLauncher =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            if (pendingFullCleanerScan) {
+                pendingFullCleanerScan = false
+                if (granted || AllFilesAccess.isGranted(this)) runFullCleanerScan()
+                else toast(getString(R.string.cleaner_full_permission_denied))
+            }
         }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -564,6 +591,8 @@ class MainActivity : AppCompatActivity() {
         tabHome.setOnClickListener { showScreen(Screen.DASHBOARD) }
         tabCleaner.setOnClickListener { showScreen(Screen.CLEANER) }
         tabFiles.setOnClickListener { showScreen(Screen.FILES) }
+        btnCleanerFullScan.setOnClickListener { onFullCleanerClicked() }
+        btnCleanerCancel.setOnClickListener { cancelFullCleanerScan() }
         btnCleanerPick.setOnClickListener {
             if (cleanerBusy) return@setOnClickListener
             // V6.4: 클리너 탭의 버튼도 홈 ‘정리’ 카드와 같은 설명 대화상자를 거친 뒤 폴더 선택기로 넘어갑니다.
@@ -654,6 +683,15 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        // V6.6: 모든 파일 액세스 설정 화면에서 돌아오면 바로 전체 폴더 검사를 시작합니다.
+        if (pendingFullCleanerScan) {
+            pendingFullCleanerScan = false
+            if (AllFilesAccess.isGranted(this)) {
+                runFullCleanerScan()
+            } else {
+                toast(getString(R.string.cleaner_full_permission_denied))
+            }
+        }
         if (pendingSmsSettings) {
             pendingSmsSettings = false
             if (isNotificationListenerEnabled()) {
@@ -701,6 +739,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        cleanerFullCancelRequested = true
         scanJob?.cancel()
         uiTickerJob?.cancel()
         if (::progressHero.isInitialized) stopHealAnimation()
@@ -811,7 +850,9 @@ class MainActivity : AppCompatActivity() {
         tabHome = findViewById(R.id.tabHome)
         tabCleaner = findViewById(R.id.tabCleaner)
         tabFiles = findViewById(R.id.tabFiles)
+        btnCleanerFullScan = findViewById(R.id.btnCleanerFullScan)
         btnCleanerPick = findViewById(R.id.btnCleanerPick)
+        btnCleanerCancel = findViewById(R.id.btnCleanerCancel)
         btnCleanerDelete = findViewById(R.id.btnCleanerDelete)
         btnCleanerSelectAll = findViewById(R.id.btnCleanerSelectAll)
         tvCleanerNote = findViewById(R.id.tvCleanerNote)
@@ -1850,10 +1891,16 @@ class MainActivity : AppCompatActivity() {
     private fun runCleanerScan(treeUri: Uri) {
         if (cleanerBusy) return
         cleanerBusy = true
+        cleanerMode = CleanerMode.SAF
+        cleanerFullRoot = ""
+        cleanerFullCancelRequested = false
         cleanerSelected.clear()
         cleanerChecks.clear()
+        cleanerEntries = emptyList()
+        cleanerDocByPath = emptyMap()
         cleanerList.removeAllViews()
         btnCleanerDelete.visibility = View.GONE
+        btnCleanerCancel.visibility = View.GONE
         tvCleanerNote.text = getString(R.string.cleaner_scanning)
         scope.launch {
             val result = withContext(Dispatchers.IO) {
@@ -1875,7 +1922,8 @@ class MainActivity : AppCompatActivity() {
                 tvCleanerNote.text = getString(R.string.cleaner_scan_failed)
                 return@launch
             }
-            cleanerEntries = result.first
+            cleanerEntries = result.first.map { it.first }
+            cleanerDocByPath = result.first.associate { it.first.path to it.second }
             renderCleaner(result.second.items, result.third.groups)
             GuardianHistoryStore.addEvent(
                 this@MainActivity,
@@ -1890,6 +1938,117 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    // ---------- V6.6 전체 폴더 정리 후보 찾기 (모든 파일 액세스) ----------
+
+    /** 클리너 탭 상단 「전체 폴더 정리 후보 찾기」. 권한이 없으면 짧은 안내 대화상자를 먼저 보여 줍니다. */
+    private fun onFullCleanerClicked() {
+        if (cleanerBusy) return
+        if (AllFilesAccess.isGranted(this)) {
+            runFullCleanerScan()
+            return
+        }
+        AlertDialog.Builder(this)
+            .setTitle(R.string.cleaner_full_perm_title)
+            .setMessage(R.string.cleaner_full_perm_msg)
+            .setPositiveButton(R.string.cleaner_full_perm_open) { _, _ -> requestAllFilesForCleaner() }
+            .setNegativeButton(R.string.cleaner_full_perm_pick) { _, _ ->
+                if (!cleanerBusy) launchCleanerTreePicker()
+            }
+            .show()
+    }
+
+    /** 「권한 설정 열기」: Android 11+는 모든 파일 액세스 설정, 이하는 저장소 읽기 권한 요청입니다. */
+    private fun requestAllFilesForCleaner() {
+        pendingFullCleanerScan = true
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            if (!AllFilesAccess.openSettings(this)) {
+                pendingFullCleanerScan = false
+                toast(getString(R.string.cleaner_full_permission_denied))
+            }
+        } else {
+            storagePermLauncher.launch(Manifest.permission.READ_EXTERNAL_STORAGE)
+        }
+    }
+
+    private fun cancelFullCleanerScan() {
+        if (cleanerBusy && cleanerMode == CleanerMode.FULL) {
+            cleanerFullCancelRequested = true
+            tvCleanerNote.text = getString(R.string.cleaner_full_cancelling)
+            btnCleanerCancel.visibility = View.GONE
+        }
+    }
+
+    /** 저장소 전체(/storage/emulated/0)를 백그라운드 코루틴으로 읽기 전용 스캔합니다. */
+    private fun runFullCleanerScan() {
+        if (cleanerBusy) return
+        val root = Environment.getExternalStorageDirectory()
+        if (root == null || !root.exists() || !root.isDirectory) {
+            toast(getString(R.string.cleaner_scan_failed))
+            return
+        }
+        cleanerBusy = true
+        cleanerMode = CleanerMode.FULL
+        cleanerFullRoot = root.absolutePath
+        cleanerFullCancelRequested = false
+        cleanerTreeUri = null
+        cleanerSelected.clear()
+        cleanerChecks.clear()
+        cleanerEntries = emptyList()
+        cleanerDocByPath = emptyMap()
+        cleanerList.removeAllViews()
+        btnCleanerSelectAll.visibility = View.GONE
+        btnCleanerDelete.visibility = View.GONE
+        btnCleanerCancel.visibility = View.VISIBLE
+        tvCleanerNote.text = getString(R.string.cleaner_full_scanning, 0)
+        scope.launch {
+            val result = withContext(Dispatchers.IO) {
+                FullFolderScanner.scan(
+                    rootPath = root.absolutePath,
+                    nowMillis = System.currentTimeMillis(),
+                    isCancelled = { cleanerFullCancelRequested },
+                    onProgress = { count ->
+                        runOnUiThread {
+                            if (cleanerBusy && cleanerMode == CleanerMode.FULL && !cleanerFullCancelRequested) {
+                                tvCleanerNote.text = getString(R.string.cleaner_full_scanning, count)
+                            }
+                        }
+                    }
+                )
+            }
+            cleanerBusy = false
+            cleanerFullCancelRequested = false
+            btnCleanerCancel.visibility = View.GONE
+            if (result.cancelled) {
+                tvCleanerNote.text = getString(R.string.cleaner_full_cancelled)
+                return@launch
+            }
+            cleanerEntries = result.entries
+            cleanerDocByPath = emptyMap()
+            renderCleaner(result.junk.items, result.duplicates.groups)
+            val count = result.visitedFiles
+            tvCleanerNote.append(
+                " " + getString(
+                    R.string.cleaner_full_summary,
+                    count,
+                    getString(R.string.cleaner_full_safety_note)
+                )
+            )
+            if (result.truncated) {
+                tvCleanerNote.append(" " + getString(R.string.cleaner_full_truncated))
+            }
+            GuardianHistoryStore.addEvent(
+                this@MainActivity,
+                ActivityEvent(
+                    System.currentTimeMillis(),
+                    ActivityKind.CLEANER,
+                    "전체 폴더 정리 후보 확인",
+                    "파일 ${result.visitedFiles}개 확인 · 정리 후보 ${result.junk.items.size}개 · 중복 ${result.duplicates.groups.size}묶음"
+                )
+            )
+            if (currentScreen == Screen.LOG) renderTimeline()
+        }
+    }
+
     private fun renderCleaner(junk: List<JunkItem>, dups: List<com.brinworks.filecheck.engine.DuplicateGroup>) {
         cleanerList.removeAllViews()
         cleanerChecks.clear()
@@ -1898,7 +2057,6 @@ class MainActivity : AppCompatActivity() {
         btnCleanerSelectAll.visibility = View.GONE
         btnCleanerSelectAll.text = getString(R.string.cleaner_select_all)
         btnCleanerDelete.visibility = View.GONE
-        val docByPath = cleanerEntries.associate { it.first.path to it.second }
         if (junk.isEmpty() && dups.isEmpty()) {
             tvCleanerNote.text = getString(R.string.cleaner_none_found)
             return
@@ -1926,7 +2084,7 @@ class MainActivity : AppCompatActivity() {
 
         if (junk.isNotEmpty()) {
             cleanerList.addView(cleanerHeader(getString(R.string.cleaner_junk_header)))
-            for (item in junk) addCleanerRow(item.entry, docByPath[item.entry.path], item.sentence)
+            for (item in junk) addCleanerRow(item.entry, item.sentence)
         }
         if (dups.isNotEmpty()) {
             cleanerList.addView(cleanerHeader(getString(R.string.cleaner_dup_header)))
@@ -1939,7 +2097,7 @@ class MainActivity : AppCompatActivity() {
             for (g in dups) {
                 for (f in g.files) {
                     if (f.path == g.suggestedKeep.path) continue
-                    addCleanerRow(f, docByPath[f.path], g.sentence)
+                    addCleanerRow(f, g.sentence)
                 }
             }
         }
@@ -1960,8 +2118,9 @@ class MainActivity : AppCompatActivity() {
 
     private fun dpCleaner(v: Int): Int = (v * resources.displayMetrics.density).toInt()
 
-    private fun addCleanerRow(entry: FileEntry, docId: String?, sentence: String) {
-        if (docId == null) return
+    private fun addCleanerRow(entry: FileEntry, sentence: String) {
+        val key = entry.path
+        if (key.isBlank()) return
         val row = LinearLayout(this)
         row.orientation = LinearLayout.VERTICAL
         row.setPadding(0, dpCleaner(4), 0, dpCleaner(4))
@@ -1970,7 +2129,7 @@ class MainActivity : AppCompatActivity() {
         cb.textSize = 14f
         cb.setTextColor(pal().navy)
         cb.setOnCheckedChangeListener { _, checked ->
-            if (checked) cleanerSelected.add(docId) else cleanerSelected.remove(docId)
+            if (checked) cleanerSelected.add(key) else cleanerSelected.remove(key)
             if (!checked && cleanerAllSelected) {
                 cleanerAllSelected = false
                 btnCleanerSelectAll.text = getString(R.string.cleaner_select_all)
@@ -1983,7 +2142,7 @@ class MainActivity : AppCompatActivity() {
         sub.setPadding(dpCleaner(32), 0, 0, dpCleaner(4))
         row.addView(cb)
         row.addView(sub)
-        cleanerChecks[docId] = cb
+        cleanerChecks[key] = cb
         cleanerList.addView(row)
     }
 
@@ -1998,37 +2157,63 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun confirmCleanerDelete() {
-        val uri = cleanerTreeUri ?: return
         if (cleanerSelected.isEmpty()) {
             toast(getString(R.string.cleaner_none_selected))
             return
         }
-        val selected = cleanerEntries.filter { it.second in cleanerSelected }.map { it.first }
+        val selected = cleanerEntries.filter { it.path in cleanerSelected }
+        if (selected.isEmpty()) {
+            toast(getString(R.string.cleaner_none_selected))
+            return
+        }
         val total = selected.sumOf { it.sizeBytes }
         AlertDialog.Builder(this)
             .setTitle(R.string.cleaner_confirm_title)
             .setMessage(getString(R.string.cleaner_confirm_msg, selected.size, ByteFormat.human(total)))
-            .setPositiveButton(R.string.cleaner_delete_btn) { _, _ -> executeCleanerDelete(uri, selected) }
+            .setPositiveButton(R.string.cleaner_delete_btn) { _, _ -> executeCleanerDelete(selected) }
             .setNegativeButton(R.string.dialog_close, null)
             .show()
     }
 
-    private fun executeCleanerDelete(treeUri: Uri, selected: List<FileEntry>) {
+    private fun executeCleanerDelete(selected: List<FileEntry>) {
         if (cleanerBusy) return
         cleanerBusy = true
-        val docByPath = cleanerEntries.associate { it.first.path to it.second }
+        val mode = cleanerMode
+        val treeUri = cleanerTreeUri
+        val fullRoot = cleanerFullRoot
+        val docByPath = cleanerDocByPath
         scope.launch {
             val sentence = withContext(Dispatchers.IO) {
-                val plan = FileManagerBackend.planDelete(
-                    selected,
-                    allowedRoots = listOf(SafFileOps.rootPath(treeUri)),
-                    allowDirectories = false
-                )
-                val res = FileManagerBackend.executeDeletePlan(plan, userConfirmed = true) { path ->
-                    val doc = docByPath[path] ?: return@executeDeletePlan false
-                    SafFileOps.delete(this@MainActivity, treeUri, doc)
+                when (mode) {
+                    CleanerMode.SAF -> {
+                        val uri = treeUri
+                        if (uri == null) {
+                            getString(R.string.cleaner_scan_failed)
+                        } else {
+                            val plan = FileManagerBackend.planDelete(
+                                selected,
+                                allowedRoots = listOf(SafFileOps.rootPath(uri)),
+                                allowDirectories = false
+                            )
+                            val res = FileManagerBackend.executeDeletePlan(plan, userConfirmed = true) { path ->
+                                val doc = docByPath[path] ?: return@executeDeletePlan false
+                                SafFileOps.delete(this@MainActivity, uri, doc)
+                            }
+                            res.sentence
+                        }
+                    }
+                    CleanerMode.FULL -> {
+                        val plan = FileManagerBackend.planDelete(
+                            selected,
+                            allowedRoots = listOf(fullRoot),
+                            allowDirectories = false
+                        )
+                        val res = FileManagerBackend.executeDeletePlan(plan, userConfirmed = true) { path ->
+                            directDeleteFile(path, fullRoot)
+                        }
+                        res.sentence
+                    }
                 }
-                res.sentence
             }
             cleanerBusy = false
             toast(sentence)
@@ -2037,7 +2222,22 @@ class MainActivity : AppCompatActivity() {
                 ActivityEvent(System.currentTimeMillis(), ActivityKind.CLEANER, "파일 정리", sentence)
             )
             cleanerSelected.clear()
-            runCleanerScan(treeUri)
+            when (mode) {
+                CleanerMode.SAF -> if (treeUri != null) runCleanerScan(treeUri)
+                CleanerMode.FULL -> runFullCleanerScan()
+            }
+        }
+    }
+
+    /** 전체 폴더 검사 결과의 파일 하나를 직접 지웁니다. 보호 경로는 다시 한 번 막습니다. */
+    private fun directDeleteFile(path: String, fullRoot: String): Boolean {
+        return try {
+            if (FullFolderScanner.isProtectedPath(path, fullRoot)) return false
+            val f = File(path)
+            if (!f.isFile) return false
+            f.delete()
+        } catch (_: Exception) {
+            false
         }
     }
 
@@ -3893,15 +4093,29 @@ class MainActivity : AppCompatActivity() {
         OnboardingPermission.READ_SMS -> hasReadSms()
         OnboardingPermission.NOTIFICATION_LISTENER -> isNotificationListenerEnabled()
         OnboardingPermission.USAGE_ACCESS -> UsageStatsSource.hasUsageAccess(this)
+        OnboardingPermission.ALL_FILES_ACCESS -> AllFilesAccess.isGranted(this)
     }
 
     /**
      * V6.5: 허용 여부 · asked 플래그 · shouldShowRequestPermissionRationale · 설정 다녀옴 여부로
      * GRANTED / REQUESTABLE / PERMANENT / RESTRICTED를 정합니다.
+     * V6.6: '모든 파일 액세스'는 Android 11+에서 허용 여부만 보고(제한된 설정에 막히지 않음),
+     * Android 10 이하에서는 READ_EXTERNAL_STORAGE 런타임 권한으로 판정합니다.
      */
     private fun onboardingPermState(permission: OnboardingPermission): PermState {
         val granted = isPermGranted(permission)
         val asked = isPermAsked(permission)
+        if (permission == OnboardingPermission.ALL_FILES_ACCESS) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                return GuardianOnboarding.settingsOnlyState(granted = granted, settingsOpened = false)
+            }
+            return GuardianOnboarding.runtimeState(
+                granted = granted,
+                asked = asked,
+                showRationale = shouldShowRequestPermissionRationale(Manifest.permission.READ_EXTERNAL_STORAGE),
+                settingsOpened = isPermSettingsOpened(permission)
+            )
+        }
         val rationale = when (permission) {
             OnboardingPermission.POST_NOTIFICATIONS ->
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -3973,8 +4187,29 @@ class MainActivity : AppCompatActivity() {
         if (openUsageAccessSettings()) markPermSettingsOpened(OnboardingPermission.USAGE_ACCESS)
     }
 
+    /** V6.6: '모든 파일 액세스' 행. Android 11+는 앱 전용 설정 화면, 이하는 저장소 읽기 권한 요청입니다. */
+    private fun openOnboardingAllFilesSettings() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            if (!AllFilesAccess.openSettings(this)) {
+                openPermAppDetails(OnboardingPermission.ALL_FILES_ACCESS)
+            }
+        } else {
+            markPermAsked(OnboardingPermission.ALL_FILES_ACCESS)
+            onboardStorageLauncher.launch(Manifest.permission.READ_EXTERNAL_STORAGE)
+        }
+    }
+
     /** 배지 탭 동작: 상태에 따라 권한 요청 · 설정 열기 · 앱 정보 열기로 나갑니다. */
     private fun onPermRowClicked(permission: OnboardingPermission) {
+        // V6.6: '모든 파일 액세스'는 전용 설정 화면으로 바로 갑니다.
+        if (permission == OnboardingPermission.ALL_FILES_ACCESS) {
+            when (onboardingPermState(permission)) {
+                PermState.GRANTED -> return
+                PermState.REQUESTABLE -> openOnboardingAllFilesSettings()
+                PermState.PERMANENT, PermState.RESTRICTED -> openPermAppDetails(permission)
+            }
+            return
+        }
         when (onboardingPermState(permission)) {
             PermState.GRANTED -> return
             PermState.REQUESTABLE -> when (permission) {
@@ -3988,6 +4223,7 @@ class MainActivity : AppCompatActivity() {
                 }
                 OnboardingPermission.NOTIFICATION_LISTENER -> openOnboardingListenerSettings()
                 OnboardingPermission.USAGE_ACCESS -> openOnboardingUsageSettings()
+                OnboardingPermission.ALL_FILES_ACCESS -> openOnboardingAllFilesSettings()
             }
             PermState.PERMANENT -> showPermBlockedDialog(permission)
             PermState.RESTRICTED -> when (permission) {
@@ -4006,7 +4242,7 @@ class MainActivity : AppCompatActivity() {
             if (stroke != null) setStroke(dp(1), stroke)
         }
 
-    /** V6.5: 헤더 + 권한 행 4개(제목 · 한 줄 설명 · 배지 · ⓘ) + footer로 온보딩 화면을 채웁니다. */
+    /** V6.6: 헤더 + 권한 행 5개(제목 · 한 줄 설명 · 배지 · ⓘ) + footer로 온보딩 화면을 채웁니다. */
     private fun buildOnboarding() {
         if (onboardingBuilt) return
         onboardingBuilt = true
@@ -4189,7 +4425,7 @@ class MainActivity : AppCompatActivity() {
         return container
     }
 
-    /** V6.5: 헤더 제목·진행률(N/4)·각 행 배지(✓ 허용됨 / 허용 / 설정 열기)·보조 안내를 현재 상태로 갱신합니다. */
+    /** V6.5: 헤더 제목·진행률(N/5)·각 행 배지(✓ 허용됨 / 허용 / 설정 열기)·보조 안내를 현재 상태로 갱신합니다. */
     private fun refreshOnboardingStates() {
         val c = pal()
         if (onboardingFromSettings) {

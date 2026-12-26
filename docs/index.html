@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>브린가드 · 모바일 시큐리티 (BRINGUARD) V6.5</title>
+<title>브린가드 · 모바일 시큐리티 (BRINGUARD) V6.6</title>
 <link rel="icon" type="image/png" href="logo.png">
 <link rel="apple-touch-icon" href="logo.png">
 <style>
@@ -58,42 +58,55 @@
 </head>
 <body>
 <div class="wrap">
-  <img class="banner" src="bringuard_banner.jpg?v=65" alt="BRINGUARD 배너 — 가디언 키리니" width="960" height="960">
+  <img class="banner" src="bringuard_banner.jpg?v=66" alt="BRINGUARD 배너 — 가디언 키리니" width="960" height="960">
 
   <header class="hero">
     <img class="logo" src="logo.png" alt="브린가드 로고" width="72" height="72">
     <div>
       <div class="sub">모바일 시큐리티 · BRINGUARD</div>
-      <h1>브린가드<small>BRINGUARD</small><span class="v2">V6.5</span></h1>
+      <h1>브린가드<small>BRINGUARD</small><span class="v2">V6.6</span></h1>
     </div>
   </header>
-  <p class="lead">설치된 어플과 APK 파일의 해시를 알려진 악성코드 목록과 대조하고, 설치 시각·설치 경로·권한을 근거로 보여 드립니다. V6.5는 브린폰 실기기에서 재현된 ‘권한 설정이 잘 안 된다’의 원인을 찾아 권한 흐름과 화면을 전면 개편했습니다 — <b>설정 → 권한 설정이 대화상자에 가려지던 문제</b>, <b>문자 권한을 두 번 거부하면 버튼이 무반응이 되던 문제</b>, <b>Android 13+ 사이드로딩 ‘제한된 설정’ 안내 부재</b>를 고치고, 온보딩을 헤더 + <b>권한 행 4개</b>(알림 · 문자 읽기 · 알림 접근 · 사용 정보 접근)의 리스트형으로 바꿨습니다. V6.4의 실기기 QA 결함 수정과 V6.3의 <b>가디언 키리니 키우기</b>, <b>하루 1회 주기 검사</b>는 그대로입니다. 파일 내용과 문자 본문은 외부로 보내지 않습니다.</p>
+  <p class="lead">설치된 어플과 APK 파일의 해시를 알려진 악성코드 목록과 대조하고, 설치 시각·설치 경로·권한을 근거로 보여 드립니다. V6.6은 클리너에 <b>「전체 폴더 정리 후보 찾기」</b>를 추가해 <b>모든 파일 액세스(MANAGE_EXTERNAL_STORAGE)</b>로 저장소 전체에서 임시·오래된·대용량·설치 파일과 중복 파일을 한 번에 찾습니다. Android/data · Android/obb · 숨김 파일은 건드리지 않고, 삭제는 직접 고른 항목만 확인 후 진행합니다. 기존 「폴더 골라 정리 후보 찾기」(SAF)는 보조 버튼으로 그대로 남아 있고, 권한 설정 온보딩은 <b>5번째 행 — 모든 파일 액세스</b>로 이어집니다. V6.5의 권한 흐름 개편과 V6.3의 <b>가디언 키리니 키우기</b>는 그대로입니다. 파일 내용과 문자 본문은 외부로 보내지 않습니다.</p>
 
-  <a class="btn" href="filecheck.apk">앱 설치 파일 내려받기 (filecheck.apk · V6.5)</a>
-  <div class="meta">버전 6.5.0 (versionCode 12) · SHA-256: <span id="apkSha">filecheck.apk.sha256 파일 참조</span></div>
+  <a class="btn" href="filecheck.apk">앱 설치 파일 내려받기 (filecheck.apk · V6.6)</a>
+  <div class="meta">버전 6.6.0 (versionCode 13) · SHA-256: <span id="apkSha">filecheck.apk.sha256 파일 참조</span></div>
 
   <div class="card">
     <h2>V6.3 가디언 키리니 키우기 — 베이비에서 어른까지</h2>
     <p>앱을 쓰는 동안 <b>가디언 키리니</b>가 자랍니다. 전체 검사(보통 먹이 3개 · 하루 1회) · 부분 검사(1개 · 하루 1회) · 실시간 감시 24시간 유지(1개)로 먹이를 모으고, 홈의 키리니를 눌러 <b>키리니 방</b>에서 먹이를 주시면 성장 막대가 차오릅니다. 레벨 숫자·등급명은 보여 주지 않고 <b>“성장 중”</b>과 숫자 없는 막대만 보여 드립니다.</p>
     <div class="guardians">
       <figure>
-        <img src="kirin_baby.png?v=65" alt="가디언 키리니 베이비" width="300" height="300" loading="lazy">
+        <img src="kirin_baby.png?v=66" alt="가디언 키리니 베이비" width="300" height="300" loading="lazy">
         <figcaption>베이비<span>통통한 아기 몸 · 작은 날개</span></figcaption>
       </figure>
       <figure>
-        <img src="kirin_youth.png?v=65" alt="가디언 키리니 청년기" width="300" height="300" loading="lazy">
+        <img src="kirin_youth.png?v=66" alt="가디언 키리니 청년기" width="300" height="300" loading="lazy">
         <figcaption>청년기<span>날개 활짝 · 뿔 발광</span></figcaption>
       </figure>
       <figure>
-        <img src="kirin_badge.png?v=65" alt="가디언 키리니 어른" width="300" height="300" loading="lazy">
+        <img src="kirin_badge.png?v=66" alt="가디언 키리니 어른" width="300" height="300" loading="lazy">
         <figcaption>어른<span>현행 가디언 키리니 · 3D 루프</span></figcaption>
       </figure>
     </div>
     <div class="badge-row">
-      <img class="kirin-breath" src="kirin_badge.png?v=65" alt="가디언 키리니 — 어른 모습" width="440" height="440" loading="lazy">
+      <img class="kirin-breath" src="kirin_badge.png?v=66" alt="가디언 키리니 — 어른 모습" width="440" height="440" loading="lazy">
       <p><b>가챠(황금 먹이).</b> 검사가 위협 0으로 깨끗하게 끝나면 가끔 <b>황금 먹이</b>가 함께 도착합니다. 황금 먹이 1개는 보통 먹이 4~5개만큼 성장 막대를 크게 올립니다. 확률·수치는 화면에 적지 않고 문구(“어! 오늘은 큰 먹이가 나왔습니다!”)와 반짝 연출로만 보여 드립니다. 유료 상자·과금은 없습니다.</p>
     </div>
     <p class="muted" style="margin-top:8px;font-size:12px">뮤린이 완성한 3D 루프(<code>assets/guardian3d/idle/loop.webp</code> · Animated WebP 720×720 · 3초 루프 · 약 1.9MB)를 앱 assets에 넣었습니다. 어른 단계에서 Android 9+ 기기에서 이 루프가 재생되고, 베이비·청년기는 단계별 그림으로 그립니다. 모든 키리니 상태는 기기 안 SharedPreferences에만 저장하며 서버는 쓰지 않습니다(유지비 0원).</p>
+  </div>
+
+  <div class="card changes">
+    <h2>V6.6에서 바뀐 점 — 클리너 전체 폴더 검사(모든 파일 액세스)</h2>
+    <ul>
+      <li><b>「전체 폴더 정리 후보 찾기」 추가.</b> 클리너 탭의 새 메인 버튼입니다. Android 11+에서 <b>모든 파일 액세스(MANAGE_EXTERNAL_STORAGE)</b>를 허용하시면 <code>/storage/emulated/0</code> 전체를 백그라운드 코루틴으로 읽기 전용 검사해 임시·오래된·대용량·설치(APK) 파일과 SHA-256 중복 파일을 기존 클리너 기준 그대로 찾아 보여 드립니다. 진행 중 확인한 파일 수를 보여 주고 <b>「중단」</b>으로 언제든 멈출 수 있습니다(최대 깊이 12 · 최대 40,000개 안전 상한).</li>
+      <li><b>안전 규칙.</b> Android 11+ 보호 영역(<code>Android/data</code> · <code>Android/obb</code>)과 <code>.thumbnails</code>, 숨김 폴더·숨김 파일(.nomedia 등), 심볼릭 링크, 읽지 못한 폴더는 건드리지 않습니다. 삭제는 기존처럼 결과 목록에서 직접 고른 항목만 확인 대화상자를 거쳐 진행하고, 삭제할 때도 보호 경로를 다시 확인합니다. 직접 삭제가 실패한 파일은 실패 건수를 그대로 알려 드립니다.</li>
+      <li><b>기존 폴더 선택은 그대로.</b> 「폴더 골라 정리 후보 찾기」는 보조 아웃라인 버튼으로 내려가 권한 없이도 예전처럼 SAF 폴더 선택기로 쓸 수 있습니다. 권한이 없으면 「전체 폴더 정리 후보 찾기」를 눌렀을 때 안내 대화상자에서 <b>「권한 설정 열기」</b> 또는 <b>「폴더 하나씩 고르기」</b>를 고르실 수 있고, 권한 설정에서 허용하고 돌아오면 바로 검사가 시작됩니다(Android 10 이하는 저장소 읽기 권한 폴백).</li>
+      <li><b>권한 설정 5번째 행.</b> 온보딩·설정의 「권한 설정」에 <b>모든 파일 액세스</b> 행이 추가되고 진행률이 <b>N / 5</b>로 바뀝니다. ⓘ 설명: “저장공간 전체에서 임시·오래된·중복 파일과 설치 파일을 찾습니다. 삭제는 고른 항목만 확인 후 진행합니다.”</li>
+      <li><b>버전 6.6.0 (versionCode 13).</b> 패키지명 · 앱 이름 · 서명 키(<code>d9eb63cd…2466</code>)는 그대로라 V6.5 위에 덮어 설치됩니다. ‘치료’→‘보호’ 문구 3곳은 대표님 확인 대기라 이번에도 그대로 두었습니다.</li>
+      <li><b>Google Play 심사 메모.</b> MANAGE_EXTERNAL_STORAGE(모든 파일 액세스)는 정식 스토어 등록 시 Play Console 권한 선언서 제출이 필요합니다.</li>
+    </ul>
+    <p class="muted" style="margin-top:10px">JVM 단위 테스트 296개 통과(V6.5 278개 − V65ContentTest 버전 검사 2개 → FullFolderScannerTest 8개 · V66ContentTest 12개 추가) · Kotlin · API 26+</p>
   </div>
 
   <div class="card changes">
@@ -182,8 +195,8 @@
       <tr><th>탭</th><th>하는 일</th><th>권한</th></tr>
       <tr>
         <td>클리너</td>
-        <td>SAF로 고른 폴더 안의 임시·오래된 다운로드·대용량·오래된·빈·설치 파일과 SHA-256 중복 파일을 찾아 보여 드립니다. 고른 항목만 확인 대화상자를 거쳐 삭제합니다. 시스템 경로와 고른 폴더 밖의 파일은 차단합니다.</td>
-        <td>없음(파일 선택기로 고른 폴더만)</td>
+        <td><b>전체 폴더 정리 후보 찾기</b> — 모든 파일 액세스를 허용하면 <code>/storage/emulated/0</code> 전체의 임시·오래된 다운로드·대용량·오래된·빈·설치 파일과 SHA-256 중복 파일을 찾습니다(진행 표시 · 중단 가능 · 최대 40,000개). Android/data · Android/obb · .thumbnails · 숨김 파일은 건너뜁니다. 권한 없이도 <b>폴더 골라 정리 후보 찾기</b>(SAF)로 한 폴더씩 검사할 수 있습니다. 고른 항목만 확인 대화상자를 거쳐 삭제합니다.</td>
+        <td>없음(SAF 폴더) · 모든 파일 액세스(MANAGE_EXTERNAL_STORAGE, 선택)</td>
       </tr>
       <tr>
         <td>미사용 앱</td>
@@ -219,9 +232,9 @@
         <td>없음(WorkManager) · 알림 권한(선택)</td>
       </tr>
       <tr>
-        <td>권한 설정 온보딩 <span class="v2">V6.5</span></td>
-        <td>처음 앱을 열 때 <b>“기본 보호를 준비합니다 · 허용한 항목 N/4”</b> 헤더와 권한 행 4개(알림 · 문자 읽기 · 알림 접근 · 사용 정보 접근)를 보여 주고 하나씩 허용을 받습니다. 두 번째 거부면 배지가 「설정 열기」로 바뀌고, ‘제한된 설정’에 막힌 기기에는 ⋮ 안내와 「앱 정보 열기」를 보여 줍니다. 거부하거나 「나중에 설정하기」를 눌러도 앱은 그대로 동작합니다.</td>
-        <td>POST_NOTIFICATIONS · READ_SMS · 알림 접근 · 사용 정보 접근 (모두 선택)</td>
+        <td>권한 설정 온보딩 <span class="v2">V6.6</span></td>
+        <td>처음 앱을 열 때 <b>“기본 보호를 준비합니다 · 허용한 항목 N/5”</b> 헤더와 권한 행 5개(알림 · 문자 읽기 · 알림 접근 · 사용 정보 접근 · 모든 파일 액세스)를 보여 주고 하나씩 허용을 받습니다. 두 번째 거부면 배지가 「설정 열기」로 바뀌고, ‘제한된 설정’에 막힌 기기에는 ⋮ 안내와 「앱 정보 열기」를 보여 줍니다. 모든 파일 액세스 행은 Android 11+ 앱 전용 설정 화면(ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION)으로 바로 갑니다. 거부하거나 「나중에 설정하기」를 눌러도 앱은 그대로 동작합니다.</td>
+        <td>POST_NOTIFICATIONS · READ_SMS · 알림 접근 · 사용 정보 접근 · 모든 파일 액세스 (모두 선택)</td>
       </tr>
     </table>
     <p class="muted" style="margin-top:10px;font-size:12px">AI에는 링크의 호스트와 경로만 보냅니다. 쿼리스트링·발신번호·문자 본문 전체는 보내지 않습니다.</p>
@@ -232,7 +245,7 @@
     <ul>
       <li><b>Wi-Fi 점검 권한.</b> ACCESS_WIFI_STATE · ACCESS_NETWORK_STATE(일반 권한)만 씁니다. 위치 권한을 새로 요청하지 않습니다. 그래서 위치 권한이 없는 기기에서는 SSID가 <code>Wi-Fi 연결됨</code>으로, 보안 방식이 <code>연결 확인 불가</code>로 보일 수 있습니다. 실제 SSID·암호화 방식 표시는 기기와 권한 상태에 따라 달라집니다.</li>
       <li><b>VPN · 유료 유출 DB 제외.</b> 서버 비용 0원 원칙에 따라 VPN 서버와 유료 유출 정보 조회(HIBP 등)는 넣지 않았습니다. 기기 안에서 확인할 수 있는 것만 실제로 보여 줍니다.</li>
-      <li><b>실기기에서 확인할 것(V6.5).</b> 첫 실행 온보딩이 1080×2400에서 스크롤 없이 헤더 · 4행 · 「시작하기」/「나중에 설정하기」가 모두 보이는지, 설정 → 「권한 설정」이 대화상자가 닫힌 채 “권한 설정” 화면으로 바로 넘어가는지, 문자 읽기 2차 거부 뒤 토스트와 앰버 「설정 열기」 배지가 보이는지, 사용 정보 접근 행을 눌러 “제한된 설정으로 제어됨” 화면에서 돌아오면 안내와 「앱 정보 열기」가 보이는지, 알림 접근 행을 허용하고 돌아오면 ✓ 허용됨과 N/4가 즉시 바뀌는지, 홈 ‘문자 감시’가 한 번의 대화상자로 설정으로 가는지, 홈 ‘백그라운드 감시’ 알림 권한 칩, 클리너 탭 안내 대화상자 버튼 2개.</li>
+      <li><b>실기기에서 확인할 것(V6.6).</b> 클리너 탭에 「전체 폴더 정리 후보 찾기」(메인)와 「폴더 골라 정리 후보 찾기」(보조 아웃라인)가 보이는지, 권한이 없을 때 누르면 안내 대화상자(「권한 설정 열기」 · 「폴더 하나씩 고르기」)가 뜨는지, 「권한 설정 열기」 → 브린가드의 ‘모든 파일 액세스 허용’ → 뒤로 돌아오면 바로 전체 폴더 검사가 시작되고 진행 파일 수와 「중단」 버튼이 보이는지, 결과 목록에서 고른 항목만 확인 대화상자를 거쳐 삭제되는지(실패 건수 표시 포함), Android/data · Android/obb · 숨김 폴더가 결과에 없는지, 권한 설정 화면에서 ‘모든 파일 액세스’가 5번째 행으로 보이고 허용 후 N/5 · ✓ 허용됨으로 바뀌는지, 기존 SAF 폴더 검사 · V6.5 온보딩 흐름이 그대로인지.</li>
     </ul>
   </div>
 
@@ -254,7 +267,7 @@
       <li>처음 검사한 권한을 기준으로 저장해, 업데이트로 권한이 늘어난 어플을 알려 줍니다.</li>
       <li>문자 속 링크를 정상 도메인 목록 → 피싱 도메인 목록 → AI 추정 순으로 확인합니다.</li>
       <li>결과를 접고 펼치는 목록으로 보여 주고, 텍스트 파일로 저장하거나 공유할 수 있습니다.</li>
-      <li>클리너·파일 탭에서 사용자가 고른 파일만 확인 후 삭제합니다.</li>
+      <li>클리너의 「전체 폴더 정리 후보 찾기」(모든 파일 액세스)와 「폴더 골라 정리 후보 찾기」(SAF)에서 정리 후보를 찾고, 사용자가 고른 파일만 확인 후 삭제합니다.</li>
       <li>90일 넘게 사용하지 않은 앱을 찾아 앱 정보·제거 화면으로 연결합니다.</li>
       <li>홈에서 보호 상태와 가디언 키리니를, 「로그 보기」에서 보호 메달·최근 7일 기록·오늘의 활동·저장공간·감시 설정을 보여 줍니다.</li>
     </ul>
@@ -264,7 +277,7 @@
     <h2>이 앱이 하지 않는 일</h2>
     <ul>
       <li>백신 검사는 파일·앱·문자를 삭제·격리·이동·차단·신고하지 않습니다. 읽기 전용 보고서입니다. 파일 삭제는 클리너·파일 탭에서 사용자가 고른 항목만 확인 후 진행합니다.</li>
-      <li>다른 앱의 내부 캐시를 강제로 지우지 않습니다(접근성 서비스 악용 없음).</li>
+      <li>다른 앱의 내부 캐시를 강제로 지우지 않습니다(접근성 서비스 악용 없음). 전체 폴더 검사에서도 Android/data · Android/obb · 숨김 중요 파일은 건드리지 않습니다.</li>
       <li>VPN 서버와 유료 유출 정보 조회를 제공하지 않습니다(서버 비용 0원 원칙).</li>
       <li>Wi-Fi 암호화를 확인하지 못했을 때 보호 중이라고 단정하지 않습니다.</li>
       <li>링크를 자동으로 열거나 문자에 답장하지 않습니다.</li>
@@ -284,7 +297,7 @@
     <p class="muted" style="margin-top:8px;font-size:12px">출처: OpenPhish community feed (무료 공개 피드) — 앱에 내장하고 하루 한 번 갱신합니다.</p>
   </div>
 
-  <div class="meta" style="margin-top:26px">브린웍스 BRINWORKS · 패키지 com.brinworks.filecheck · v6.5.0 (versionCode 12) · Android 8.0 이상(API 26+) · 단위 테스트 278개</div>
+  <div class="meta" style="margin-top:26px">브린웍스 BRINWORKS · 패키지 com.brinworks.filecheck · v6.6.0 (versionCode 13) · Android 8.0 이상(API 26+) · 단위 테스트 296개</div>
 </div>
 <script>
 (function(){

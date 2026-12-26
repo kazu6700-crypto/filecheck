@@ -1327,15 +1327,28 @@
                     android:textSize="13sp" />
 
                 <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btnCleanerPick"
+                    android:id="@+id/btnCleanerFullScan"
                     android:layout_width="match_parent"
                     android:layout_height="52dp"
                     android:layout_marginTop="16dp"
                     android:backgroundTint="?attr/g_navy"
-                    android:text="@string/cleaner_btn_pick"
+                    android:text="@string/cleaner_btn_full"
                     android:textColor="?attr/g_on_navy"
                     android:textSize="15sp"
                     app:cornerRadius="16dp" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnCleanerPick"
+                    style="?attr/materialButtonOutlinedStyle"
+                    android:layout_width="match_parent"
+                    android:layout_height="48dp"
+                    android:layout_marginTop="10dp"
+                    android:text="@string/cleaner_btn_pick"
+                    android:textColor="?attr/g_navy"
+                    android:textSize="14sp"
+                    app:backgroundTint="@android:color/transparent"
+                    app:cornerRadius="14dp"
+                    app:strokeColor="?attr/g_divider" />
 
                 <TextView
                     android:id="@+id/tvCleanerNote"
@@ -1348,6 +1361,22 @@
                     android:text="@string/cleaner_preparing"
                     android:textColor="?attr/g_accent_deep"
                     android:textSize="13sp" />
+
+                <TextView
+                    android:id="@+id/btnCleanerCancel"
+                    android:layout_width="wrap_content"
+                    android:layout_height="40dp"
+                    android:layout_gravity="end"
+                    android:layout_marginTop="2dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:gravity="center"
+                    android:paddingStart="12dp"
+                    android:paddingEnd="12dp"
+                    android:text="@string/cleaner_cancel"
+                    android:textColor="?attr/g_accent_deep"
+                    android:textSize="13sp"
+                    android:textStyle="bold"
+                    android:visibility="gone" />
 
                 <LinearLayout
                     android:layout_width="match_parent"

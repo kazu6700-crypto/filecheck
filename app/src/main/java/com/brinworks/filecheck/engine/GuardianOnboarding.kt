@@ -1,10 +1,11 @@
 package com.brinworks.filecheck.engine
 
 /**
- * V6.5 권한 온보딩의 행 4개(알림 · 문자 읽기 · 알림 접근 · 사용 정보 접근).
+ * V6.6 권한 온보딩의 행 5개(알림 · 문자 읽기 · 알림 접근 · 사용 정보 접근 · 모든 파일 액세스).
  * `runtime`은 런타임 권한 대화상자로 요청하는 권한인지 여부입니다.
- * 알림 접근(NotificationListenerService)과 사용 정보 접근(PACKAGE_USAGE_STATS)은
- * 시스템 설정 화면에서만 켤 수 있습니다.
+ * 알림 접근(NotificationListenerService) · 사용 정보 접근(PACKAGE_USAGE_STATS) ·
+ * 모든 파일 액세스(MANAGE_EXTERNAL_STORAGE)는 시스템 설정 화면에서만 켤 수 있습니다.
+ * (Android 10 이하에서는 모든 파일 액세스 대신 READ_EXTERNAL_STORAGE 런타임 권한을 씁니다.)
  */
 enum class OnboardingPermission(
     val key: String,
@@ -14,7 +15,8 @@ enum class OnboardingPermission(
     POST_NOTIFICATIONS("notifications", "android.permission.POST_NOTIFICATIONS", true),
     READ_SMS("read_sms", "android.permission.READ_SMS", true),
     NOTIFICATION_LISTENER("notification_listener", null, false),
-    USAGE_ACCESS("usage_access", "android.permission.PACKAGE_USAGE_STATS", false)
+    USAGE_ACCESS("usage_access", "android.permission.PACKAGE_USAGE_STATS", false),
+    ALL_FILES_ACCESS("all_files", "android.permission.MANAGE_EXTERNAL_STORAGE", false)
 }
 
 /**
@@ -64,6 +66,9 @@ object GuardianOnboarding {
     const val RESTRICTED_NOTE = "제한된 설정으로 막혀 있으면 앱 정보 오른쪽 위 ⋮ → '제한된 설정 허용'을 먼저 누르신 뒤 허용해 주세요."
     const val RESTRICTED_ONELINE = "오른쪽 위 ⋮ → '제한된 설정 허용'을 먼저 누르신 뒤 허용해 주세요."
     const val SMS_NO_SEND = "문자를 보내지는 않으며, 최근 문자에서 링크만 확인합니다."
+    const val ALL_FILES_TITLE = "모든 파일 액세스"
+    const val ALL_FILES_DETAIL = "저장공간 전체에서 임시·오래된·중복 파일과 설치 파일을 찾습니다. 삭제는 고른 항목만 확인 후 진행합니다."
+    const val ALL_FILES_SAFETY_NOTE = "Android 11 이상의 보호 영역(Android/data, Android/obb)과 시스템·숨김 중요 파일은 건드리지 않습니다."
 
     const val START = "시작하기"
     const val SKIP = "나중에 설정하기"
@@ -94,6 +99,12 @@ object GuardianOnboarding {
             title = "사용 정보 접근",
             desc = "90일 넘게 사용하지 않은 어플을 찾습니다.",
             detail = "90일 넘게 사용하지 않은 어플을 찾아 드립니다(시스템 앱 · 설치 14일 미만 제외, 사용 기록이 없는 어플은 설치 이후 쓰지 않은 것으로 봅니다). 사용 기록은 이 기기 밖으로 나가지 않습니다."
+        ),
+        PermissionRow(
+            permission = OnboardingPermission.ALL_FILES_ACCESS,
+            title = ALL_FILES_TITLE,
+            desc = "저장공간 전체에서 정리 후보를 찾습니다.",
+            detail = "$ALL_FILES_DETAIL $ALL_FILES_SAFETY_NOTE"
         )
     )
 

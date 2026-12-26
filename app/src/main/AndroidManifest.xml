@@ -30,6 +30,15 @@
         android:name="android.permission.PACKAGE_USAGE_STATS"
         tools:ignore="ProtectedPermissions" />
 
+    <!-- V6.6: 클리너 '전체 폴더 정리 후보 찾기'에서 저장소 전체를 읽기 전용으로 훑는 데만 씁니다.
+         Android 11+ 보호 영역(Android/data · Android/obb)과 시스템·숨김 중요 파일은 건드리지 않으며,
+         삭제는 사용자가 고른 항목만 확인 후 진행합니다. 정식 스토어 등록 시 권한 선언서 제출이 필요합니다. -->
+    <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" tools:ignore="ScopedStorage" />
+    <!-- V6.6: Android 10 이하는 모든 파일 액세스 대신 저장소 읽기 권한으로 같은 전체 폴더 검사를 합니다. -->
+    <uses-permission
+        android:name="android.permission.READ_EXTERNAL_STORAGE"
+        android:maxSdkVersion="29" />
+
     <application
         android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"

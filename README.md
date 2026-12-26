@@ -1,6 +1,6 @@
 # 브린가드 (BRINGUARD) — 모바일 시큐리티
 
-브린웍스(BRINWORKS) 안드로이드 앱. 패키지명 `com.brinworks.filecheck` · **V6.5 (versionCode 12, versionName 6.5.0)**. 옛 이름 `백신온 (VACCINE ON)`.
+브린웍스(BRINWORKS) 안드로이드 앱. 패키지명 `com.brinworks.filecheck` · **V6.6 (versionCode 13, versionName 6.6.0)**. 옛 이름 `백신온 (VACCINE ON)`.
 
 - 설치 페이지: https://kazu6700-crypto.github.io/filecheck/
 - APK: https://kazu6700-crypto.github.io/filecheck/filecheck.apk
@@ -16,6 +16,21 @@ V4의 클리너·파일 탭은 사용자가 고른 항목·파일만 확인 대�
 - 이 앱은 일반 백신 제품이 아니다. "안전", "감염", "치료" 같은 보장성·공포성 문구를 쓰지 않는다. "알려진 악성코드 해시 N건 대조 · 미탐 가능 있음"을 함께 표시한다.
 - 모든 문구는 `~입니다 / ~습니다` 체.
 - VPN은 넣지 않는다(서버 비용 0원 원칙).
+
+## V6.6에서 바뀐 점 (클리너 전체 폴더 검사 — 모든 파일 액세스)
+
+대표님이 클리너 탭에서 “클리너도 전체 폴더 검사되게”라고 요청하셔서 `MANAGE_EXTERNAL_STORAGE`(모든 파일 액세스) 기반 **전체 폴더 정리 후보 검사**를 추가했다. 기존 SAF 폴더 선택 검사는 보조 버튼으로 그대로 남아 있다.
+
+1. **매니페스트 · 권한 유틸** — `AndroidManifest.xml`에 `<uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" tools:ignore="ScopedStorage" />`와 Android 10 이하 폴백용 `READ_EXTERNAL_STORAGE`(`maxSdkVersion="29"`)를 추가했다. `platform/AllFilesAccess.kt`의 `isGranted(context)`는 API 30+에서 `Environment.isExternalStorageManager()`, API 29 이하는 `READ_EXTERNAL_STORAGE` 런타임 권한으로 확인하고, `openSettings(activity)`는 `Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION`(`package:${packageName}` URI)으로 앱 전용 설정을 열고 실패하면 `Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION`으로 폴백한다.
+2. **권한 설정 5번째 행** — `GuardianOnboarding`의 `OnboardingPermission.ALL_FILES_ACCESS`(`all_files`, `MANAGE_EXTERNAL_STORAGE`) 행을 추가하고 진행률을 `N / 5`로 바꿨다. 행 제목은 **모든 파일 액세스**, ⓘ 설명은 “저장공간 전체에서 임시·오래된·중복 파일과 설치 파일을 찾습니다. 삭제는 고른 항목만 확인 후 진행합니다.” + “Android 11 이상의 보호 영역(Android/data, Android/obb)과 시스템·숨김 중요 파일은 건드리지 않습니다.”다. Android 11+에서는 허용 여부만 보고(`settingsOnlyState`), Android 10 이하는 `READ_EXTERNAL_STORAGE` 런타임 권한으로 판정한다.
+3. **클리너 탭 UI** — 상단 메인 버튼 **「전체 폴더 정리 후보 찾기」**(`btnCleanerFullScan`), 아래 보조 아웃라인 버튼 「폴더 골라 정리 후보 찾기」(`btnCleanerPick`), 진행 중에만 보이는 **「중단」**(`btnCleanerCancel`). 권한이 없으면 안내 대화상자(“전체 폴더를 한 번에 검사하려면 '모든 파일 액세스' 권한이 필요합니다. 삭제는 직접 고른 항목만 진행합니다.”) → **「권한 설정 열기」** 또는 **「폴더 하나씩 고르기」**. 설정에서 허용하고 `onResume()`으로 돌아오면 `pendingFullCleanerScan`이 바로 전체 폴더 검사를 시작한다.
+4. **전체 스캔 엔진** — 순수 Kotlin `engine/FullFolderScanner.kt`가 `Environment.getExternalStorageDirectory()`(`/storage/emulated/0`) 아래를 읽기 전용으로 훑는다. `Android/data` · `Android/obb` · `.thumbnails` · `.android_secure` · 숨김 폴더·숨김 파일(.nomedia 등) · 심볼릭 링크 · 읽지 못한 폴더는 건너뛰고, 최대 깊이 12 · 최대 파일 수 40,000 안전 상한과 진행 콜백(250개마다) · 취소 플래그를 지원한다. 기존 `JunkScanner`(임시·오래된 다운로드·대용량·오래된·빈·설치)와 `DuplicateFinder`(크기 1차 + SHA-256 2차)를 그대로 재사용한다.
+5. **결과 · 삭제 흐름** — 기존 결과 목록·체크박스·전체 선택·확인 대화상자·`FileManagerBackend.planDelete/executeDeletePlan`을 그대로 연결했다. 전체 폴더 검사 결과는 `File.delete()`로 직접 지우고, `FullFolderScanner.isProtectedPath()`로 루트 밖 · 시스템 경로 · Android/data · Android/obb · 숨김 경로를 다시 막는다. 직접 삭제가 실패한 건수는 `executeDeletePlan` 문장(“N개를 삭제했습니다. M개는 삭제하지 못했습니다.”)으로 정직하게 표시한다.
+6. **유지** — 대표님 확인 대기인 `'치료'→'보호'` 3곳(`dash_heal_note` · `heal_scanning` · `HEAL_FINISHING`)은 이번에도 그대로 두었다.
+7. **버전 · 테스트** — `versionCode 13` / `versionName 6.6.0`(`app_version` 6.6.0), `docs/index.html` `V6.6` · `6.6.0 (versionCode 13)` · `?v=66`. JVM 단위 테스트 296개 통과(신규 `FullFolderScannerTest` 8개 — 분류 · 중복 · 제외 경로 · 보호 경로 · 안전 상한 · 취소/깊이 · 진행 · SHA-256, `V66ContentTest` 12개 — 버전 · 매니페스트 · 권한 유틸 · 클리너 UI · 5번째 행 · 삭제 안전 · 문서). 서명 키(`debug.keystore`, SHA-256 `d9eb63cd…2466`) · 패키지명 · 앱 이름은 그대로라 V6.5 위에 덮어 설치된다.
+8. **실기기 확인 필요** — 클리너 탭 메인/보조 버튼 배치, 권한 미허용 안내 대화상자 → 「권한 설정 열기」 → 브린가드 ‘모든 파일 액세스’ 허용 후 복귀 자동 시작, 진행 파일 수와 「중단」, 전체 폴더 결과 목록 · 선택 삭제 · 실패 건수 표시, Android/data · Android/obb · 숨김 폴더 제외, 권한 설정 5번째 행과 N/5 갱신, Android 10 이하 저장소 읽기 폴백(기기 없음). 이 환경엔 기기가 없어 단위 테스트 · 리소스 · APK 정적으로만 확인했다.
+
+> **Google Play 심사용 메모**: `MANAGE_EXTERNAL_STORAGE`(모든 파일 액세스)는 정식 스토어 등록 시 Play Console 권한 선언서(All files access permission declaration) 제출이 필요합니다.
 
 ## V6.5에서 바뀐 점 (권한 흐름 · 온보딩 전면 개편)
 

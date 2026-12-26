@@ -116,18 +116,19 @@ class GuardianOnboardingTest {
 
     // ---- 문구 · 행 구성 ----
 
-    @Test fun rows_coverFourPermissionsInOrder_withOneLineDescriptions() {
+    @Test fun rows_coverFivePermissionsInOrder_withOneLineDescriptions() {
         val rows = GuardianOnboarding.rows
         assertEquals(
             listOf(
                 OnboardingPermission.POST_NOTIFICATIONS,
                 OnboardingPermission.READ_SMS,
                 OnboardingPermission.NOTIFICATION_LISTENER,
-                OnboardingPermission.USAGE_ACCESS
+                OnboardingPermission.USAGE_ACCESS,
+                OnboardingPermission.ALL_FILES_ACCESS
             ),
             rows.map { it.permission }
         )
-        assertEquals(listOf("알림", "문자 읽기", "알림 접근", "사용 정보 접근"), rows.map { it.title })
+        assertEquals(listOf("알림", "문자 읽기", "알림 접근", "사용 정보 접근", "모든 파일 액세스"), rows.map { it.title })
         for (p in OnboardingPermission.entries) {
             val perm = p.androidPermission ?: continue
             assertTrue("매니페스트에 선언된 권한이어야 합니다: $perm", manifest.contains(perm.removePrefix("android.permission.")))
@@ -144,6 +145,29 @@ class GuardianOnboardingTest {
         assertEquals("문자를 보내지는 않으며, 최근 문자에서 링크만 확인합니다.", GuardianOnboarding.SMS_NO_SEND)
         assertTrue("알림 접근 행은 문자 알림 자동 확인을 설명합니다", GuardianOnboarding.row(OnboardingPermission.NOTIFICATION_LISTENER).desc.contains("문자 알림"))
         assertTrue("사용 정보 접근 행은 미사용 어플을 설명합니다", GuardianOnboarding.row(OnboardingPermission.USAGE_ACCESS).desc.contains("90일"))
+        // V6.6: 5번째 행 '모든 파일 액세스' — ⓘ 설명은 대표님이 정한 문구와 안전 안내를 담습니다.
+        val allFiles = GuardianOnboarding.row(OnboardingPermission.ALL_FILES_ACCESS)
+        assertEquals("모든 파일 액세스", allFiles.title)
+        assertEquals(GuardianOnboarding.ALL_FILES_TITLE, allFiles.title)
+        assertEquals(
+            "저장공간 전체에서 임시·오래된·중복 파일과 설치 파일을 찾습니다. 삭제는 고른 항목만 확인 후 진행합니다.",
+            GuardianOnboarding.ALL_FILES_DETAIL
+        )
+        assertTrue("ⓘ 설명은 정해진 문구로 시작해야 합니다", allFiles.detail.startsWith(GuardianOnboarding.ALL_FILES_DETAIL))
+        assertTrue("보호 영역·숨김 파일 안내가 있어야 합니다", allFiles.detail.contains("Android/data"))
+        assertTrue("Android/obb 안내", allFiles.detail.contains("Android/obb"))
+        assertTrue("숨김 중요 파일 안내", allFiles.detail.contains("숨김"))
+        assertTrue("보호 영역 안내는 입니다/습니다 체", GuardianOnboarding.ALL_FILES_SAFETY_NOTE.endsWith("습니다."))
+        // '모든 파일 액세스'는 Android 11+ 설정 전용 권한(런타임 대화상자 없음)입니다.
+        assertFalse(OnboardingPermission.ALL_FILES_ACCESS.runtime)
+        assertEquals(
+            PermState.REQUESTABLE,
+            GuardianOnboarding.stateFor(OnboardingPermission.ALL_FILES_ACCESS, granted = false, asked = false, showRationale = false, settingsOpened = false)
+        )
+        assertEquals(
+            PermState.GRANTED,
+            GuardianOnboarding.stateFor(OnboardingPermission.ALL_FILES_ACCESS, granted = true, asked = false, showRationale = false, settingsOpened = true)
+        )
     }
 
     @Test fun headerFooterAndTitles_matchNewCopy() {
