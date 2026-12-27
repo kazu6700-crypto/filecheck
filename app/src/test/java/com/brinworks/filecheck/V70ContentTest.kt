@@ -64,20 +64,9 @@ class V70ContentTest {
 
     // ---------- 버전 · 배포 ----------
 
+    // V8.0에서 버전 검사는 V80ContentTest로 이동했다. 여기서는 V7.0의 역사적 기록이 남아 있는지만 본다.
     @Test
-    fun versionIs70_andDocsUpdated() {
-        assertEquals("7.0.0", stringValue("app_version"))
-        assertTrue(gradle.contains("versionCode = 17"))
-        assertTrue(gradle.contains("versionName = \"7.0.0\""))
-        assertFalse("6.9.0이 남으면 안 됩니다", gradle.contains("\"6.9.0\""))
-        assertTrue("설치 페이지 V7.0", html.contains("V7.0"))
-        assertTrue("설치 페이지 버전 표기", html.contains("7.0.0 (versionCode 17)"))
-        assertTrue("푸터 버전", html.contains("v7.0.0 (versionCode 17)"))
-        assertTrue("캐시버스트 ?v=70 배너", html.contains("bringuard_banner.jpg?v=70"))
-        assertTrue("캐시버스트 ?v=70 키리니", html.contains("kirin_badge.png?v=70"))
-        assertTrue("캐시버스트 ?v=70 베이비", html.contains("kirin_baby.png?v=70"))
-        assertTrue("캐시버스트 ?v=70 청년기", html.contains("kirin_youth.png?v=70"))
-        assertFalse("옛 ?v=69 캐시버스트가 남으면 안 됩니다", html.contains("?v=69"))
+    fun historicalReleaseNotesRemain() {
         assertTrue("설치 페이지 V7.0 변경 카드", html.contains("V7.0에서 바뀐 점"))
         assertTrue("설치 페이지 V6.9 변경 카드 유지", html.contains("V6.9에서 바뀐 점"))
         assertTrue("설치 페이지 V6.8 변경 카드 유지", html.contains("V6.8에서 바뀐 점"))
@@ -86,7 +75,6 @@ class V70ContentTest {
         assertTrue("설치 페이지 피싱 목록 수 유지", html.contains("17,594개"))
         assertFalse("테스트 개수 자리표시자가 남으면 안 됩니다", html.contains("TESTCOUNT"))
         assertFalse("README 테스트 개수 자리표시자가 남으면 안 됩니다", readme.contains("TESTCOUNT"))
-        assertTrue("README 버전", readme.contains("V7.0 (versionCode 17, versionName 7.0.0)"))
         assertTrue("README V7.0 절", readme.contains("## V7.0에서 바뀐 점"))
         assertTrue("README V6.9 절 유지", readme.contains("## V6.9에서 바뀐 점"))
         assertTrue("README 링크 평판 절 유지", readme.contains("## 링크 평판"))

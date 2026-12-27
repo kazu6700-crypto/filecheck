@@ -18,7 +18,13 @@ data class ExtractedLink(
     fun display(): String = if (path.isEmpty()) host else "$host$path"
 }
 
-enum class LinkVerdictType { LISTED, WHITELISTED, AI_CAUTION, UNKNOWN, REPUTATION_CAUTION }
+enum class LinkVerdictType {
+    LISTED, WHITELISTED, AI_CAUTION, UNKNOWN, REPUTATION_CAUTION,
+    /** V8.0: 기기 안의 URL 모델이 계산한 '주의(AI 보조 판정 · 오프라인 추정)'. 확정된 위협이 아니다. */
+    ON_DEVICE_CAUTION,
+    /** V8.0: 도메인 대신 IP 주소로 연결되는 링크 규칙('주의 · IP 주소 연결'). 확정된 위협이 아니다. */
+    IP_CAUTION
+}
 
 /** V6.9 링크 평판 조회 결과(도메인 등록 나이 · Safe Browsing · URLhaus). 목록 일치가 아닌 '주의' 근거. */
 data class ReputationCaution(
@@ -41,7 +47,9 @@ data class LinkVerdict(
     val reference: String = ""
 ) {
     val isThreat: Boolean get() = type == LinkVerdictType.LISTED
-    val isCaution: Boolean get() = type == LinkVerdictType.AI_CAUTION || type == LinkVerdictType.REPUTATION_CAUTION
+    val isCaution: Boolean
+        get() = type == LinkVerdictType.AI_CAUTION || type == LinkVerdictType.REPUTATION_CAUTION ||
+            type == LinkVerdictType.ON_DEVICE_CAUTION || type == LinkVerdictType.IP_CAUTION
     val shouldWarn: Boolean get() = isThreat || isCaution
 
     /** 화면·알림의 근거 한 줄(LinkSanitizer 참고 근거 포함). 판정 자체는 type·reason 그대로다. */
@@ -188,6 +196,16 @@ object LinkGuard {
     fun normalizeHost(host: String): String =
         host.trim().trimEnd('.').substringAfterLast('@').substringBefore(':').lowercase()
 
+    /** V8.0: IPv4 주소 형식의 호스트인지(점으로 나눈 네 자리, 각각 0~255). */
+    fun isIpv4Host(host: String): Boolean {
+        val h = normalizeHost(host)
+        val parts = h.split('.')
+        if (parts.size != 4) return false
+        return parts.all { p ->
+            p.isNotEmpty() && p.length <= 3 && p.all { it.isDigit() } && (p.toIntOrNull() ?: 256) in 0..255
+        }
+    }
+
     fun isWhitelisted(host: String): Boolean {
         val h = normalizeHost(host)
         if (h.isEmpty()) return false
@@ -278,28 +296,35 @@ object LinkGuard {
         // 호스트의 각 라벨이 비거나 하이픈으로 시작/끝나지 않는지 간단 확인
         val labels = host.split('.')
         if (labels.any { it.isEmpty() || it.startsWith("-") || it.endsWith("-") }) return null
-        if (labels.last().length < 2) return null
-        if (!labels.last().any { it.isLetter() }) return null
+        // V8.0: IP 호스트(예: 203.0.113.10)도 링크로 채택한다. 예전에는 마지막 라벨에 글자가 없어 통째로 누락됐다.
+        val ipHost = isIpv4Host(host)
+        if (!ipHost) {
+            if (labels.last().length < 2) return null
+            if (!labels.last().any { it.isLetter() }) return null
+        }
         val normalizedUrl = "$scheme://$host$path"
         return ExtractedLink(raw = s, url = normalizedUrl, host = host, path = path, isShortener = isShortener(host))
     }
 
     /**
-     * 2단 판정.
+     * 2단 판정 + V8.0 온디바이스 AI 보조 판정.
      * ① 화이트리스트 → 정상 도메인(경고·AI 대상 아님)
-     * ② 피싱 도메인 목록 일치 → 확인된 위협(목록 일치)
+     * ② 피싱 도메인 목록 일치 → 확인된 위협(목록 일치). **이 판정은 어떤 모델 점수로도 낮추지 않는다.**
      * ③ V6.9 링크 평판 조회(도메인 등록 나이 · Safe Browsing · URLhaus) 단서가 있으면 주의(링크 평판)
-     * ④ AI 추정이 있으면 주의(AI 추정)
-     * ⑤ 아무 결론 없으면 확인 안 됨
+     * ④ V8.0 IP 호스트(도메인 대신 숫자 주소) → 규칙으로 주의(IP 주소 연결)
+     * ⑤ V8.0 온디바이스 URL 모델이 기본 임계값 이상이면 주의(AI 보조 판정 · 오프라인 추정) + 근거 Top 3
+     * ⑥ 온라인 AI 추정이 있으면 주의(AI 추정)
+     * ⑦ 아무 결론 없으면 확인 안 됨
      *
-     * LinkSanitizer 휴리스틱(단축URL·IP 직접호출·유사도메인·APK 경로)은 [LinkVerdict.reference]에
+     * LinkSanitizer 휴리스틱(단축URL·유사도메인·APK 경로)은 [LinkVerdict.reference]에
      * 참고 근거로만 붙이며, 단축URL만으로 AI_CAUTION이나 위협으로 올리지 않는다.
      */
     fun evaluate(
         link: ExtractedLink,
         phishing: PhishingSet?,
         aiCaution: String?,
-        reputation: ReputationCaution? = null
+        reputation: ReputationCaution? = null,
+        onDevice: OnDeviceUrlModel.Result? = null
     ): LinkVerdict {
         val base = when {
             isWhitelisted(link.host) ->
@@ -308,12 +333,30 @@ object LinkGuard {
                 LinkVerdict(LinkVerdictType.LISTED, "알려진 피싱 도메인 목록에 있습니다.", "도메인 목록 일치")
             reputation != null && reputation.reason.isNotBlank() ->
                 LinkVerdict(LinkVerdictType.REPUTATION_CAUTION, reputation.reason.trim(), reputation.basis)
+            isIpv4Host(link.host) ->
+                LinkVerdict(
+                    LinkVerdictType.IP_CAUTION,
+                    "도메인 대신 IP 주소로 연결되는 링크입니다. 확인된 위협은 아니지만 주의가 필요합니다.",
+                    "규칙(IP 주소 연결)"
+                )
+            onDevice != null && onDevice.flagged ->
+                LinkVerdict(
+                    LinkVerdictType.ON_DEVICE_CAUTION,
+                    "AI 보조 판정(오프라인) 추정: ${onDeviceReasonLine(onDevice)}",
+                    "AI 보조 판정(오프라인)"
+                )
             !aiCaution.isNullOrBlank() ->
                 LinkVerdict(LinkVerdictType.AI_CAUTION, "AI 추정: ${aiCaution.trim()}", "AI 추정")
             else ->
                 LinkVerdict(LinkVerdictType.UNKNOWN, "알려진 목록에서 찾지 못했습니다. 확인 안 됨.", "확인 안 됨")
         }
         return base.copy(reference = sanitizerReference(link))
+    }
+
+    /** 온디바이스 모델의 양(+) 기여 근거 Top 3를 사용자 친화적 한국어 문장으로 잇는다. */
+    fun onDeviceReasonLine(result: OnDeviceUrlModel.Result): String {
+        val reasons = result.topReasons.map { it.text.trim() }.filter { it.isNotEmpty() }
+        return if (reasons.isEmpty()) "도메인 문자열에서 주의 단서가 나왔습니다." else reasons.take(3).joinToString(" · ")
     }
 
     /**

@@ -1,6 +1,6 @@
 # 브린가드 (BRINGUARD) — 모바일 시큐리티
 
-브린웍스(BRINWORKS) 안드로이드 앱. 패키지명 `com.brinworks.filecheck` · **V7.0 (versionCode 17, versionName 7.0.0)**. 옛 이름 `백신온 (VACCINE ON)`.
+브린웍스(BRINWORKS) 안드로이드 앱. 패키지명 `com.brinworks.filecheck` · **V8.0 (versionCode 18, versionName 8.0.0)**. 옛 이름 `백신온 (VACCINE ON)`.
 
 **광고 없는 모바일 백신.** 광고가 없고, 남의 앱을 멋대로 지우지 않으며, 왜 의심되는지 근거를 보여 준다.
 
@@ -19,6 +19,19 @@ V4의 클리너·파일 탭은 사용자가 고른 항목·파일만 확인 대�
 - 이 앱은 일반 백신 제품이 아니다. "안전", "감염", "치료" 같은 보장성·공포성 문구를 쓰지 않는다. "알려진 악성코드 해시 N건 대조 · 미탐 가능 있음"을 함께 표시한다.
 - 모든 문구는 `~입니다 / ~습니다` 체.
 - VPN은 넣지 않는다(서버 비용 0원 원칙).
+
+## V8.0에서 바뀐 점 (온디바이스 AI 보조 판정 · IP 호스트 링크 수정 · 자사 앱 오탐 수정)
+
+대표님 승인(2026-12-28): “브린가드 V8.0 온디바이스 AI 통합을 로컬 빌드·테스트까지 진행해 줘. 배포·슬랙은 끝나고 다시 승인받을게.” — 로컬 구현·단위 테스트·디버그 APK 빌드·로컬 커밋까지만 했다. `git push`·GitHub Pages 배포·슬랙 게시·브린폰 조작은 하지 않았다.
+
+1. **모델 자산 내장** — `app/src/main/assets/ai/model_url_v1.json`(20,311 B) · `model_apk_v1.json`(11,685 B), 합계 31,996 B(약 31.2 KB · 목표 500 KB의 6.4%). 실행 코드가 없는 JSON 상수·가중치만 들어 있다. 불러오기 `platform/OnDeviceModelRepository.kt`가 스키마(`brinworks.ondevice.url/1` · `brinworks.ondevice.apk/1`) · 특징 버전(`url_v3_host` · `apk_perm_groups_v1`) · 크기 상한(URL 100KB · APK 50KB) · 임계값 범위(0.5~0.999) · 배열 길이(≤500)를 검증하고, 실패하면 null을 돌려 기존 규칙만으로 계속 동작한다.
+2. **Kotlin 추론기 2개 이식** — `engine/OnDeviceUrlModel.kt`(특징 26개 · 로지스틱 회귀 · Top 3 근거 문장) · `engine/OnDeviceApkModel.kt`(권한 그룹 32특징). Python 학습 구현과 golden vector 일치를 `OnDeviceModelParityTest`가 검증한다 — URL 196건 · APK 46건, 최대 절대 오차 ≤ 0.0002(실측은 아래 테스트 절).
+3. **LinkGuard V8.0** — `LinkVerdictType.ON_DEVICE_CAUTION` · `IP_CAUTION` 추가. `LinkGuard.parseSingleUrl`이 IP 호스트(`http://203.0.113.10/login` 등)를 링크로 채택하도록 수정(예전에는 마지막 라벨에 글자가 없어 통째로 누락). `LinkGuard.evaluate` 순서: ① 화이트리스트 → ② 피싱 목록 일치(LISTED — 확인된 위협, 모델 점수로 절대 낮추지 않음) → ③ 링크 평판(설정된 것만) → ④ IP 호스트 규칙(주의 · IP 주소 연결) → ⑤ 온디바이스 URL 모델 기본 임계값 이상(주의 · AI 보조 판정(오프라인) 추정 + 근거 Top 3) → ⑥ 온라인 AI 추정(무료 키가 있을 때만) → ⑦ 확인 안 됨. `SafeExemption`은 새 주의 두 종류도 ‘이 주소는 안전해요’ 예외 대상으로 두고, LISTED는 예외 불가 그대로다.
+4. **AppJudge V8.0** — `AppJudge.aiCaution`이 **자사 서명(TrustedSigners · 출근온·브린가드)·신뢰 게시자(삼성·Google·카카오·네이버 등)·신뢰 게시자 앱이 설치·TrustGuard 신뢰·해시 일치·시스템 앱을 먼저 면제**하도록 수정. 이후 `OnDeviceApkModel`이 기본 임계값 이상이면 `aiCaution`(출처 `AI 보조 판정(오프라인)`)과 근거 Top 3를 ‘주의’ 보조 신호로 붙인다. ‘이 앱은 안전해요(다시 안 띄우기)’ 예외는 이 기기의 표시 억제에만 쓰고 자동 업로드하지 않는다(예외된 앱은 판정 문구가 `참고 · 사용자가 안전하다고 확인한 앱`, 근거 줄은 `사용자 확인으로 예외됨`으로 바뀐다). 실시간 감시·주기 검사·문자 감시 경로도 같은 모델을 쓴다.
+5. **정직한 표기** — 화면·문자열·인트로에 `AI 보조 판정(오프라인)`·`추정`·`확인된 위협이 아님`을 적는다. 과장·보장 문구는 쓰지 않는다. 문자 링크 경고 대화상자에는 `link_ondevice_scope`("AI 보조 판정(오프라인)은 기기 안에서 도메인 문자열만으로 계산한 추정입니다…")를 붙인다.
+6. **버전 · 테스트** — `versionCode 18` / `versionName 8.0.0`(`app_version` 8.0.0), `docs/index.html` `V8.0` · `8.0.0 (versionCode 18)` · `?v=80`. 서명 키(`debug.keystore`, SHA-256 `d9eb63cd…2466`) · 패키지명 · 앱 이름은 그대로라 V7.0 위에 덮어 설치된다. ‘치료’→‘보호’ 문구 3곳은 대표님 확인 대기라 이번에도 그대로 두었다.
+7. **실기기 확인 필요(V8.0)** — 비행기 모드에서 첫 화면·어플 검사·문자 감시 동작 · 새 도메인 링크 `kb-secure-login.sbs/login` → ‘주의 · AI 보조 판정(오프라인) 추정’ + 근거 Top 3 · `http://203.0.113.10/login` → ‘주의 · IP 주소 연결’ · 피싱 목록 링크는 그대로 ‘목록 일치’ · 출근온·브린가드·삼성·카카오 앱에 AI 보조 판정 주의 없음 · 주의 카드 예외 버튼 → ‘참고 · 사용자가 안전하다고 확인한 앱’ / ‘사용자 확인으로 예외됨’. 이 환경엔 기기가 없어 JVM 단위 테스트·APK 정적으로만 확인했다.
+8. **아직 안 한 것(승인 후)** — `git push` · GitHub Pages 사이트/APK 갱신 · 슬랙 `#브린가드개발` 보고. 설계서의 주간 재학습 GitHub Actions 잡·Pages 미러(`docs/ai/`) 갱신·사용자 설정 토글(엄격 모드)은 이번 범위 밖으로 남겼다.
 
 ## V7.0에서 바뀐 점 (광고 없는 모바일 백신 · 안전 예외 · 가족 알림 제거)
 
@@ -238,7 +251,7 @@ V4의 클리너·파일 탭은 사용자가 고른 항목·파일만 확인 대�
 ## 판정 3단
 
 1. **확인된 위협** — 알려진 악성코드 목록의 SHA-256 해시와 일치(어플 APK 해시, APK 파일 해시).
-2. **주의** — 접근성 서비스가 켜진 어플(특히 접근성 + 문자·통화 권한 조합), 서명 정보 없는 APK, AI 추정(어플 메타데이터), 피싱 도메인 목록 일치 링크 · 링크 평판 조회(새 도메인·Safe Browsing·URLhaus) 단서가 있는 링크 · AI 추정 링크. **단정이 아니다.**
+2. **주의** — 접근성 서비스가 켜진 어플(특히 접근성 + 문자·통화 권한 조합), 서명 정보 없는 APK, AI 보조 판정(오프라인 — 어플 권한·링크 도메인), 온라인 AI 추정(어플 메타데이터), 피싱 도메인 목록 일치 링크 · 링크 평판 조회(새 도메인·Safe Browsing·URLhaus) 단서가 있는 링크 · IP 주소로 연결되는 링크 · AI 추정 링크. **단정이 아니다.**
 3. **확인 안 됨** — 그 밖의 항목.
 
 LinkSanitizer 휴리스틱(단축 URL·IP 직접 호출·유사 도메인·APK 경로)과 TrustGuard 교차 확인은 **참고 근거**로만 표시하며 판정 단계를 올리지 않는다.
@@ -253,8 +266,17 @@ LinkSanitizer 휴리스틱(단축 URL·IP 직접 호출·유사 도메인·APK �
 | 피싱 도메인 | `brinworks.phishing/1` | `phishing.json` | [OpenPhish free feed](https://openphish.com/feed.txt) — 239 · URLhaus 악성 도메인([malware-filter 미러](https://gitlab.com/malware-filter/urlhaus-filter), CC0) — 3,055 · [Phishing Domains Blocklist](https://gitlab.com/malware-filter/phishing-filter)(OpenPhish·PhishTank·IPThreat, CC BY-SA 4.0) — 14,413 → 합본 **17,594개** (494KB) | 앱 내장 스냅샷 + 앱이 하루 한 번 GitHub Pages 미러 갱신(실패 시 OpenPhish 직접), `tools/update_phishing.py` |
 
 - abuse.ch MalwareBazaar/ThreatFox/URLhaus 공식 API·내보내기는 2026-10-21부터 무료 Auth-Key가 필요해(401) 쓰지 않는다. ClamAV 서명 DB는 배포 CDN이 freshclam/cvdupdate 클라이언트만 허용해(스크립트 다운로드 403) 쓰지 않는다. VirusTotal API는 사용하지 않는다.
-- 피싱 목록은 호스트 단위로만 저장한다(경로·쿼리·문자 내용 저장 없음). IP 주소 항목과 공동 호스팅 최상위 도메인(`pages.dev` 등) 단독 항목은 오탐 방지를 위해 버린다.
+- 피싱 목록은 호스트 단위로만 저장한다(경로·쿼리·문자 내용 저장 없음). 공동 호스팅 최상위 도메인(`pages.dev` 등) 단독 항목은 오탐 방지를 위해 버린다. V8.0부터는 올바른 IPv4 주소 호스트도 목록에 넣는다(이전에는 앱이 IP 링크를 다루지 못해 버렸다).
 - 라이선스: 합본 피싱 목록에는 CC BY-SA 4.0 필터(malware-filter phishing-filter)가 들어 있어 JSON의 `sources`·`license`에 출처를 적는다. `phishing.army`(개인 사용 한정)는 넣지 않았다.
+
+## 온디바이스 AI 보조 판정 (V8.0 · 오프라인)
+
+- 기기 안에 내장한 경량 로지스틱 회귀 모델 2개(`assets/ai/model_url_v1.json` 20,311 B · `model_apk_v1.json` 11,685 B)를 순수 Kotlin으로 추론한다. 네트워크·서버·요금 없음(유지비 0원).
+- **URL 모델** — `LinkGuard`가 정제한 `host`·`path`만 입력(쿼리·문자 본문·발신번호 없음). 화이트리스트·피싱 목록 일치 링크에는 부르지 않는다. 기본 임계값 0.875032(검증 오탐률 0.5% 기준).
+- **APK 권한 모델** — `AppRecord.requestedPermissions` 목록만 입력(패키지명·파일 내용 없음). 기본 임계값 0.946687. 시스템 앱·자사 서명·신뢰 게시자·신뢰 설치자·해시 일치·TrustGuard 신뢰 앱은 면제.
+- 결과는 항상 **주의(AI 보조 판정 · 오프라인 추정)**이며 ‘확인된 위협’이 아니다. 근거 Top 3는 가중치×특징 기여도가 양(+)인 항목을 한국어 문장으로 보여 준다.
+- 한계(정직한 고지): 내부 미등록 테스트 54,739건 AUC 0.808 · 기본 임계값 정밀도 96.2% / 재탐지율 27.6% / 오탐률 0.60%. 한국 실생활 정상 도메인 124건 오탐 0건. 한국 스미싱 외부 테스트 재탐지율 11.0%(단축 링크·앱 딥링크는 호스트 문자열 모델로 못 잡음). 유병률이 0.1%면 정밀도 약 4.4%로 떨어질 수 있다. APK 모델은 NATICUSdroid(2010~2019년 앱) 한계로 현대 권한(접근성·미디어 프로젝션·설치 요청 등)이 학습되지 않았다.
+- 재현: `work/bringuard/ai_engine_v1_design.md` §3~§5, 학습 스크립트 `work/bringuard/ai_lab/`.
 
 ## AI 추정 (선택)
 
@@ -324,7 +346,8 @@ LinkSanitizer 휴리스틱(단축 URL·IP 직접 호출·유사 도메인·APK �
 
 - Kotlin, AGP 8.5.2, Gradle 8.9, compileSdk/targetSdk 34, minSdk 26, JDK 17.
 - debug 서명은 저장소의 `debug.keystore`(공개용 Android debug key)를 사용한다.
-- JVM 단위 테스트 **336개**: V7.0 V70ContentTest (버전·docs, 가족 알림 제거, SafeExemption 순수 로직, 결과 카드 예외 표시·해제, 경고 대화상자·차단 기록·실시간·주기 검사 적용, 설정 목록, 포지셔닝 문구, `치료` 문구 유지) · V6.9 V69ContentTest(해시 목록 확대 · 피싱 목록 합본 · 링크 평판 규칙 RDAP·Safe Browsing·URLhaus · 판정 우선순위 · 배선 · 개인정보) · V6.8 V68ContentTest(인트로 2단계 · 권한 5행 이유 · 피싱 차단 · 차단 기록 · 가족 알림 제거 · `치료` 문구 유지) · 그 밖의 V6.7 이하 테스트.
+- JVM 단위 테스트 **354개**(V8.0: 기존 336개 + `OnDeviceModelParityTest` 7개 · `V80ContentTest` 11개): **OnDeviceModelParityTest**(URL parity vector 196건 · APK 46건 score ≤ 0.0002, 모델 자산 크기·스키마·검증 거부, 예시 판정) · **V80ContentTest**(버전·docs, 정직한 표기, 모델 자산·로더, IP 호스트 링크 추출·규칙 주의, ON_DEVICE_CAUTION 순서·근거 Top 3·LISTED 불변, AppJudge 온디바이스 주의·자사 서명·신뢰 게시자·신뢰 설치자·해시 일치·시스템 앱 면제, 예외 시 표시 억제, 배선 검사) · V7.0 V70ContentTest(가족 알림 제거, SafeExemption 순수 로직, 결과 카드 예외 표시·해제, 경고 대화상자·차단 기록·실시간·주기 검사 적용, 설정 목록, 포지셔닝 문구, `치료` 문구 유지) · V6.9 V69ContentTest(해시 목록 확대 · 피싱 목록 합본 · 링크 평판 규칙 RDAP·Safe Browsing·URLhaus · 판정 우선순위 · 배선 · 개인정보) · V6.8 V68ContentTest(인트로 2단계 · 권한 5행 이유 · 피싱 차단 · 차단 기록 · 가족 알림 제거 · `치료` 문구 유지) · 그 밖의 V6.7 이하 테스트.
+- V8.0 parity 최대 절대 오차 실측: URL 196건 **0.00004985** · APK 46건 **0.00004802**(허용 0.0002 이내, `expected_score`는 소수 4자리 반올림 값). flagged 일치 URL 25건 · APK 5건.
 
 ## 매일 자동 갱신 (GitHub Actions 템플릿)
 

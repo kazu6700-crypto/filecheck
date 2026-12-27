@@ -41,6 +41,12 @@ class PeriodicScanWorker(
         fun runPeriodicScan(context: Context): Pair<Int, Int> {
             val ctx = context.applicationContext
             val now = System.currentTimeMillis()
+            // V8.0 온디바이스 APK 권한 모델(오프라인). 실패하면 null → 기존 규칙만으로 판정한다.
+            val apkModel = try {
+                OnDeviceModelRepository(ctx).apkModel()
+            } catch (_: Exception) {
+                null
+            }
             val sigSet = try {
                 SignatureRepository(ctx).load()?.set
             } catch (_: Exception) {
@@ -70,7 +76,7 @@ class PeriodicScanWorker(
                     )
                 }
             }
-            val findings = enriched.filter { !it.isSystem }.map { AppJudge.judge(it, now) }
+            val findings = enriched.filter { !it.isSystem }.map { AppJudge.judge(it, now, apkModel) }
             val threats = findings.count { it.confirmedThreat }
             // V7.0: '이 앱은 안전해요' 예외 목록에 있는 앱의 '주의'는 건수와 목록에서 뺀다. 확인된 위협은 그대로다.
             val exemptPackages = try {

@@ -85,6 +85,8 @@ object PhishingBlockText {
         LinkVerdictType.LISTED.name -> "알려진 피싱 도메인 목록 일치"
         LinkVerdictType.REPUTATION_CAUTION.name -> "링크 평판 주의"
         LinkVerdictType.AI_CAUTION.name -> "AI 추정 주의"
+        LinkVerdictType.ON_DEVICE_CAUTION.name -> "AI 보조 판정(오프라인) 주의"
+        LinkVerdictType.IP_CAUTION.name -> "IP 주소 연결 주의"
         else -> "위험 링크"
     }
 

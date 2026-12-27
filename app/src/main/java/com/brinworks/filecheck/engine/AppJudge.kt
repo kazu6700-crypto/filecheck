@@ -42,6 +42,10 @@ data class AppFinding(
     val hasSignature: Boolean = false,
     /** AI 추정 주의 한 줄 이유. null이면 AI 주의 없음. */
     val aiCaution: String? = null,
+    /** AI 주의 출처: 온디바이스 모델이면 [AppJudge.BASIS_ON_DEVICE], 온라인 AI는 빈 문자열. */
+    val aiCautionBasis: String = "",
+    /** 온디바이스 APK 모델이 뽑은 근거 문장(최대 3개). */
+    val aiCautionReasons: List<String> = emptyList(),
     val lastUpdateTime: Long = 0L,
     val installPathLabel: String = "",
     val installPathKind: String = "",
@@ -92,11 +96,17 @@ data class AppReport(
  * - 확인된 위협은 알려진 악성코드 목록의 해시와 일치하는 경우뿐이다.
  * - 권한 보유·오버레이·화면 캡처·스토어 밖 설치·민감 권한 조합은 "근거(참고)"로만 보여 준다.
  * - "주의"는 접근성 서비스가 켜져 있는 경우(특히 문자·통화 권한 조합)만이다.
+ * - V8.0: 온디바이스 APK 권한 모델(`OnDeviceApkModel`)이 기본 임계값 이상이면 '주의(AI 보조 판정 · 오프라인 추정)'를
+ *   보조 신호로 보태고 근거 Top 3를 보여 준다(오탐 방지: 시스템 앱·자사 서명·신뢰 게시자·해시 일치·신뢰 설치자 앱 면제).
  * - 삼성·구글·카카오·네이버 등 신뢰 게시자와 브린웍스 자사 서명 앱은 주의에서 제외한다.
  */
 object AppJudge {
     const val RECENT_DAYS = 30L
     private const val DAY_MS = 24L * 60 * 60 * 1000
+
+    /** V8.0 온디바이스 AI 보조 판정의 출처 표기. */
+    const val BASIS_ON_DEVICE = "AI 보조 판정(오프라인)"
+    const val KIND_AI_ON_DEVICE = "AI_ON_DEVICE"
 
     const val KIND_ACCESSIBILITY_ENABLED = "ACCESSIBILITY_ENABLED"
     const val KIND_ACCESSIBILITY_DECLARED = "ACCESSIBILITY_DECLARED"
@@ -192,7 +202,7 @@ object AppJudge {
     private fun installPathFor(r: AppRecord): InstallPath =
         r.installSource?.let { InstallSourceResolver.resolve(it) } ?: InstallSourceResolver.resolveLegacy(r.installer)
 
-    fun judge(r: AppRecord, nowMillis: Long): AppFinding {
+    fun judge(r: AppRecord, nowMillis: Long, apkModel: OnDeviceApkModel? = null): AppFinding {
         val source = sourceLabel(r.installer)
         val path = installPathFor(r)
         val ownBrand = TrustedSigners.ownBrandName(r.signerSha256)
@@ -282,6 +292,30 @@ object AppJudge {
         val exemptFromCaution = ownBrand != null || pkgPublisher != null
         val flagged = r.accessibilityEnabled && !exemptFromCaution
 
+        // V8.0 온디바이스 APK 권한 모델 — '주의' 보조 신호. 오탐 방지 면제를 먼저 적용한다:
+        //  ① 시스템 앱(위에서 이미 반환) ② 자사 서명(TrustedSigners) ③ 신뢰 게시자(패키지) ④ 신뢰 게시자 앱이 설치
+        //  ⑤ 해시 일치(확인된 위협 — 약화 금지) ⑥ TrustGuard 신뢰(패키지+서명 일치)
+        val trustedGuard = TrustGuardBridge.evaluate(r.packageName, r.signerSha256).verdict == TrustVerdict.TRUSTED
+        // 스토어(com.android.vending 등)는 com.android.* 접두어라 installerPublisherValid가 'Android'로 잡히므로,
+        // 신뢰 설치자 면제는 스토어가 아닌 신뢰 게시자 앱이 설치한 경우에만 적용한다.
+        val trustedInstaller = if (fromKnownStore) null else installerPublisherValid
+        val aiExempt = ownBrand != null || pkgPublisher != null || trustedInstaller != null || r.hashMatch || trustedGuard
+        var aiCaution: String? = null
+        var aiCautionBasis = ""
+        var aiCautionReasons: List<String> = emptyList()
+        if (apkModel != null && !aiExempt) {
+            val modelResult = try {
+                apkModel.score(r.requestedPermissions)
+            } catch (_: Exception) {
+                null
+            }
+            if (modelResult != null && modelResult.flagged) {
+                aiCautionReasons = modelResult.topReasons.map { it.text.trim() }.filter { it.isNotEmpty() }.take(3)
+                aiCaution = if (aiCautionReasons.isEmpty()) "권한 조합에서 주의 단서가 나왔습니다." else aiCautionReasons.joinToString(" · ")
+                aiCautionBasis = BASIS_ON_DEVICE
+            }
+        }
+
         val reason = when {
             flagged && strongCombo -> "접근성 서비스가 켜져 있고 문자·통화 권한을 함께 갖고 있어 보이스피싱에 악용될 수 있는 조합입니다."
             flagged -> "접근성 서비스가 켜져 있어 화면 내용을 읽고 조작할 수 있습니다."
@@ -301,12 +335,15 @@ object AppJudge {
             confirmedThreat = r.hashMatch,
             trustedPublisher = pkgPublisher ?: installerPublisherValid,
             trustedBrand = ownBrand,
-            strongCombo = strongCombo
+            strongCombo = strongCombo,
+            aiCaution = aiCaution,
+            aiCautionBasis = aiCautionBasis,
+            aiCautionReasons = aiCautionReasons
         )
     }
 
-    fun assess(records: List<AppRecord>, nowMillis: Long): AppReport {
-        val all = records.map { judge(it, nowMillis) }
+    fun assess(records: List<AppRecord>, nowMillis: Long, apkModel: OnDeviceApkModel? = null): AppReport {
+        val all = records.map { judge(it, nowMillis, apkModel) }
         val third = all.filter { !it.isSystem }
         val sorted = third.sortedWith(
             compareBy<AppFinding> { !it.flagged }
@@ -349,6 +386,11 @@ object AppJudge {
                 f.evidence.isNotEmpty() || f.trustedBrand != null ||
                     f.installPathKind == InstallSourceResolver.KIND_UNAVAILABLE
                 )
+            // V7.0/V8.0: 예외는 주의(접근성 사용 중 · AI 보조 판정 · 온라인 AI 추정)에만 준다. 확인된 위협은 예외 대상이 아니다.
+            val exemptionKey = if (caution) SafeExemption.appKey(f.packageName) else null
+            val exempted = exemptionKey != null && exemptPackages.contains(exemptionKey)
+            val onDevice = f.aiCautionBasis == BASIS_ON_DEVICE
+            val aiLabel = if (onDevice) "AI 보조 판정(오프라인, 추정)" else "AI 추정"
             val lines = ArrayList<ResultLine>()
             lines.add(ResultLine("패키지", f.packageName))
             lines.add(ResultLine("설치 시각", if (f.firstInstallTime > 0) formatDateTime(f.firstInstallTime) else "알 수 없음"))
@@ -362,16 +404,31 @@ object AppJudge {
                     "판정",
                     when {
                         threat -> "확인된 위협 — 알려진 악성코드 목록의 해시와 일치합니다."
+                        exempted -> "참고 — 사용자가 안전하다고 확인한 앱(다시 안 띄우기)."
                         f.flagged -> "주의 — ${f.reasonSentence}"
-                        f.aiCaution != null -> "주의(AI 추정) — ${f.aiCaution}"
+                        f.aiCaution != null -> "주의 — $aiLabel: ${f.aiCaution}"
                         f.trustedBrand != null -> "브린웍스 자사 서명 확인(${f.trustedBrand}) — 주의 대상에서 제외합니다."
                         f.trustedPublisher != null -> "신뢰 게시자(${f.trustedPublisher}) — 주의 대상에서 제외합니다."
                         else -> "확인된 주의 신호 없음"
                     }
                 )
             )
-            if (f.reasonSentence.isNotBlank() && !threat) lines.add(ResultLine("근거", f.reasonSentence))
-            f.aiCaution?.let { if (it.isNotBlank()) lines.add(ResultLine("AI 추정", it)) }
+            if (f.reasonSentence.isNotBlank() && !threat && !exempted) lines.add(ResultLine("근거", f.reasonSentence))
+            if (f.aiCaution != null && f.aiCaution.isNotBlank()) {
+                if (exempted) {
+                    lines.add(ResultLine(aiLabel, "사용자 확인으로 예외됨(다시 안 띄우기)"))
+                } else if (f.aiCautionReasons.isNotEmpty()) {
+                    lines.add(
+                        ResultLine(
+                            "$aiLabel · 근거 Top ${f.aiCautionReasons.size}",
+                            f.aiCautionReasons.mapIndexed { i, t -> "${i + 1}. $t" }.joinToString("\n    ")
+                        )
+                    )
+                    lines.add(ResultLine("안내", "기기 안에서 권한 목록만으로 계산한 추정이며 확정된 위협이 아닙니다."))
+                } else {
+                    lines.add(ResultLine(aiLabel, f.aiCaution))
+                }
+            }
             lines.add(ResultLine("서명 정보", if (f.hasSignature) "있음" else "없음"))
             if (f.evidence.isNotEmpty()) {
                 lines.add(ResultLine("근거 목록", f.evidence.joinToString("\n    ") { "· ${it.text}" }))
@@ -392,16 +449,14 @@ object AppJudge {
             }
             val verdictShort = when {
                 threat -> "확인된 위협 · 알려진 악성코드 목록의 해시와 일치합니다."
-                f.aiCaution != null && f.flagged -> "주의 · ${f.reasonSentence} · AI 추정: ${f.aiCaution}"
+                exempted -> "참고 · 사용자가 안전하다고 확인한 앱"
+                f.aiCaution != null && f.flagged -> "주의 · ${f.reasonSentence} · $aiLabel: ${f.aiCaution}"
                 f.flagged -> "주의 · ${f.reasonSentence}"
-                f.aiCaution != null -> "주의 · AI 추정: ${f.aiCaution}"
+                f.aiCaution != null -> "주의 · $aiLabel: ${f.aiCaution}"
                 f.trustedBrand != null -> "참고 · 브린웍스 자사 서명 확인(${f.trustedBrand})"
                 f.evidence.isNotEmpty() -> "참고 · ${f.evidence.first().text}"
                 else -> "확인된 주의 신호 없음"
             }
-            // V7.0: 예외는 주의(접근성 사용 중 · AI 추정)에만 준다. 확인된 위협(해시 일치)은 예외 대상이 아니다.
-            val exemptionKey = if (caution) SafeExemption.appKey(f.packageName) else null
-            val exempted = exemptionKey != null && exemptPackages.contains(exemptionKey)
             ResultItem(
                 id = "app:" + f.packageName,
                 kind = StepKind.APP,

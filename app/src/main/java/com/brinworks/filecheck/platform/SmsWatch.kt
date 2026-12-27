@@ -116,7 +116,9 @@ object SmsWatch {
                 when (it.verdict.type) {
                     LinkVerdictType.LISTED -> 0
                     LinkVerdictType.REPUTATION_CAUTION -> 1
-                    else -> 2
+                    LinkVerdictType.ON_DEVICE_CAUTION -> 2
+                    LinkVerdictType.IP_CAUTION -> 3
+                    else -> 4
                 }
             }
             .firstOrNull() ?: return null

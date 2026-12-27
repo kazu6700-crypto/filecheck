@@ -1,0 +1,1182 @@
+{
+ "model": "model_url_v1.json",
+ "note": "Kotlin 이식 후 score가 expected_score와 ±0.0002 이내인지 테스트",
+ "vectors": [
+  {
+   "host": "g48-prod.com",
+   "path": "/",
+   "expected_score": 0.5076,
+   "expected_flag": false
+  },
+  {
+   "host": "ictopen.nl",
+   "path": "/masterclasses",
+   "expected_score": 0.0861,
+   "expected_flag": false
+  },
+  {
+   "host": "webproxy.idsru-hd.edge1.ezviz7.com",
+   "path": "/",
+   "expected_score": 0.2605,
+   "expected_flag": false
+  },
+  {
+   "host": "gov.puyredakn.qpon",
+   "path": "/uk",
+   "expected_score": 0.9572,
+   "expected_flag": true
+  },
+  {
+   "host": "tailcast.com",
+   "path": "/",
+   "expected_score": 0.1702,
+   "expected_flag": false
+  },
+  {
+   "host": "soccerfactsuk.co.uk",
+   "path": "/",
+   "expected_score": 0.1406,
+   "expected_flag": false
+  },
+  {
+   "host": "signaturespacesnj.com",
+   "path": "/cash/login.jsp.htm",
+   "expected_score": 0.3172,
+   "expected_flag": false
+  },
+  {
+   "host": "chessdom.ru",
+   "path": "/%d0%a4%d0%b8%d0%bd%d0%b0%d0%bb-%d0%9a%d1%83%d0%b1%d0%ba%d0%b0-%d0%a0%d0%be%d1%81%d1%81%d0%b8%d0%b8-%d0%9c%d1%83%d0%b6%d1%87%d0%b8%d0%bd%d1%8b-%d0%be%d0%bd%d0%bb%d0%b0%d0%b9%d0%bd/",
+   "expected_score": 0.5177,
+   "expected_flag": false
+  },
+  {
+   "host": "laserdoctor.ru",
+   "path": "/",
+   "expected_score": 0.5411,
+   "expected_flag": false
+  },
+  {
+   "host": "maksymilian.bieleckimarek.pl",
+   "path": "/insurance/email@example.com",
+   "expected_score": 0.6489,
+   "expected_flag": false
+  },
+  {
+   "host": "as400experts.com",
+   "path": "/",
+   "expected_score": 0.5257,
+   "expected_flag": false
+  },
+  {
+   "host": "wgme.com",
+   "path": "/",
+   "expected_score": 0.1316,
+   "expected_flag": false
+  },
+  {
+   "host": "ourlifeourterms.top",
+   "path": "/new/service/newpage/index2.php",
+   "expected_score": 0.9697,
+   "expected_flag": true
+  },
+  {
+   "host": "bucket-0i0vgg5s0umq.s3.eu-west-3.amazonaws.com",
+   "path": "/",
+   "expected_score": 0.2672,
+   "expected_flag": false
+  },
+  {
+   "host": "douyinstatic.com",
+   "path": "/",
+   "expected_score": 0.2431,
+   "expected_flag": false
+  },
+  {
+   "host": "poznejpribram.cz",
+   "path": "/297-blog",
+   "expected_score": 0.1746,
+   "expected_flag": false
+  },
+  {
+   "host": "www.saicmotor.com",
+   "path": "/",
+   "expected_score": 0.1868,
+   "expected_flag": false
+  },
+  {
+   "host": "sonar-ixc1-1.xx.fbcdn.net",
+   "path": "/",
+   "expected_score": 0.2513,
+   "expected_flag": false
+  },
+  {
+   "host": "silvon.com",
+   "path": "/",
+   "expected_score": 0.1541,
+   "expected_flag": false
+  },
+  {
+   "host": "merchandise.opera-api.com",
+   "path": "/",
+   "expected_score": 0.5966,
+   "expected_flag": false
+  },
+  {
+   "host": "www.thekneepainguru.com",
+   "path": "/",
+   "expected_score": 0.268,
+   "expected_flag": false
+  },
+  {
+   "host": "razoo.com",
+   "path": "/story/Playworks-Education",
+   "expected_score": 0.1393,
+   "expected_flag": false
+  },
+  {
+   "host": "data2020rennova.com",
+   "path": "/managemant.pro/fatturazione-staff/b809b84497daa0a/fatturazione/",
+   "expected_score": 0.6318,
+   "expected_flag": false
+  },
+  {
+   "host": "brucefinlaysails.com.au",
+   "path": "/",
+   "expected_score": 0.3718,
+   "expected_flag": false
+  },
+  {
+   "host": "lbugbooks.com",
+   "path": "/collections/early-reader-alphabet-books/products/my-first-book-about-animal-alphabet-amazing-animal-books",
+   "expected_score": 0.2037,
+   "expected_flag": false
+  },
+  {
+   "host": "allrecipes.com",
+   "path": "/video/40/how-to-clarify-butter/detail.aspx",
+   "expected_score": 0.2294,
+   "expected_flag": false
+  },
+  {
+   "host": "www.if.ybngb.com",
+   "path": "/",
+   "expected_score": 0.1566,
+   "expected_flag": false
+  },
+  {
+   "host": "bluegrasspundit.com",
+   "path": "/2010/10/",
+   "expected_score": 0.3201,
+   "expected_flag": false
+  },
+  {
+   "host": "www.geoffreydorne.com",
+   "path": "/",
+   "expected_score": 0.2377,
+   "expected_flag": false
+  },
+  {
+   "host": "underarmour.com",
+   "path": "/",
+   "expected_score": 0.2101,
+   "expected_flag": false
+  },
+  {
+   "host": "laptopindia.in",
+   "path": "/singOn/UserAll/a4629a/Sign-In/index.php",
+   "expected_score": 0.7808,
+   "expected_flag": false
+  },
+  {
+   "host": "malvernengineerings.com",
+   "path": "/quqi/index.php",
+   "expected_score": 0.3586,
+   "expected_flag": false
+  },
+  {
+   "host": "muppet.wikia.com",
+   "path": "/wiki/Rat_(film)",
+   "expected_score": 0.2611,
+   "expected_flag": false
+  },
+  {
+   "host": "grc.nasa.gov",
+   "path": "/www/rt/2003/2000/2100.html",
+   "expected_score": 0.0039,
+   "expected_flag": false
+  },
+  {
+   "host": "adobecloudshare.com",
+   "path": "/",
+   "expected_score": 0.2861,
+   "expected_flag": false
+  },
+  {
+   "host": "afristay.com",
+   "path": "/",
+   "expected_score": 0.1764,
+   "expected_flag": false
+  },
+  {
+   "host": "muitabrisa.com.br",
+   "path": "/a-maldicao-do-espelho-trailer/",
+   "expected_score": 0.6711,
+   "expected_flag": false
+  },
+  {
+   "host": "www.ajga.org",
+   "path": "/",
+   "expected_score": 0.0489,
+   "expected_flag": false
+  },
+  {
+   "host": "libreriaberlin.com",
+   "path": "/libro/trazado_829",
+   "expected_score": 0.2407,
+   "expected_flag": false
+  },
+  {
+   "host": "intertile.com",
+   "path": "/",
+   "expected_score": 0.1799,
+   "expected_flag": false
+  },
+  {
+   "host": "jampp.com",
+   "path": "/",
+   "expected_score": 0.1521,
+   "expected_flag": false
+  },
+  {
+   "host": "realhelpsout.com",
+   "path": "/wp-admin/includes/mailbox",
+   "expected_score": 0.2431,
+   "expected_flag": false
+  },
+  {
+   "host": "us4b-excel-collab-split.ocs.trafficmanager.net",
+   "path": "/",
+   "expected_score": 0.2705,
+   "expected_flag": false
+  },
+  {
+   "host": "filmsforaction.org",
+   "path": "/",
+   "expected_score": 0.1368,
+   "expected_flag": false
+  },
+  {
+   "host": "codegnan-destination.pages.dev",
+   "path": "/",
+   "expected_score": 0.9949,
+   "expected_flag": true
+  },
+  {
+   "host": "sassyquilter.com",
+   "path": "/",
+   "expected_score": 0.253,
+   "expected_flag": false
+  },
+  {
+   "host": "ilmdesign.com",
+   "path": "/t6ei3ydp",
+   "expected_score": 0.1996,
+   "expected_flag": false
+  },
+  {
+   "host": "gramene.in",
+   "path": "/ouil/contractMelissa",
+   "expected_score": 0.7182,
+   "expected_flag": false
+  },
+  {
+   "host": "www.online.vox2you.com.br",
+   "path": "/linkin/portal.php",
+   "expected_score": 0.8239,
+   "expected_flag": false
+  },
+  {
+   "host": "personas-serviciosonasegur01bnper2020.xyz",
+   "path": "/",
+   "expected_score": 0.994,
+   "expected_flag": true
+  },
+  {
+   "host": "nao.gov.uk",
+   "path": "/intosai/edp/index_to_intoit.htm",
+   "expected_score": 0.1855,
+   "expected_flag": false
+  },
+  {
+   "host": "citizensgvx488.web.app",
+   "path": "/",
+   "expected_score": 0.9996,
+   "expected_flag": true
+  },
+  {
+   "host": "agnivesh-ayurved.com",
+   "path": "/caculinkomass/a",
+   "expected_score": 0.4463,
+   "expected_flag": false
+  },
+  {
+   "host": "onjava.com",
+   "path": "/pub/a/onjava/2002/10/23/corba.html",
+   "expected_score": 0.1467,
+   "expected_flag": false
+  },
+  {
+   "host": "232.orogdq1.xyz",
+   "path": "/",
+   "expected_score": 0.8594,
+   "expected_flag": false
+  },
+  {
+   "host": "1046296236066394.w.kunluncan.com",
+   "path": "/",
+   "expected_score": 0.7828,
+   "expected_flag": false
+  },
+  {
+   "host": "itunes.mail.tinsmr.cn",
+   "path": "/mim/3jny05ox6d4k7ti10447f8w7m52725c55l55622u6939u995m0.html",
+   "expected_score": 0.6083,
+   "expected_flag": false
+  },
+  {
+   "host": "tvguide.com",
+   "path": "/celebrities/steve-kanaly/175448",
+   "expected_score": 0.1756,
+   "expected_flag": false
+  },
+  {
+   "host": "www.sna-adl.cf",
+   "path": "/",
+   "expected_score": 0.9666,
+   "expected_flag": true
+  },
+  {
+   "host": "www.signbet.com",
+   "path": "/",
+   "expected_score": 0.1712,
+   "expected_flag": false
+  },
+  {
+   "host": "alert-flndmy.com",
+   "path": "/fmicode/code.php",
+   "expected_score": 0.4097,
+   "expected_flag": false
+  },
+  {
+   "host": "torsagroup.com",
+   "path": "/listado-proyectos/palacete-del-viento/img_6669/",
+   "expected_score": 0.2014,
+   "expected_flag": false
+  },
+  {
+   "host": "ozfinder.com.au",
+   "path": "/best-adult-shops-wagga-wagga",
+   "expected_score": 0.2414,
+   "expected_flag": false
+  },
+  {
+   "host": "gonorway.no",
+   "path": "/norway/sidevisning.php",
+   "expected_score": 0.0999,
+   "expected_flag": false
+  },
+  {
+   "host": "saxn.sina.com.cn",
+   "path": "/",
+   "expected_score": 0.7732,
+   "expected_flag": false
+  },
+  {
+   "host": "uvkshopping.in",
+   "path": "/aftership/tests/AfterShip/docsign/index.php",
+   "expected_score": 0.825,
+   "expected_flag": false
+  },
+  {
+   "host": "de.pinterest.com",
+   "path": "/",
+   "expected_score": 0.206,
+   "expected_flag": false
+  },
+  {
+   "host": "feelingopposed.com",
+   "path": "/spamaa/deposit/lnterac/directing/desjardins/questions.php",
+   "expected_score": 0.2788,
+   "expected_flag": false
+  },
+  {
+   "host": "chocolatescacep.com",
+   "path": "/aaeu/mausupti",
+   "expected_score": 0.2622,
+   "expected_flag": false
+  },
+  {
+   "host": "signumhotels.com",
+   "path": "/et/stmepanialcu",
+   "expected_score": 0.239,
+   "expected_flag": false
+  },
+  {
+   "host": "llewellynjournal.com",
+   "path": "/",
+   "expected_score": 0.3007,
+   "expected_flag": false
+  },
+  {
+   "host": "app-bb.online",
+   "path": "/MeusProdutos/Prefetch.php",
+   "expected_score": 0.8112,
+   "expected_flag": false
+  },
+  {
+   "host": "satyananda.net",
+   "path": "/",
+   "expected_score": 0.1699,
+   "expected_flag": false
+  },
+  {
+   "host": "poormanspinballpodcast.libsyn.com",
+   "path": "/episode-53-top-5-and-other-craziness-with-steve-johnson",
+   "expected_score": 0.5724,
+   "expected_flag": false
+  },
+  {
+   "host": "scontent.fdac207-1.fna.fbcdn.net",
+   "path": "/",
+   "expected_score": 0.3356,
+   "expected_flag": false
+  },
+  {
+   "host": "aibservicecard-update.com",
+   "path": "/",
+   "expected_score": 0.8906,
+   "expected_flag": true
+  },
+  {
+   "host": "fschemmann.de",
+   "path": "/",
+   "expected_score": 0.1865,
+   "expected_flag": false
+  },
+  {
+   "host": "toshi-ya.com",
+   "path": "/lucky-idiomatic-word-20190214/nature-3042751_1920-2/",
+   "expected_score": 0.2977,
+   "expected_flag": false
+  },
+  {
+   "host": "www.zevyjoy.com",
+   "path": "/",
+   "expected_score": 0.1507,
+   "expected_flag": false
+  },
+  {
+   "host": "tesvtmng2dev-videomeeting.eq-stage.ezviz7.com",
+   "path": "/",
+   "expected_score": 0.3632,
+   "expected_flag": false
+  },
+  {
+   "host": "adviceondo.duckdns.org",
+   "path": "/",
+   "expected_score": 0.2231,
+   "expected_flag": false
+  },
+  {
+   "host": "saarland-fernsehen.com",
+   "path": "/2017/07/17/primstal-versuchter-einbruchsdiebstahl-in-hundeschule/",
+   "expected_score": 0.5007,
+   "expected_flag": false
+  },
+  {
+   "host": "ipbabylon.com",
+   "path": "/udb/latmosestai",
+   "expected_score": 0.1916,
+   "expected_flag": false
+  },
+  {
+   "host": "anytech365.com",
+   "path": "/",
+   "expected_score": 0.4724,
+   "expected_flag": false
+  },
+  {
+   "host": "dutchmandarts.com",
+   "path": "/",
+   "expected_score": 0.265,
+   "expected_flag": false
+  },
+  {
+   "host": "idreamof.com",
+   "path": "/items_lost.html",
+   "expected_score": 0.1828,
+   "expected_flag": false
+  },
+  {
+   "host": "tasks.sfinch.com",
+   "path": "/",
+   "expected_score": 0.253,
+   "expected_flag": false
+  },
+  {
+   "host": "elavution-login-ck-856213879846734125851.tk",
+   "path": "/",
+   "expected_score": 0.9997,
+   "expected_flag": true
+  },
+  {
+   "host": "florida.arrests.org",
+   "path": "/Arrests/Krista_Wilk_4085778/",
+   "expected_score": 0.1931,
+   "expected_flag": false
+  },
+  {
+   "host": "dailymed.nlm.nih.gov",
+   "path": "/",
+   "expected_score": 0.0057,
+   "expected_flag": false
+  },
+  {
+   "host": "professo.mx",
+   "path": "/fpdf/makefont/jpppf56fdfsd2fsd.jpg/",
+   "expected_score": 0.6492,
+   "expected_flag": false
+  },
+  {
+   "host": "toyosekizai.com",
+   "path": "/remodel",
+   "expected_score": 0.2089,
+   "expected_flag": false
+  },
+  {
+   "host": "8zripxd.yanzisjz.cn",
+   "path": "/burl",
+   "expected_score": 0.7403,
+   "expected_flag": false
+  },
+  {
+   "host": "video-am-a.xhmediacdn.com",
+   "path": "/",
+   "expected_score": 0.2447,
+   "expected_flag": false
+  },
+  {
+   "host": "seicuire005bchasse.gq",
+   "path": "/custom/sup/charterlogin/login.php",
+   "expected_score": 0.9924,
+   "expected_flag": true
+  },
+  {
+   "host": "runtothefinish.com",
+   "path": "/best-podcasts-for-running/",
+   "expected_score": 0.2581,
+   "expected_flag": false
+  },
+  {
+   "host": "my.many.chat",
+   "path": "/",
+   "expected_score": 0.1125,
+   "expected_flag": false
+  },
+  {
+   "host": "activdoctors.fr",
+   "path": "/wp-content/plugins/support/support/078d38e309e655e11960648bfb28f874/",
+   "expected_score": 0.2317,
+   "expected_flag": false
+  },
+  {
+   "host": "www.rugbyleagueplanet.com",
+   "path": "/",
+   "expected_score": 0.2955,
+   "expected_flag": false
+  },
+  {
+   "host": "emitel.hu",
+   "path": "/",
+   "expected_score": 0.2437,
+   "expected_flag": false
+  },
+  {
+   "host": "amazon.iuvrhp.com",
+   "path": "/",
+   "expected_score": 0.2948,
+   "expected_flag": false
+  },
+  {
+   "host": "ssp.seznam.cz",
+   "path": "/",
+   "expected_score": 0.1153,
+   "expected_flag": false
+  },
+  {
+   "host": "frog.wix.com",
+   "path": "/",
+   "expected_score": 0.1919,
+   "expected_flag": false
+  },
+  {
+   "host": "www.bafybeigl5cik2x7aoxnl7fiqbon3yjf225xg5ie2bzcedr2g2drpoz2r5e.ipfs.dweb.link",
+   "path": "/",
+   "expected_score": 0.9782,
+   "expected_flag": true
+  },
+  {
+   "host": "btselem.org",
+   "path": "/english/publications/index.asp",
+   "expected_score": 0.0752,
+   "expected_flag": false
+  },
+  {
+   "host": "www.alpenpaesse-wasserscheiden.at",
+   "path": "/",
+   "expected_score": 0.6494,
+   "expected_flag": false
+  },
+  {
+   "host": "0.0.0.0ssl.cryptonight.net",
+   "path": "/",
+   "expected_score": 0.1528,
+   "expected_flag": false
+  },
+  {
+   "host": "bhg.com",
+   "path": "/home/rice-recipes.html",
+   "expected_score": 0.1166,
+   "expected_flag": false
+  },
+  {
+   "host": "www.leezabraun.com",
+   "path": "/",
+   "expected_score": 0.1965,
+   "expected_flag": false
+  },
+  {
+   "host": "basslinespin.com",
+   "path": "/",
+   "expected_score": 0.2517,
+   "expected_flag": false
+  },
+  {
+   "host": "mtop.hk.zb.tengine.ingress.alibabacorp.com.gds.alibabadns.com",
+   "path": "/",
+   "expected_score": 0.1778,
+   "expected_flag": false
+  },
+  {
+   "host": "chicagogender.com",
+   "path": "/",
+   "expected_score": 0.2456,
+   "expected_flag": false
+  },
+  {
+   "host": "365online-secureaccount.com",
+   "path": "/",
+   "expected_score": 0.9678,
+   "expected_flag": true
+  },
+  {
+   "host": "tutorgig.com",
+   "path": "/ed/RKO_Radio_Pictures",
+   "expected_score": 0.1702,
+   "expected_flag": false
+  },
+  {
+   "host": "www.smjtb-japans-rocroft.icu",
+   "path": "/",
+   "expected_score": 0.9847,
+   "expected_flag": true
+  },
+  {
+   "host": "media.collegehumor.cvcdn.com",
+   "path": "/",
+   "expected_score": 0.3762,
+   "expected_flag": false
+  },
+  {
+   "host": "download.micsoft365.online",
+   "path": "/5eN1bjq8AAUYm2zgoY3K/ll_9354efa.js",
+   "expected_score": 0.9832,
+   "expected_flag": true
+  },
+  {
+   "host": "energiavita.ru",
+   "path": "/2020/10/09/c%D0%B1%D0%B5%D1%80%D0%BC%D0%BE%D0%B1%D0%B0%D0%B9%D0%BB-tele2-%D0%B8-huawei-%D0%BF%D1%80%D0%BE%D1%82%D0%B5%D1%81%D1%82%D0%B8%D1%80%D1%83%D1%8E%D1%82-%D1%82%D0%B5%D1%85%D0%BD%D0%BE%D0%BB%D0%BE%D0%B3/",
+   "expected_score": 0.5333,
+   "expected_flag": false
+  },
+  {
+   "host": "secure.bofa-solvingproblem.com",
+   "path": "/verification/CBBME0CAA6NN985A07C8/card.php",
+   "expected_score": 0.8628,
+   "expected_flag": false
+  },
+  {
+   "host": "avantship.com",
+   "path": "/my_code/templates/user/pages/",
+   "expected_score": 0.2079,
+   "expected_flag": false
+  },
+  {
+   "host": "blog.tour-puzzles.com",
+   "path": "/",
+   "expected_score": 0.5638,
+   "expected_flag": false
+  },
+  {
+   "host": "australiaonnet.com",
+   "path": "/cities/albury.html",
+   "expected_score": 0.2892,
+   "expected_flag": false
+  },
+  {
+   "host": "artistdirect.com",
+   "path": "/nad/music/artist/card/047475800.html",
+   "expected_score": 0.2307,
+   "expected_flag": false
+  },
+  {
+   "host": "bafybeia3zog5jsog6dtfi236ekssvywatgeg6logudrwbt2ll6boim3zqa.ipfs.dweb.link",
+   "path": "/kinmhaoo@!265",
+   "expected_score": 0.9818,
+   "expected_flag": true
+  },
+  {
+   "host": "account.microsoftt.opalsdka.com",
+   "path": "/en",
+   "expected_score": 0.7075,
+   "expected_flag": false
+  },
+  {
+   "host": "tiptonlawwv.com",
+   "path": "/blog/2020/05/understanding-loss-of-consortium-in-a-personal-injury-claim/",
+   "expected_score": 0.247,
+   "expected_flag": false
+  },
+  {
+   "host": "alastairputt.com",
+   "path": "/memberslettera/lumni/",
+   "expected_score": 0.2402,
+   "expected_flag": false
+  },
+  {
+   "host": "wpsfh.com",
+   "path": "/",
+   "expected_score": 0.1595,
+   "expected_flag": false
+  },
+  {
+   "host": "a90d18ab.voag.cn",
+   "path": "/amagc",
+   "expected_score": 0.7702,
+   "expected_flag": false
+  },
+  {
+   "host": "www.tradeuniquecars.com.au",
+   "path": "/",
+   "expected_score": 0.3444,
+   "expected_flag": false
+  },
+  {
+   "host": "atlasgeo.net",
+   "path": "/flags/anglais/html/enorthkorea.htm",
+   "expected_score": 0.1616,
+   "expected_flag": false
+  },
+  {
+   "host": "rfr0798655768.firebaseapp.com",
+   "path": "/",
+   "expected_score": 0.9992,
+   "expected_flag": true
+  },
+  {
+   "host": "intermatic0.cf",
+   "path": "/ebanking/seguridad/login.php",
+   "expected_score": 0.9739,
+   "expected_flag": true
+  },
+  {
+   "host": "people.famouswhy.com",
+   "path": "/betty_grable/",
+   "expected_score": 0.3083,
+   "expected_flag": false
+  },
+  {
+   "host": "fb-privacy-1000000032148751125342006.tk",
+   "path": "/incorrect_email.html",
+   "expected_score": 0.9998,
+   "expected_flag": true
+  },
+  {
+   "host": "i.mobileist1.checkout-apollo-treinamentotesvtmng2dev.ezviz7.com",
+   "path": "/",
+   "expected_score": 0.3374,
+   "expected_flag": false
+  },
+  {
+   "host": "cointechsolutions.live",
+   "path": "/wallets/index.html",
+   "expected_score": 0.8441,
+   "expected_flag": false
+  },
+  {
+   "host": "aspirationeg.com",
+   "path": "/advertising/Document-Shared691/doc/index.php",
+   "expected_score": 0.2338,
+   "expected_flag": false
+  },
+  {
+   "host": "dina-s.com",
+   "path": "/category/slot/",
+   "expected_score": 0.247,
+   "expected_flag": false
+  },
+  {
+   "host": "ns33290.citex.info",
+   "path": "/",
+   "expected_score": 0.8877,
+   "expected_flag": true
+  },
+  {
+   "host": "liveledger.created.app",
+   "path": "/",
+   "expected_score": 0.7977,
+   "expected_flag": false
+  },
+  {
+   "host": "5ghghjgth5g4t.blogspot.com",
+   "path": "/",
+   "expected_score": 0.4668,
+   "expected_flag": false
+  },
+  {
+   "host": "icy-bar-c375.microsoft-updatas.workers.dev",
+   "path": "/common.css",
+   "expected_score": 0.9928,
+   "expected_flag": true
+  },
+  {
+   "host": "satyadevapharma.com",
+   "path": "/dud/",
+   "expected_score": 0.2675,
+   "expected_flag": false
+  },
+  {
+   "host": "howmagnetswork.com",
+   "path": "/",
+   "expected_score": 0.2778,
+   "expected_flag": false
+  },
+  {
+   "host": "digitalpulsaserver.com",
+   "path": "/pembayaran-tagihan-online/",
+   "expected_score": 0.3224,
+   "expected_flag": false
+  },
+  {
+   "host": "smokingsides.com",
+   "path": "/asfs/m/n/next%20stop%20greenwich%20village%20(1976).html",
+   "expected_score": 0.2359,
+   "expected_flag": false
+  },
+  {
+   "host": "makemyhotlolii.com",
+   "path": "/A/1/naverfile/naver.html",
+   "expected_score": 0.2807,
+   "expected_flag": false
+  },
+  {
+   "host": "kitna-padega.com",
+   "path": "/store/flip24/index.html",
+   "expected_score": 0.3639,
+   "expected_flag": false
+  },
+  {
+   "host": "validar-iti-digital.pages.dev",
+   "path": "/",
+   "expected_score": 0.3017,
+   "expected_flag": false
+  },
+  {
+   "host": "cy11.swo4.pet",
+   "path": "/",
+   "expected_score": 0.5799,
+   "expected_flag": false
+  },
+  {
+   "host": "naver.me",
+   "path": "/50pgO86K",
+   "expected_score": 0.5095,
+   "expected_flag": false
+  },
+  {
+   "host": "ylc.as1d.uno",
+   "path": "/",
+   "expected_score": 0.6182,
+   "expected_flag": false
+  },
+  {
+   "host": "hanabank.me",
+   "path": "/RECRUIT2025",
+   "expected_score": 0.7429,
+   "expected_flag": false
+  },
+  {
+   "host": "ps.bz2s.shop",
+   "path": "/",
+   "expected_score": 0.9304,
+   "expected_flag": true
+  },
+  {
+   "host": "yogiyo.info",
+   "path": "/3T93ZKY",
+   "expected_score": 0.469,
+   "expected_flag": false
+  },
+  {
+   "host": "www.sktelecom5gx.com",
+   "path": "/poc/html/subscription/oculus2.html",
+   "expected_score": 0.3378,
+   "expected_flag": false
+  },
+  {
+   "host": "gov.gz7n.one",
+   "path": "/",
+   "expected_score": 0.7607,
+   "expected_flag": false
+  },
+  {
+   "host": "me2.do",
+   "path": "/xEqdwPWe",
+   "expected_score": 0.0304,
+   "expected_flag": false
+  },
+  {
+   "host": "bit.ly",
+   "path": "/krskt",
+   "expected_score": 0.1999,
+   "expected_flag": false
+  },
+  {
+   "host": "a43.hwarniso.site",
+   "path": "/",
+   "expected_score": 0.729,
+   "expected_flag": false
+  },
+  {
+   "host": "bit.ly",
+   "path": "/3V6TAkB",
+   "expected_score": 0.1999,
+   "expected_flag": false
+  },
+  {
+   "host": "ylp.c3pu.digital",
+   "path": "/",
+   "expected_score": 0.7842,
+   "expected_flag": false
+  },
+  {
+   "host": "gouk.kr",
+   "path": "/6NhrHw",
+   "expected_score": 0.0145,
+   "expected_flag": false
+  },
+  {
+   "host": "tuney.kr",
+   "path": "/kXHF0H",
+   "expected_score": 0.0164,
+   "expected_flag": false
+  },
+  {
+   "host": "cv.uplus.kr",
+   "path": "/41.html",
+   "expected_score": 0.0182,
+   "expected_flag": false
+  },
+  {
+   "host": "dvhlc.agdfv.com",
+   "path": "/",
+   "expected_score": 0.2849,
+   "expected_flag": false
+  },
+  {
+   "host": "bit.ly",
+   "path": "/40ARXh3",
+   "expected_score": 0.1999,
+   "expected_flag": false
+  },
+  {
+   "host": "a7.yhwanskrr.xyz",
+   "path": "/",
+   "expected_score": 0.8329,
+   "expected_flag": false
+  },
+  {
+   "host": "oku.korea.ac.kr",
+   "path": "/",
+   "expected_score": 0.004,
+   "expected_flag": false
+  },
+  {
+   "host": "n05.wsc7.pet",
+   "path": "/",
+   "expected_score": 0.5615,
+   "expected_flag": false
+  },
+  {
+   "host": "forms.gle",
+   "path": "/Cwoee7vm3vrnURTT9",
+   "expected_score": 0.1815,
+   "expected_flag": false
+  },
+  {
+   "host": "pf.kakao.com",
+   "path": "/_sxkVkG/chat",
+   "expected_score": 0.1329,
+   "expected_flag": false
+  },
+  {
+   "host": "di.do",
+   "path": "/YLbV",
+   "expected_score": 0.0109,
+   "expected_flag": false
+  },
+  {
+   "host": "me2.do",
+   "path": "/IFgSAf6W",
+   "expected_score": 0.0304,
+   "expected_flag": false
+  },
+  {
+   "host": "yogiyo.info",
+   "path": "/49Su9Iv",
+   "expected_score": 0.469,
+   "expected_flag": false
+  },
+  {
+   "host": "hkqbx.yxcgx.com",
+   "path": "/",
+   "expected_score": 0.271,
+   "expected_flag": false
+  },
+  {
+   "host": "bit.ly",
+   "path": "/3XAQmqB",
+   "expected_score": 0.1999,
+   "expected_flag": false
+  },
+  {
+   "host": "n11.wsc7.pet",
+   "path": "/",
+   "expected_score": 0.4975,
+   "expected_flag": false
+  },
+  {
+   "host": "rozqb.yxcgx.com",
+   "path": "/",
+   "expected_score": 0.271,
+   "expected_flag": false
+  },
+  {
+   "host": "gov.t8mf.buzz",
+   "path": "/",
+   "expected_score": 0.9719,
+   "expected_flag": true
+  },
+  {
+   "host": "bit.ly",
+   "path": "/2WY5GNn",
+   "expected_score": 0.1999,
+   "expected_flag": false
+  },
+  {
+   "host": "c014.rid1.pet",
+   "path": "/",
+   "expected_score": 0.6505,
+   "expected_flag": false
+  },
+  {
+   "host": "a26.hhwanss.online",
+   "path": "/",
+   "expected_score": 0.8299,
+   "expected_flag": false
+  },
+  {
+   "host": "oip.tu9e.one",
+   "path": "/",
+   "expected_score": 0.7512,
+   "expected_flag": false
+  },
+  {
+   "host": "2ur.jp",
+   "path": "/HrdP",
+   "expected_score": 0.0685,
+   "expected_flag": false
+  },
+  {
+   "host": "bit.ly",
+   "path": "/4ko9jpK",
+   "expected_score": 0.1999,
+   "expected_flag": false
+  },
+  {
+   "host": "abit.ly",
+   "path": "/17m0f0",
+   "expected_score": 0.1911,
+   "expected_flag": false
+  },
+  {
+   "host": "2ur.jp",
+   "path": "/",
+   "expected_score": 0.0685,
+   "expected_flag": false
+  },
+  {
+   "host": "www.cjmong.pro",
+   "path": "/",
+   "expected_score": 0.7904,
+   "expected_flag": false
+  },
+  {
+   "host": "kb-secure-login.sbs",
+   "path": "/login",
+   "expected_score": 0.9978,
+   "expected_flag": true
+  },
+  {
+   "host": "naver-login.xyz",
+   "path": "/auth",
+   "expected_score": 0.9696,
+   "expected_flag": true
+  },
+  {
+   "host": "shinhan-bank.top",
+   "path": "/verify",
+   "expected_score": 0.9947,
+   "expected_flag": true
+  },
+  {
+   "host": "www.kbcard.com",
+   "path": "/",
+   "expected_score": 0.3345,
+   "expected_flag": false
+  },
+  {
+   "host": "brinworks.pages.dev",
+   "path": "/",
+   "expected_score": 0.4303,
+   "expected_flag": false
+  },
+  {
+   "host": "sy09.x8jh.buzz",
+   "path": "/",
+   "expected_score": 0.9811,
+   "expected_flag": true
+  }
+ ]
+}

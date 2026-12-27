@@ -29,7 +29,7 @@ object GuardianIntro {
     const val SIG_COUNT_LOADING = "시그니처 목록을 불러오는 중입니다."
 
     const val FEATURE_AI_TITLE = "AI 추정 3단 판정"
-    const val FEATURE_AI_DESC = "기기 안에서 해시 대조와 규칙으로 먼저 판정하고, 확인된 위협 · 주의 · 확인 안 됨 세 단계로 나누어 보여 드립니다."
+    const val FEATURE_AI_DESC = "기기 안에서 해시 대조와 규칙으로 먼저 판정하고, 도메인·권한 문자열은 기기 안의 AI 보조 판정(오프라인)으로 한 번 더 살펴봅니다. 확인된 위협 · 주의 · 확인 안 됨 세 단계로 나누어 보여 드립니다."
 
     const val FEATURE_TOOLS_TITLE = "원클릭 파일 검사 · 문자 피싱 감시 · 클리너"
     const val FEATURE_TOOLS_DESC = "전체 검사 한 번, 문자로 온 링크 확인, 저장공간 정리까지 한 앱에서 다룹니다."
@@ -46,7 +46,7 @@ object GuardianIntro {
     const val POSITIONING_BODY = "광고가 없습니다. 남의 앱을 멋대로 지우지 않습니다. 왜 의심되는지 근거를 보여 드립니다."
     const val HOME_POSITIONING = "광고 없는 모바일 백신 · 자동 삭제 없음 · 근거를 보여 드립니다"
 
-    const val HONEST_NOTE = "해시 목록에 없는 어플은 ‘위험’으로 단정하지 않습니다. 확정은 알려진 악성코드 해시와 일치할 때만입니다. AI 추정은 무료 API 키를 직접 넣으셨을 때만 동작하며, 링크의 호스트·경로와 앱 메타데이터만 보냅니다."
+    const val HONEST_NOTE = "해시 목록에 없는 어플은 ‘위험’으로 단정하지 않습니다. 확정은 알려진 악성코드 해시와 일치할 때만입니다. AI 보조 판정(오프라인)은 기기 안에서 도메인·권한 문자열만으로 계산하는 참고용 추정이고, 온라인 AI 추정은 무료 API 키를 직접 넣으셨을 때만 동작하며 링크의 호스트·경로와 앱 메타데이터만 보냅니다."
 
     const val START = "시작하기"
     const val LOOK_AROUND = "나중에 둘러보기"

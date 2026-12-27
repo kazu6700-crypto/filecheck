@@ -125,6 +125,7 @@ import com.brinworks.filecheck.platform.KiriniPrefs
 import com.brinworks.filecheck.platform.LinkCheckService
 import com.brinworks.filecheck.platform.LinkReputationService
 import com.brinworks.filecheck.platform.Notifications
+import com.brinworks.filecheck.platform.OnDeviceModelRepository
 import com.brinworks.filecheck.platform.OnboardingPrefs
 import com.brinworks.filecheck.platform.PermissionStore
 import com.brinworks.filecheck.platform.PhishingBlockStore
@@ -1282,7 +1283,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showLinkVerdictDialog(host: String, path: String, type: String, basis: String, reason: String) {
-        if (type == LinkVerdictType.LISTED.name || type == LinkVerdictType.AI_CAUTION.name || type == LinkVerdictType.REPUTATION_CAUTION.name) {
+        if (type == LinkVerdictType.LISTED.name || type == LinkVerdictType.AI_CAUTION.name || type == LinkVerdictType.REPUTATION_CAUTION.name ||
+            type == LinkVerdictType.ON_DEVICE_CAUTION.name || type == LinkVerdictType.IP_CAUTION.name) {
             showSmsRiskWarningDialog(SmsWarning(host, path, type, basis, reason))
             return
         }
@@ -1313,14 +1315,17 @@ class MainActivity : AppCompatActivity() {
             LinkVerdictType.LISTED.name -> "알려진 피싱 도메인 목록과 일치합니다."
             LinkVerdictType.REPUTATION_CAUTION.name -> "링크 평판에서 위험 단서가 나왔습니다. ${w.reason}"
             LinkVerdictType.AI_CAUTION.name -> "AI 추정입니다. ${w.reason}"
+            LinkVerdictType.ON_DEVICE_CAUTION.name -> "AI 보조 판정(오프라인) 추정입니다. ${w.reason}"
+            LinkVerdictType.IP_CAUTION.name -> "IP 주소로 연결되는 링크입니다. ${w.reason}"
             else -> w.reason
         }
         val detail = buildString {
             append("판정: ").append(verdict).append("\n")
             append("근거: ").append(w.basis)
-            if (w.reason.isNotBlank() && w.type != LinkVerdictType.AI_CAUTION.name && w.type != LinkVerdictType.REPUTATION_CAUTION.name) append(" — ").append(w.reason)
+            if (w.reason.isNotBlank() && w.type != LinkVerdictType.AI_CAUTION.name && w.type != LinkVerdictType.REPUTATION_CAUTION.name && w.type != LinkVerdictType.ON_DEVICE_CAUTION.name) append(" — ").append(w.reason)
             if (w.type == LinkVerdictType.AI_CAUTION.name) append("\n").append(getString(R.string.link_ai_scope))
             if (w.type == LinkVerdictType.REPUTATION_CAUTION.name) append("\n").append(getString(R.string.link_reputation_scope))
+            if (w.type == LinkVerdictType.ON_DEVICE_CAUTION.name) append("\n").append(getString(R.string.link_ondevice_scope))
         }
         view.findViewById<TextView>(R.id.tvWarningDetail).text = detail
         val builder = AlertDialog.Builder(this)
@@ -2835,6 +2840,12 @@ class MainActivity : AppCompatActivity() {
             bytes = ""
         )
         val inventory = AppInventory(applicationContext)
+        // V8.0 온디바이스 APK 권한 모델(오프라인 · assets/ai/model_apk_v1.json). 로드에 실패하면 null → 기존 규칙만으로 판정한다.
+        val apkModel = try {
+            OnDeviceModelRepository(applicationContext).apkModel()
+        } catch (_: Exception) {
+            null
+        }
 
         // 1) PackageManager 메타데이터(설치 시각·설치 경로·권한·서명)
         val records = withContext(Dispatchers.IO) {
@@ -2898,11 +2909,13 @@ class MainActivity : AppCompatActivity() {
                     apkSizeBytes = dir?.let { runCatching { File(it).length() }.getOrNull() }
                 )
                 out.add(rec)
-                val j = AppJudge.judge(rec, now)
+                val j = AppJudge.judge(rec, now, apkModel)
                 if (match) {
                     pushFound(FoundCard("확인된 위협", j.label, "알려진 악성코드 목록의 해시와 일치합니다.", true))
                 } else if (j.flagged) {
                     pushFound(FoundCard("주의", j.label, j.reasonSentence, false))
+                } else if (j.aiCaution != null) {
+                    pushFound(FoundCard("주의(AI 보조 판정 · 오프라인)", j.label, "${AppJudge.BASIS_ON_DEVICE} 추정: ${j.aiCaution}", false))
                 }
             }
             out
@@ -2910,7 +2923,7 @@ class MainActivity : AppCompatActivity() {
         val incomplete = cancel.isCancelled
 
         // 3) 판정 + 권한 스냅샷 비교
-        val appReport: AppReport = withContext(Dispatchers.IO) { AppJudge.assess(enriched, now) }
+        val appReport: AppReport = withContext(Dispatchers.IO) { AppJudge.assess(enriched, now, apkModel) }
         val pair = withContext(Dispatchers.IO) {
             val prev = permissionStore?.load()
             if (permissionStore == null) {
@@ -2945,7 +2958,7 @@ class MainActivity : AppCompatActivity() {
                     finalFindings = finalFindings.map { a ->
                         val k = pkgToKey[a.packageName]
                         val reason = if (k != null) res.cautions[k] else null
-                        if (reason != null) a.copy(aiCaution = reason) else a
+                        if (reason != null) a.copy(aiCaution = reason, aiCautionBasis = "", aiCautionReasons = emptyList()) else a
                     }
                     for (a in finalFindings) {
                         if (a.aiCaution != null) pushFound(FoundCard("주의(AI 추정)", a.label, "AI 추정: ${a.aiCaution}", false))
@@ -3321,7 +3334,9 @@ class MainActivity : AppCompatActivity() {
                 when (it.verdict.type) {
                     LinkVerdictType.LISTED -> 0
                     LinkVerdictType.REPUTATION_CAUTION -> 1
-                    else -> 2
+                    LinkVerdictType.ON_DEVICE_CAUTION -> 2
+                    LinkVerdictType.IP_CAUTION -> 3
+                    else -> 4
                 }
             }
         val firstWarned = warnedList.firstOrNull()
@@ -3353,11 +3368,17 @@ class MainActivity : AppCompatActivity() {
                 pushFound(FoundCard("주의(링크 평판)", l.display(), v.reason, false))
             } else if (v.type == LinkVerdictType.AI_CAUTION) {
                 pushFound(FoundCard("주의(AI 추정)", l.display(), v.reason, false))
+            } else if (v.type == LinkVerdictType.ON_DEVICE_CAUTION) {
+                pushFound(FoundCard("주의(AI 보조 판정 · 오프라인)", l.display(), v.reason, false))
+            } else if (v.type == LinkVerdictType.IP_CAUTION) {
+                pushFound(FoundCard("주의(IP 주소 연결)", l.display(), v.reason, false))
             }
             val short = when (v.type) {
                 LinkVerdictType.LISTED -> "주의 · 알려진 피싱 도메인 목록에 있습니다."
                 LinkVerdictType.REPUTATION_CAUTION -> "주의 · ${v.reason}"
                 LinkVerdictType.AI_CAUTION -> "주의 · ${v.reason}"
+                LinkVerdictType.ON_DEVICE_CAUTION -> "주의 · ${v.reason}"
+                LinkVerdictType.IP_CAUTION -> "주의 · ${v.reason}"
                 LinkVerdictType.WHITELISTED -> "참고 · 정상 도메인 목록에 있는 주소입니다."
                 LinkVerdictType.UNKNOWN -> "참고 · 확인 안 됨 · 알려진 목록에서 찾지 못했습니다."
             }
@@ -3370,7 +3391,7 @@ class MainActivity : AppCompatActivity() {
             if (l.path.isNotEmpty()) lines.add(ResultLine("경로", l.path))
             lines.add(ResultLine("판정", "${v.basis} — ${v.reason}"))
             if (v.reference.isNotBlank()) lines.add(ResultLine("참고", v.reference))
-            lines.add(ResultLine("확인 방법", "① 알려진 피싱 도메인 목록 대조 ② 링크 평판 조회(도메인 등록 나이·Safe Browsing·URLhaus — 설정된 것만) ③ AI 추정(무료 API 키가 있을 때만)"))
+            lines.add(ResultLine("확인 방법", "① 알려진 피싱 도메인 목록 대조 ② 링크 평판 조회(도메인 등록 나이·Safe Browsing·URLhaus — 설정된 것만) ③ AI 보조 판정(오프라인 — 기기 안에서만 계산) ④ AI 추정(무료 API 키가 있을 때만)"))
             lines.add(ResultLine("주의", "쿼리스트링·발신번호·문자 본문은 확인에 쓰지 않았고 저장하지 않았습니다."))
             items.add(
                 ResultItem(

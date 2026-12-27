@@ -39,9 +39,11 @@ object SafeExemption {
     /** 결과 분류가 예외 대상인지. 확인된 위협(THREAT)과 일반·참고는 예외로 둘 수 없다. */
     fun isExemptible(category: ResultCategory): Boolean = category == ResultCategory.CAUTION
 
-    /** 링크 판정 중 예외로 둘 수 있는 것은 '주의'(AI 추정 · 링크 평판)뿐이다. 목록 일치(LISTED)는 확인된 위협이다. */
+    /** 링크 판정 중 예외로 둘 수 있는 것은 '주의'(AI 추정 · 링크 평판 · 온디바이스 AI 보조 판정 · IP 주소 규칙)뿐이다.
+     *  목록 일치(LISTED)는 확인된 위협이므로 예외로 둘 수 없다. 예외는 이 기기의 표시 억제에만 쓰고 외부로 보내지 않는다. */
     fun isExemptibleLinkType(type: LinkVerdictType): Boolean =
-        type == LinkVerdictType.AI_CAUTION || type == LinkVerdictType.REPUTATION_CAUTION
+        type == LinkVerdictType.AI_CAUTION || type == LinkVerdictType.REPUTATION_CAUTION ||
+            type == LinkVerdictType.ON_DEVICE_CAUTION || type == LinkVerdictType.IP_CAUTION
 
     fun find(entries: List<ExemptionEntry>, kind: ExemptionKind, raw: String): ExemptionEntry? {
         val k = keyOf(kind, raw)

@@ -66,12 +66,20 @@ def fetch(url: str, timeout: int = 30) -> str:
         return resp.read().decode("utf-8", errors="replace")
 
 
+def is_ipv4(h: str) -> bool:
+    parts = h.split(".")
+    if len(parts) != 4:
+        return False
+    return all(p.isdigit() and len(p) <= 3 and 0 <= int(p) <= 255 for p in parts)
+
+
 def clean_host(h: str):
     h = (h or "").strip().strip(".").lower()
     if not h or "." not in h or " " in h or "/" in h:
         return None
-    # 주소(IPv4 등)는 앱이 링크 호스트로 다루지 않으므로 버린다.
-    if not any(ch.isalpha() for ch in h):
+    # V8.0: 앱의 LinkGuard가 IP 호스트 링크도 호스트·경로로 다룬다(http://203.0.113.10/login).
+    # 올바른 IPv4만 받고, 숫자만 있는 그 밖의 호스트(버전 문자열 등)는 버린다.
+    if not any(ch.isalpha() for ch in h) and not is_ipv4(h):
         return None
     if h in SHARED_HOSTING:
         return None

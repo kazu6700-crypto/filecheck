@@ -234,8 +234,8 @@ class V69ContentTest {
         assertTrue(linkCheck.contains("MAX_REPUTATION_PER_SCAN = 5"))
         assertTrue(linkCheck.contains("reputationFindings"))
         assertTrue("평판 단서가 있으면 AI 호출을 건너뛴다", linkCheck.contains("if (reputationFindings.containsKey(key)) continue"))
-        val evalIdx = linkCheck.indexOf("LinkGuard.evaluate(link, phishing, aiReasons[key], reputationFindings[key])")
-        assertTrue("평판 결과를 evaluate에 넘긴다", evalIdx > 0)
+        val evalIdx = linkCheck.indexOf("LinkGuard.evaluate(link, phishing, aiReasons[key], reputationFindings[key], onDeviceResults[key])")
+        assertTrue("평판·온디바이스 결과를 evaluate에 넘긴다", evalIdx > 0)
     }
 
     @Test

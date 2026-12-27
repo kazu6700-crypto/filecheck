@@ -218,18 +218,17 @@ class BringuardV3IntegrationTest {
     }
 
     @Test
-    fun ipHostApkAndSimilarDomainStayUnknownNotCaution() {
-        // LinkGuard.parseSingleUrl은 숫자 TLD를 링크로 보지 않으므로 IP 호스트는 직접 만든다(LinkSanitizer 휴리스틱 확인용).
-        val ipLink = ExtractedLink(
-            raw = "http://192.168.0.1/login",
-            url = "http://192.168.0.1/login",
-            host = "192.168.0.1",
-            path = "/login",
-            isShortener = false
-        )
+    fun ipHostIsCautionInV8_whileApkAndSimilarDomainStayUnknownWithoutModel() {
+        // V8.0: parseSingleUrl이 IP 호스트 링크도 뽑는다(피싱 목록의 IP 호스트 누락 버그 수정).
+        // 모델 대신 규칙으로 '주의(IP 주소 연결)' — 확인된 위협은 아니다.
+        val ipLink = LinkGuard.parseSingleUrl("http://192.168.0.1/login")!!
+        assertEquals("192.168.0.1", ipLink.host)
+        assertEquals("/login", ipLink.path)
         val ip = LinkGuard.evaluate(ipLink, phishing, null)
-        assertEquals(LinkVerdictType.UNKNOWN, ip.type)
-        assertFalse(ip.shouldWarn)
+        assertEquals(LinkVerdictType.IP_CAUTION, ip.type)
+        assertTrue("주의(IP 주소 연결)는 경고 대상", ip.shouldWarn)
+        assertFalse("확인된 위협은 아니다", ip.isThreat)
+        assertTrue(ip.reason.contains("IP 주소"))
         assertTrue(ip.reference.contains("IP 주소"))
 
         val apk = LinkGuard.evaluate(LinkGuard.parseSingleUrl("https://example.com/files/app.apk?token=secret")!!, phishing, null)

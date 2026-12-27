@@ -130,7 +130,12 @@ class RealtimeWatchService : Service() {
             hashMatch = hashMatch,
             apkSizeBytes = dir?.let { runCatching { File(it).length() }.getOrNull() }
         )
-        val finding = AppJudge.judge(enriched, now)
+        val apkModel = try {
+            OnDeviceModelRepository(this).apkModel()
+        } catch (_: Exception) {
+            null
+        }
+        val finding = AppJudge.judge(enriched, now, apkModel)
 
         // 권한 기준선 비교·갱신(기기 내부에만 저장)
         val store = PermissionStore(this)
