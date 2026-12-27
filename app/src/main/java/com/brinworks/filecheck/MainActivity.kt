@@ -120,6 +120,7 @@ import com.brinworks.filecheck.platform.FileHashing
 import com.brinworks.filecheck.platform.GuardianHistoryStore
 import com.brinworks.filecheck.platform.KiriniPrefs
 import com.brinworks.filecheck.platform.LinkCheckService
+import com.brinworks.filecheck.platform.LinkReputationService
 import com.brinworks.filecheck.platform.Notifications
 import com.brinworks.filecheck.platform.OnboardingPrefs
 import com.brinworks.filecheck.platform.PermissionStore
@@ -191,6 +192,7 @@ class MainActivity : AppCompatActivity() {
     private var repository: SignatureRepository? = null
     private var phishingRepository: PhishingRepository? = null
     private var aiAdvisor: AiAdvisor? = null
+    private var linkReputationService: LinkReputationService? = null
     private var permissionStore: PermissionStore? = null
     private var sigSet: SignatureSet? = null
     private var sigFromActive = false
@@ -571,6 +573,7 @@ class MainActivity : AppCompatActivity() {
         repository = SignatureRepository(applicationContext)
         phishingRepository = PhishingRepository(applicationContext)
         aiAdvisor = AiAdvisor(applicationContext)
+        linkReputationService = LinkReputationService(applicationContext)
         permissionStore = PermissionStore(applicationContext)
         Notifications.ensureChannels(this)
 
@@ -1267,7 +1270,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showLinkVerdictDialog(host: String, path: String, type: String, basis: String, reason: String) {
-        if (type == LinkVerdictType.LISTED.name || type == LinkVerdictType.AI_CAUTION.name) {
+        if (type == LinkVerdictType.LISTED.name || type == LinkVerdictType.AI_CAUTION.name || type == LinkVerdictType.REPUTATION_CAUTION.name) {
             showSmsRiskWarningDialog(SmsWarning(host, path, type, basis, reason))
             return
         }
@@ -1296,14 +1299,16 @@ class MainActivity : AppCompatActivity() {
         view.findViewById<TextView>(R.id.tvWarningLink).text = display
         val verdict = when (w.type) {
             LinkVerdictType.LISTED.name -> "알려진 피싱 도메인 목록과 일치합니다."
+            LinkVerdictType.REPUTATION_CAUTION.name -> "링크 평판에서 위험 단서가 나왔습니다. ${w.reason}"
             LinkVerdictType.AI_CAUTION.name -> "AI 추정입니다. ${w.reason}"
             else -> w.reason
         }
         val detail = buildString {
             append("판정: ").append(verdict).append("\n")
             append("근거: ").append(w.basis)
-            if (w.reason.isNotBlank() && w.type != LinkVerdictType.AI_CAUTION.name) append(" — ").append(w.reason)
+            if (w.reason.isNotBlank() && w.type != LinkVerdictType.AI_CAUTION.name && w.type != LinkVerdictType.REPUTATION_CAUTION.name) append(" — ").append(w.reason)
             if (w.type == LinkVerdictType.AI_CAUTION.name) append("\n").append(getString(R.string.link_ai_scope))
+            if (w.type == LinkVerdictType.REPUTATION_CAUTION.name) append("\n").append(getString(R.string.link_reputation_scope))
         }
         view.findViewById<TextView>(R.id.tvWarningDetail).text = detail
         AlertDialog.Builder(this)
@@ -3291,7 +3296,13 @@ class MainActivity : AppCompatActivity() {
         }
         updateUi(count = results.size, fraction = 1f, target = "${results.size}개 링크 확인", path = sourceLabel)
         val warnedList = results.filter { it.verdict.shouldWarn }
-            .sortedBy { if (it.verdict.type == LinkVerdictType.LISTED) 0 else 1 }
+            .sortedBy {
+                when (it.verdict.type) {
+                    LinkVerdictType.LISTED -> 0
+                    LinkVerdictType.REPUTATION_CAUTION -> 1
+                    else -> 2
+                }
+            }
         val firstWarned = warnedList.firstOrNull()
         pendingSmsWarning = firstWarned?.let {
             SmsWarning(it.link.host, it.link.path, it.verdict.type.name, it.verdict.basis, it.verdict.reasonWithReference)
@@ -3317,11 +3328,14 @@ class MainActivity : AppCompatActivity() {
             val info = !caution
             if (v.type == LinkVerdictType.LISTED) {
                 pushFound(FoundCard("주의(목록 일치)", l.display(), "알려진 피싱 도메인 목록에 있습니다.", false))
+            } else if (v.type == LinkVerdictType.REPUTATION_CAUTION) {
+                pushFound(FoundCard("주의(링크 평판)", l.display(), v.reason, false))
             } else if (v.type == LinkVerdictType.AI_CAUTION) {
                 pushFound(FoundCard("주의(AI 추정)", l.display(), v.reason, false))
             }
             val short = when (v.type) {
                 LinkVerdictType.LISTED -> "주의 · 알려진 피싱 도메인 목록에 있습니다."
+                LinkVerdictType.REPUTATION_CAUTION -> "주의 · ${v.reason}"
                 LinkVerdictType.AI_CAUTION -> "주의 · ${v.reason}"
                 LinkVerdictType.WHITELISTED -> "참고 · 정상 도메인 목록에 있는 주소입니다."
                 LinkVerdictType.UNKNOWN -> "참고 · 확인 안 됨 · 알려진 목록에서 찾지 못했습니다."
@@ -3335,7 +3349,7 @@ class MainActivity : AppCompatActivity() {
             if (l.path.isNotEmpty()) lines.add(ResultLine("경로", l.path))
             lines.add(ResultLine("판정", "${v.basis} — ${v.reason}"))
             if (v.reference.isNotBlank()) lines.add(ResultLine("참고", v.reference))
-            lines.add(ResultLine("확인 방법", "① 알려진 피싱 도메인 목록 대조 ② AI 추정(무료 API 키가 있을 때만)"))
+            lines.add(ResultLine("확인 방법", "① 알려진 피싱 도메인 목록 대조 ② 링크 평판 조회(도메인 등록 나이·Safe Browsing·URLhaus — 설정된 것만) ③ AI 추정(무료 API 키가 있을 때만)"))
             lines.add(ResultLine("주의", "쿼리스트링·발신번호·문자 본문은 확인에 쓰지 않았고 저장하지 않았습니다."))
             items.add(
                 ResultItem(
@@ -3844,6 +3858,8 @@ class MainActivity : AppCompatActivity() {
         }
         val ai = aiAdvisor
         sb.append("AI 추정: ${if (ai?.isConfigured() == true) ai.providerLabel(ai.provider) + " · 모델 " + ai.model else "사용 안 함"}\n")
+        val rep = linkReputationService
+        sb.append("링크 평판: ${rep?.summary() ?: "사용 안 함"}\n")
         sb.append("실시간 감시: ${if (WatchPrefs.realtimeEnabled(this)) "켜짐" else "꺼짐"} · 문자 감시: ${if (WatchPrefs.smsWatchEnabled(this) && isNotificationListenerEnabled()) "켜짐" else "꺼짐"}\n")
         sb.append("목록만 받아오며 파일 내용·해시·경로·문자 본문은 외부로 보내지 않습니다.\n")
         sb.append("해시 목록에 없는 앱은 ‘위험’으로 단정하지 않습니다. 확정은 알려진 악성코드 해시와 일치할 때만입니다.")
@@ -3870,6 +3886,7 @@ class MainActivity : AppCompatActivity() {
         // V6.8: 가족 위험 알림 번호(선택 입력 · 비어 있으면 동작 안 함)
         ll.addView(settingsButton(getString(R.string.settings_btn_family_alert)) { showFamilyAlertDialog() })
         ll.addView(settingsButton(getString(R.string.settings_btn_ai)) { showAiSettingsDialog() })
+        ll.addView(settingsButton(getString(R.string.settings_btn_link_reputation)) { showLinkReputationSettingsDialog() })
         ll.addView(settingsButton(getString(R.string.settings_btn_sig_refresh)) { refreshSignature(auto = false) })
         ll.addView(settingsButton(getString(R.string.settings_btn_phishing_refresh)) { refreshPhishing() })
         ll.addView(settingsButton(getString(R.string.settings_btn_folder)) { openFolderPicker() })
@@ -4053,6 +4070,60 @@ class MainActivity : AppCompatActivity() {
             lp.topMargin = dp(8)
             layoutParams = lp
         }
+    }
+
+    /** V6.9 링크 평판 조회 설정 — 도메인 등록 나이(RDAP, 키 불필요) · Safe Browsing 키 · abuse.ch URLhaus 키. */
+    private fun showLinkReputationSettingsDialog() {
+        val rep = linkReputationService ?: return
+        val ll = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(8), dp(20), 0)
+        }
+        val info = TextView(this).apply {
+            text = "링크 평판은 화이트리스트·피싱 목록에 없는 링크에만 쓰고, 단서가 있으면 ‘주의’로 보여 드립니다(단정 아님).\n" +
+                "· 도메인 등록 나이(RDAP): 키 불필요. 등록한 지 30일이 안 된 도메인이면 주의. 도메인 이름만 rdap.org에 묻습니다.\n" +
+                "· Google Safe Browsing: 무료 API 키가 있을 때만. 호스트와 정제된 경로만 보냅니다(쿼리스트링 제외).\n" +
+                "· abuse.ch URLhaus: 무료 Auth-Key가 있을 때만. 호스트만 보냅니다.\n" +
+                "키는 이 기기에만 저장하며 GitHub나 브린웍스로 보내지 않습니다. 조회가 실패하면 조용히 기존 판정만으로 동작합니다."
+            textSize = 12f
+            setLineSpacing(0f, 1.2f)
+            setTextColor(pal().muted)
+        }
+        val cbAge = CheckBox(this).apply {
+            text = "도메인 등록 나이 조회 (키 불필요)"
+            isChecked = rep.domainAgeEnabled
+        }
+        val etSb = EditText(this).apply {
+            hint = "Safe Browsing API 키 (선택 · 기기 내부에만 저장)"
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+            setText(rep.safeBrowsingKey)
+        }
+        val etUh = EditText(this).apply {
+            hint = "abuse.ch Auth-Key (선택 · URLhaus · 기기 내부에만 저장)"
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+            setText(rep.abuseChKey)
+        }
+        ll.addView(info)
+        ll.addView(cbAge)
+        ll.addView(etSb)
+        ll.addView(etUh)
+
+        AlertDialog.Builder(this)
+            .setTitle("링크 평판 설정 (선택)")
+            .setView(ll)
+            .setPositiveButton("저장") { _, _ ->
+                rep.domainAgeEnabled = cbAge.isChecked
+                rep.safeBrowsingKey = etSb.text.toString()
+                rep.abuseChKey = etUh.text.toString()
+                val on = listOfNotNull(
+                    "도메인 나이".takeIf { rep.domainAgeEnabled },
+                    "Safe Browsing".takeIf { rep.isSafeBrowsingConfigured() },
+                    "URLhaus".takeIf { rep.isUrlhausConfigured() }
+                )
+                toast(if (on.isEmpty()) "링크 평판 조회를 사용하지 않습니다." else "저장했습니다. 다음 링크 확인부터 적용됩니다(${on.joinToString(" · ")}).")
+            }
+            .setNegativeButton("취소", null)
+            .show()
     }
 
     private fun showAiSettingsDialog() {

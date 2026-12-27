@@ -173,6 +173,21 @@ object LinkSanitizer {
     }
 
     /**
+     * V6.9 RDAP 조회에 쓰는 등록 도메인(예: a.b.example.co.kr → example.co.kr, www.naver.com → naver.com).
+     * 서브도메인·www.는 떼고 공개 접미사(co.kr 등)는 남긴다.
+     */
+    fun registrableDomain(host: String): String {
+        val labels = normalizeHost(host).split('.').filter { it.isNotEmpty() }
+        if (labels.size < 2) return labels.joinToString(".")
+        if (labels.size >= 3 &&
+            (labels[labels.size - 2] + "." + labels.last()) in TWO_LEVEL_SUFFIXES
+        ) {
+            return labels.takeLast(3).joinToString(".")
+        }
+        return labels.takeLast(2).joinToString(".")
+    }
+
+    /**
      * 유사 도메인 휴리스틱. 오탐 방지가 우선입니다.
      * 1) 알려진 도메인과 정확히 일치하거나 정상 서브도메인이면 null입니다.
      *    (kakaobank.com은 kakao.com 유사 도메인이 아닙니다.)

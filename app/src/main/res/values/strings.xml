@@ -4,7 +4,7 @@
     <string name="app_name">브린가드</string>
     <string name="app_name_en">BRINGUARD</string>
     <string name="app_subtitle">모바일 시큐리티</string>
-    <string name="app_version">6.8.0</string>
+    <string name="app_version">6.9.0</string>
 
     <!-- 첫 화면 -->
     <string name="start_headline">폰을 한 번에 확인합니다.</string>
@@ -81,6 +81,7 @@
     <string name="settings_title">설정·정보</string>
     <string name="settings_btn_close">닫기</string>
     <string name="settings_btn_ai">AI 판정 설정 (무료 API 키)</string>
+    <string name="settings_btn_link_reputation">링크 평판 설정 (선택 · Safe Browsing · URLhaus)</string>
     <string name="settings_btn_sig_refresh">악성코드 목록 지금 갱신</string>
     <string name="settings_btn_phishing_refresh">피싱 도메인 목록 지금 갱신</string>
     <string name="settings_btn_folder">특정 폴더만 검사 (파일 검사)</string>
@@ -107,6 +108,7 @@
     <string name="link_dialog_title">문자 링크 판정</string>
     <string name="link_not_open_note">링크를 자동으로 열지 않습니다. 문자를 삭제·차단·신고하지 않습니다.</string>
     <string name="link_ai_scope">AI에는 링크의 호스트와 경로만 보냅니다. 쿼리스트링·발신번호·문자 본문은 보내지 않습니다.</string>
+    <string name="link_reputation_scope">링크 평판 조회에는 도메인(호스트)과 정제된 경로만 보냅니다. 쿼리스트링·발신번호·문자 본문은 보내지 않습니다.</string>
     <string name="link_phishing_version">피싱 도메인 목록 %1$s · %2$s개</string>
     <string name="link_warning_title">위험한 문자 링크 감지</string>
 

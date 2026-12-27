@@ -1,6 +1,6 @@
 # 브린가드 (BRINGUARD) — 모바일 시큐리티
 
-브린웍스(BRINWORKS) 안드로이드 앱. 패키지명 `com.brinworks.filecheck` · **V6.8 (versionCode 15, versionName 6.8.0)**. 옛 이름 `백신온 (VACCINE ON)`.
+브린웍스(BRINWORKS) 안드로이드 앱. 패키지명 `com.brinworks.filecheck` · **V6.9 (versionCode 16, versionName 6.9.0)**. 옛 이름 `백신온 (VACCINE ON)`.
 
 - 설치 페이지: https://kazu6700-crypto.github.io/filecheck/
 - APK: https://kazu6700-crypto.github.io/filecheck/filecheck.apk
@@ -17,6 +17,22 @@ V4의 클리너·파일 탭은 사용자가 고른 항목·파일만 확인 대�
 - 이 앱은 일반 백신 제품이 아니다. "안전", "감염", "치료" 같은 보장성·공포성 문구를 쓰지 않는다. "알려진 악성코드 해시 N건 대조 · 미탐 가능 있음"을 함께 표시한다.
 - 모든 문구는 `~입니다 / ~습니다` 체.
 - VPN은 넣지 않는다(서버 비용 0원 원칙).
+
+## V6.9에서 바뀐 점 (해시 목록 확대 · 링크 평판)
+
+대표님이 2026-12-27 낮 통화에서 “검사 기능(탐지력)이 밑바탕이 돼야 하는데”라며 무료 자원으로 해시 목록 확대와 링크 평판을 승인하셔서(“응, 그렇게 해 줘.”) 해시 시그니처 목록과 피싱 도메인 목록을 넓히고 링크 평판 조회를 붙였다.
+
+1. **악성코드 해시 목록 69,386 → 206,041건 (약 3배)** — 무료 공개 피드 3곳. `tools/update_signatures.py`가 `malicious-hash`(MIT; MalwareBazaar·URLhaus·AlienVault OTX 집계)의 SHA-256 부품 파일을 `-aa`, `-ab`, … 404가 날 때까지 모두 합치고(이전에는 `-aa`만 받아 68,375건), `blackpot.io threat feed`(CC0-1.0, 허니팟 확인 악성코드, +13,340건)와 `TweetFeed SHA-256 blocklist`(CC0-1.0)를 더한다. `docs/signatures.json` = 13,806,183 bytes · 스크립트 실행 약 3.4초 · 상한 `--max-count` 400,000.
+   - **과장 금지**: `abuse.ch` 공식 API·내보내기(MalwareBazaar·URLhaus·ThreatFox)는 2026-10-21부터 무료 Auth-Key가 필요해 401로 거절돼 넣지 않았다. ClamAV 서명 DB(`main.hsb`/`daily.hsb`)는 존재하지만 배포 CDN이 freshclam/cvdupdate 클라이언트만 허용해 스크립트 다운로드가 403이라 넣지 않았다. VirusTotal·유료 API는 쓰지 않는다.
+2. **피싱 도메인 목록 270 → 17,594개** — OpenPhish free feed에 `URLhaus malicious domains`(malware-filter 배포 미러, URLhaus 데이터 CC0) 3,055개와 `Phishing Domains Blocklist`(malware-filter: OpenPhish·PhishTank·IPThreat, 필터 CC BY-SA 4.0) 14,413개를 합쳤다(IP 항목·공동 호스팅 최상위 도메인 단독 항목 제외). `docs/phishing.json` = 493,515 bytes. 앱은 하루 한 번 GitHub Pages 미러(합본 JSON)를 먼저 받고, 실패하면 OpenPhish를 직접 받는다(이전에는 직접 피드가 우선이라 합본이 240개짜리로 덮였다).
+3. **링크 평판 조회 — 키 없이 되는 것과 무료 키로 되는 것** — 화이트리스트·목록 일치가 아닌 링크만, 회차당 최대 5개(`MAX_REPUTATION_PER_SCAN`). 단서가 있으면 `REPUTATION_CAUTION`(주의 · 링크 평판)으로 보여 주며 단정하지 않는다. 우선순위: 목록 일치 → 링크 평판 → AI 추정.
+   - **도메인 등록 나이(RDAP)** — 키 불필요, 기본 켜짐. `rdap.org/domain/{등록 도메인}`에 묻고 등록한 지 30일 미만이면 주의(“등록한 지 N일 된 새 도메인입니다”). 도메인 이름만 보낸다.
+   - **Google Safe Browsing v4 `threatMatches:find`** — 무료 API 키를 설정 → 「링크 평판 설정」에 넣으면 동작. 호스트와 정제된 경로만 보낸다(쿼리스트링 제외).
+   - **abuse.ch URLhaus host 조회** — auth.abuse.ch 무료 Auth-Key를 넣으면 동작. 호스트만 보낸다. 키가 없으면 이 두 조회는 건너뛴다.
+   - 어느 조회든 실패하면 조용히 null(오프라인 안전). 평판 단서가 붙은 링크는 AI 호출을 건너뛰어 무료 한도를 아낀다.
+4. **화면** — 설정에 「링크 평판 설정 (선택 · Safe Browsing · URLhaus)」 버튼과 요약 한 줄. 경고 대화상자 · 결과 카드(`주의(링크 평판)`) · 차단 기록(`링크 평판 주의`) · 경고 알림에 평판 판정을 반영하고, 링크 경고 순서는 목록 일치 → 링크 평판 → AI 추정.
+5. **버전 · 테스트** — `versionCode 16` / `versionName 6.9.0`(`app_version` 6.9.0). 서명 키(`debug.keystore`, SHA-256 `d9eb63cd…2466`) · 패키지명 · 앱 이름은 그대로다. JVM 단위 테스트 328개 통과. ‘치료’→‘보호’ 문구 3곳은 대표님 확인 대기라 이번에도 그대로 두었다.
+6. **실기기 확인 필요(V6.9)** — 첫 화면 인트로 시그니처 개수가 206,000건대인지 · 목록 로딩 시간 · 설정 → 「악성코드 목록 지금 갱신」/「피싱 도메인 목록 지금 갱신」 후 206,041건/17,594개 표시 · 「링크 평판 설정」 저장 유지 · 도메인 나이 조회 켠 상태에서 새 도메인 링크 ‘주의’ 표시 · 오프라인에서 오류 없이 기존 판정만 동작 · 경고 대화상자·차단 기록의 ‘링크 평판’ 표시.
 
 ## V6.8에서 바뀐 점 (첫 화면 2단계 인트로 · 피싱 문자 차단)
 
@@ -208,7 +224,7 @@ V4의 클리너·파일 탭은 사용자가 고른 항목·파일만 확인 대�
 ## 판정 3단
 
 1. **확인된 위협** — 알려진 악성코드 목록의 SHA-256 해시와 일치(어플 APK 해시, APK 파일 해시).
-2. **주의** — 접근성 서비스가 켜진 어플(특히 접근성 + 문자·통화 권한 조합), 서명 정보 없는 APK, AI 추정(어플 메타데이터), 피싱 도메인 목록 일치 링크·AI 추정 링크. **단정이 아니다.**
+2. **주의** — 접근성 서비스가 켜진 어플(특히 접근성 + 문자·통화 권한 조합), 서명 정보 없는 APK, AI 추정(어플 메타데이터), 피싱 도메인 목록 일치 링크 · 링크 평판 조회(새 도메인·Safe Browsing·URLhaus) 단서가 있는 링크 · AI 추정 링크. **단정이 아니다.**
 3. **확인 안 됨** — 그 밖의 항목.
 
 LinkSanitizer 휴리스틱(단축 URL·IP 직접 호출·유사 도메인·APK 경로)과 TrustGuard 교차 확인은 **참고 근거**로만 표시하며 판정 단계를 올리지 않는다.
@@ -219,11 +235,12 @@ LinkSanitizer 휴리스틱(단축 URL·IP 직접 호출·유사 도메인·APK �
 
 | 목록 | 스키마 | 파일 | 출처 | 갱신 |
 | --- | --- | --- | --- | --- |
-| 악성코드 SHA-256 | `brinworks.signatures/1` | `signatures.json` | [malicious-hash (MIT)](https://github.com/romainmarcoux/malicious-hash) · [TweetFeed SHA-256 blocklist (CC0-1.0)](https://tweetfeed.live/feeds/) — 69,386건 | 앱 시작 시 하루 한 번 HTTPS, `tools/update_signatures.py` |
-| 피싱 도메인 | `brinworks.phishing/1` | `phishing.json` | [OpenPhish free feed](https://openphish.com/feed.txt) — 2026-12-21 스냅샷 270개 호스트 | 앱 내장 스냅샷 + 앱이 하루 한 번 직접 갱신, `tools/update_phishing.py` |
+| 악성코드 SHA-256 | `brinworks.signatures/1` | `signatures.json` | [malicious-hash (MIT)](https://github.com/romainmarcoux/malicious-hash) — 192,145건(`-aa`·`-ab` 부품 합침) · [blackpot.io threat feed (CC0-1.0)](https://blackpot.io/threat-feed) — 13,485건 · [TweetFeed SHA-256 blocklist (CC0-1.0)](https://tweetfeed.live/feeds/) — 1,058건 → 중복 제거 **206,041건** (13.8MB) | 앱 시작 시 하루 한 번 HTTPS, `tools/update_signatures.py` |
+| 피싱 도메인 | `brinworks.phishing/1` | `phishing.json` | [OpenPhish free feed](https://openphish.com/feed.txt) — 239 · URLhaus 악성 도메인([malware-filter 미러](https://gitlab.com/malware-filter/urlhaus-filter), CC0) — 3,055 · [Phishing Domains Blocklist](https://gitlab.com/malware-filter/phishing-filter)(OpenPhish·PhishTank·IPThreat, CC BY-SA 4.0) — 14,413 → 합본 **17,594개** (494KB) | 앱 내장 스냅샷 + 앱이 하루 한 번 GitHub Pages 미러 갱신(실패 시 OpenPhish 직접), `tools/update_phishing.py` |
 
-- abuse.ch MalwareBazaar/ThreatFox/URLhaus 직접 export는 Auth-Key가 필요해 사용하지 않는다. VirusTotal API는 사용하지 않는다.
-- 피싱 목록은 호스트 단위로만 저장한다(경로·쿼리·문자 내용 저장 없음). 공동 호스팅 최상위 도메인(`pages.dev` 등)만 단독으로 있는 항목은 오탐 방지를 위해 버린다.
+- abuse.ch MalwareBazaar/ThreatFox/URLhaus 공식 API·내보내기는 2026-10-21부터 무료 Auth-Key가 필요해(401) 쓰지 않는다. ClamAV 서명 DB는 배포 CDN이 freshclam/cvdupdate 클라이언트만 허용해(스크립트 다운로드 403) 쓰지 않는다. VirusTotal API는 사용하지 않는다.
+- 피싱 목록은 호스트 단위로만 저장한다(경로·쿼리·문자 내용 저장 없음). IP 주소 항목과 공동 호스팅 최상위 도메인(`pages.dev` 등) 단독 항목은 오탐 방지를 위해 버린다.
+- 라이선스: 합본 피싱 목록에는 CC BY-SA 4.0 필터(malware-filter phishing-filter)가 들어 있어 JSON의 `sources`·`license`에 출처를 적는다. `phishing.army`(개인 사용 한정)는 넣지 않았다.
 
 ## AI 추정 (선택)
 
@@ -234,6 +251,20 @@ LinkSanitizer 휴리스틱(단축 URL·IP 직접 호출·유사 도메인·APK �
 - 무료 한도 API 키만 사용한다(유료 가입 없음). 키는 기기 내부 SharedPreferences에만 저장한다. 키가 없거나 호출이 실패해도 규칙 판정만으로 끝까지 동작한다.
 - 지원 제공자(무료 한도): Google Gemini API, Groq API, OpenRouter 무료 모델.
 - 기본 모델(2026-12 기준): Gemini `gemini-3.5-flash-lite`, Groq `openai/gpt-oss-20b`, OpenRouter `openrouter/free`.
+
+## 링크 평판 (V6.9 · 선택)
+
+문자 링크가 화이트리스트·피싱 도메인 목록에 없을 때만, 회차당 최대 5개까지 세 가지 조회를 합니다. 하나라도 단서가 있으면 **주의(링크 평판)**로 보여 주며 ‘확인된 위협’으로 단정하지 않습니다.
+
+| 조회 | 키 | 보내는 값 | 주의 조건 |
+| --- | --- | --- | --- |
+| 도메인 등록 나이(RDAP) | 불필요 (기본 켜짐) | 등록 도메인 이름 (`rdap.org/domain/{domain}`) | 등록한 지 30일 미만 |
+| Google Safe Browsing v4 Lookup | 무료 API 키 (선택) | 호스트 + 정제된 경로 (쿼리스트링 제외) | `threatMatches` 일치 |
+| abuse.ch URLhaus host 조회 | auth.abuse.ch 무료 Auth-Key (선택) | 호스트 | `query_status: is_malware` |
+
+- 키는 설정 → 「링크 평판 설정」에서 넣고 기기 내부 SharedPreferences(`link_reputation`)에만 저장한다. 비어 있으면 해당 조회는 건너뛴다.
+- 어느 조회든 시간 초과·오류면 조용히 null로 끝난다(오프라인 안전). 평판 단서가 붙은 링크는 AI 추정 호출을 건너뛴다.
+- IP 주소 호스트는 RDAP 대상이 아니므로 조회하지 않는다.
 
 ## 권한
 
@@ -279,7 +310,7 @@ LinkSanitizer 휴리스틱(단축 URL·IP 직접 호출·유사 도메인·APK �
 
 - Kotlin, AGP 8.5.2, Gradle 8.9, compileSdk/targetSdk 34, minSdk 26, JDK 17.
 - debug 서명은 저장소의 `debug.keystore`(공개용 Android debug key)를 사용한다.
-- JVM 단위 테스트 **314개**: V6.8 V68ContentTest 11개(인트로 2단계 · 권한 5행 이유 · 피싱 차단 · 가족 알림 · 차단 기록 · `치료` 문구 유지) · V6.7 V67ContentTest 9개(원클릭 흐름) · V6.6 FullFolderScannerTest 8개(분류 · 중복 · 제외 경로 · 보호 경로 · 안전 상한 · 취소/깊이 · 진행 · SHA-256) · V66ContentTest 10개(매니페스트 · 권한 유틸 · 클리너 UI · 삭제 안전 · 5번째 행 · 문서) · V6.5 GuardianOnboardingTest 12개(상태 머신 GRANTED/REQUESTABLE/PERMANENT/RESTRICTED · 행 5개 문구 · 설정 대화상자 닫힘 · onResume 갱신 · 인텐트 배선) · V65ContentTest 7개(클리너 대화상자 중복 수정 · 홈 알림 권한 칩 · 문자 감시 1단계 · 온보딩 알림 접근 비자동 · 새 문구 예의 · `치료` 문구 유지 · 결과/최근 문자 거부 안내), V6.4 FormatStringAuditTest 4개(포맷 문자열 전수 검사 · `link_phishing_version` 회귀 · `%d` 자리 `formatCount` 금지 · 위치/일반 지정자 혼용 금지) · V64ContentTest 6개(결과 화면 스크롤 구조 · 작은 키리니 탭 · 문자 감시 버튼 라벨 · 클리너 탭 안내 · `치료` 문구 유지 · 버전 6.4.0), V6.3 KiriniGrowthTest 13개(3단계 경계 · 성장 막대 비율 · 전체 검사 3개 하루 1회 · 부분 검사 1개 하루 1회 · 가챠 확률대 10% · 황금 먹이 5칸 · 단계 전환 · 24시간 감시 보상 · 안전하게 지킨 기간) · GuardianOnboardingTest 6개 · BackgroundWatchTest 8개 · LastScanTest 4개 · V63ContentTest 11개(용어 통일 · 첫 화면 높이 · 히어로 클릭 · 단계 그림 투명 PNG · 3D 루프 에셋 · 로그 뒤로가기 · 결과 작은 키리니 · 건너뛴 단계 바로가기 · `치료` 문구 유지 · 문구 존댓말), V6.2 GuardianKirinArtTest 5개(가디언 키리니 눈 좌표 · 눈꺼풀 색 · 반짝이 영역) · GuardianKirinAssetTest 8개(투명 PNG · 눈동자 위 좌표 · 옛 문구 잔존 검사 · 버전 6.8.0 · 설치 페이지), V6 신규 21개(GuardianAnimSpec 11 — 서로 다른 주기 · 연속성 · 눈 깜빡임 · 완료 동작 · 스캔 호 / Guardian3dAssetSpec 10 — 에셋 경로 · 메타 파싱 · 프레임 인덱스 · 프레임 이름 규칙 · 루프 파일 경로), V5 가디언 로직(GuardianTheme 2, ProtectionMedal 9, WifiSecurityEvaluator 10, ScanTrendAggregator 7, GuardianMessages 11, GuardianActivity 9), 판정(화이트리스트·사이드로드·접근성·해시 일치), 설치 경로 변환, 권한 스냅샷 비교/JSON, 링크 추출·화이트리스트·쿼리스트링 제거·피싱 목록 일치, APK 사전 판정, 결과 요약·내보내기, 기존 형식·해시·스캔 엔진 테스트, 뮤린 모듈 테스트(TrustGuard 11 · LinkSanitizer 22 · V4 클리너 엔진 13), V3 통합 테스트(13).
+- JVM 단위 테스트 **328개**: V6.9 V69ContentTest 15개(해시 목록 확대 · 피싱 목록 합본 · 링크 평판 규칙 RDAP·Safe Browsing·URLhaus · 판정 우선순위 · 배선 · 개인정보) · V6.8 V68ContentTest 10개(인트로 2단계 · 권한 5행 이유 · 피싱 차단 · 가족 알림 · 차단 기록 · `치료` 문구 유지, 버전 검사는 V69ContentTest로 이동) · V6.7 V67ContentTest 9개(원클릭 흐름) · V6.6 FullFolderScannerTest 8개(분류 · 중복 · 제외 경로 · 보호 경로 · 안전 상한 · 취소/깊이 · 진행 · SHA-256) · V66ContentTest 10개(매니페스트 · 권한 유틸 · 클리너 UI · 삭제 안전 · 5번째 행 · 문서) · V6.5 GuardianOnboardingTest 12개(상태 머신 GRANTED/REQUESTABLE/PERMANENT/RESTRICTED · 행 5개 문구 · 설정 대화상자 닫힘 · onResume 갱신 · 인텐트 배선) · V65ContentTest 7개(클리너 대화상자 중복 수정 · 홈 알림 권한 칩 · 문자 감시 1단계 · 온보딩 알림 접근 비자동 · 새 문구 예의 · `치료` 문구 유지 · 결과/최근 문자 거부 안내), V6.4 FormatStringAuditTest 4개(포맷 문자열 전수 검사 · `link_phishing_version` 회귀 · `%d` 자리 `formatCount` 금지 · 위치/일반 지정자 혼용 금지) · V64ContentTest 6개(결과 화면 스크롤 구조 · 작은 키리니 탭 · 문자 감시 버튼 라벨 · 클리너 탭 안내 · `치료` 문구 유지 · 버전 6.4.0), V6.3 KiriniGrowthTest 13개(3단계 경계 · 성장 막대 비율 · 전체 검사 3개 하루 1회 · 부분 검사 1개 하루 1회 · 가챠 확률대 10% · 황금 먹이 5칸 · 단계 전환 · 24시간 감시 보상 · 안전하게 지킨 기간) · GuardianOnboardingTest 6개 · BackgroundWatchTest 8개 · LastScanTest 4개 · V63ContentTest 11개(용어 통일 · 첫 화면 높이 · 히어로 클릭 · 단계 그림 투명 PNG · 3D 루프 에셋 · 로그 뒤로가기 · 결과 작은 키리니 · 건너뛴 단계 바로가기 · `치료` 문구 유지 · 문구 존댓말), V6.2 GuardianKirinArtTest 5개(가디언 키리니 눈 좌표 · 눈꺼풀 색 · 반짝이 영역) · GuardianKirinAssetTest 8개(투명 PNG · 눈동자 위 좌표 · 옛 문구 잔존 검사 · 버전 6.8.0 · 설치 페이지), V6 신규 21개(GuardianAnimSpec 11 — 서로 다른 주기 · 연속성 · 눈 깜빡임 · 완료 동작 · 스캔 호 / Guardian3dAssetSpec 10 — 에셋 경로 · 메타 파싱 · 프레임 인덱스 · 프레임 이름 규칙 · 루프 파일 경로), V5 가디언 로직(GuardianTheme 2, ProtectionMedal 9, WifiSecurityEvaluator 10, ScanTrendAggregator 7, GuardianMessages 11, GuardianActivity 9), 판정(화이트리스트·사이드로드·접근성·해시 일치), 설치 경로 변환, 권한 스냅샷 비교/JSON, 링크 추출·화이트리스트·쿼리스트링 제거·피싱 목록 일치, APK 사전 판정, 결과 요약·내보내기, 기존 형식·해시·스캔 엔진 테스트, 뮤린 모듈 테스트(TrustGuard 11 · LinkSanitizer 22 · V4 클리너 엔진 13), V3 통합 테스트(13).
 
 ## 매일 자동 갱신 (GitHub Actions 템플릿)
 

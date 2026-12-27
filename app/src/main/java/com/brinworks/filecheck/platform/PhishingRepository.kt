@@ -13,8 +13,10 @@ import java.util.TimeZone
 import java.util.zip.GZIPInputStream
 
 /**
- * 피싱 도메인 목록을 앱 내부(assets 동봉분 → 갱신본)에서 읽고,
- * OpenPhish 무료 피드(https://openphish.com/feed.txt)에서 하루 한 번 새로 받는다.
+ * 피싱 도메인 목록을 앱 내부(assets 동봉분 → 갱신본)에서 읽고, 하루 한 번 새로 받는다.
+ * V6.9: 여러 무료 목록을 합쳐 매일 만든 GitHub Pages 미러(phishing.json)를 먼저 받고,
+ * 미러가 실패할 때만 OpenPhish 무료 피드(https://openphish.com/feed.txt)를 직접 받는다.
+ * (미러에는 OpenPhish·URLhaus 도메인·PhishTank 등 합본이 들어 있어, 직접 피드만 받으면 목록이 줄어든다.)
  * 보내는 데이터는 없다.
  */
 class PhishingRepository(private val context: Context) {
@@ -68,24 +70,24 @@ class PhishingRepository(private val context: Context) {
         lastCheckMillis = now
         var remote: PhishingSet? = null
         var lastError = "network error"
-        // 1) OpenPhish 무료 피드 직접
+        // 1) GitHub Pages 미러(무료 목록 합본 JSON) 우선
         try {
-            val text = fetchText(feedUrl)
-            val set = PhishingSet.fromOpenPhishText(text, versionOf(now), isoUtc(now))
-            if (set.hosts.isNotEmpty()) {
-                remote = set
-            } else {
-                lastError = "빈 피드"
-            }
+            val text = fetchText(mirrorUrl)
+            val set = PhishingSet.parse(text)
+            if (set.hosts.isNotEmpty()) remote = set else lastError = "빈 목록"
         } catch (e: Exception) {
             lastError = e.message ?: "network error"
         }
-        // 2) 직접 실패 시 GitHub Pages 미러(JSON)
+        // 2) 미러 실패 시 OpenPhish 무료 피드 직접
         if (remote == null) {
             try {
-                val text = fetchText(mirrorUrl)
-                val set = PhishingSet.parse(text)
-                if (set.hosts.isNotEmpty()) remote = set
+                val text = fetchText(feedUrl)
+                val set = PhishingSet.fromOpenPhishText(text, versionOf(now), isoUtc(now))
+                if (set.hosts.isNotEmpty()) {
+                    remote = set
+                } else {
+                    lastError = "빈 피드"
+                }
             } catch (e: Exception) {
                 lastError = e.message ?: lastError
             }

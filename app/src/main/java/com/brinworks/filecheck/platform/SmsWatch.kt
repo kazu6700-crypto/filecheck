@@ -103,7 +103,13 @@ object SmsWatch {
         val results = LinkCheckService(context).checkAll(links)
         val warn = results
             .filter { it.verdict.shouldWarn }
-            .sortedBy { if (it.verdict.type == LinkVerdictType.LISTED) 0 else 1 }
+            .sortedBy {
+                when (it.verdict.type) {
+                    LinkVerdictType.LISTED -> 0
+                    LinkVerdictType.REPUTATION_CAUTION -> 1
+                    else -> 2
+                }
+            }
             .firstOrNull() ?: return null
         return PhishingHit(
             host = warn.link.host,

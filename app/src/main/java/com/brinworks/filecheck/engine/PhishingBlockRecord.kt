@@ -83,6 +83,7 @@ object PhishingBlockText {
 
     fun typeLabel(verdictType: String): String = when (verdictType) {
         LinkVerdictType.LISTED.name -> "알려진 피싱 도메인 목록 일치"
+        LinkVerdictType.REPUTATION_CAUTION.name -> "링크 평판 주의"
         LinkVerdictType.AI_CAUTION.name -> "AI 추정 주의"
         else -> "위험 링크"
     }

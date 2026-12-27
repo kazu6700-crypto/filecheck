@@ -18,7 +18,15 @@ data class ExtractedLink(
     fun display(): String = if (path.isEmpty()) host else "$host$path"
 }
 
-enum class LinkVerdictType { LISTED, WHITELISTED, AI_CAUTION, UNKNOWN }
+enum class LinkVerdictType { LISTED, WHITELISTED, AI_CAUTION, UNKNOWN, REPUTATION_CAUTION }
+
+/** V6.9 링크 평판 조회 결과(도메인 등록 나이 · Safe Browsing · URLhaus). 목록 일치가 아닌 '주의' 근거. */
+data class ReputationCaution(
+    /** 사람이 읽는 한 줄 이유. */
+    val reason: String,
+    /** 근거 출처: "도메인 등록 나이(RDAP)" / "Google Safe Browsing 조회" / "URLhaus 호스트 조회" */
+    val basis: String
+)
 
 data class LinkVerdict(
     val type: LinkVerdictType,
@@ -33,7 +41,7 @@ data class LinkVerdict(
     val reference: String = ""
 ) {
     val isThreat: Boolean get() = type == LinkVerdictType.LISTED
-    val isCaution: Boolean get() = type == LinkVerdictType.AI_CAUTION
+    val isCaution: Boolean get() = type == LinkVerdictType.AI_CAUTION || type == LinkVerdictType.REPUTATION_CAUTION
     val shouldWarn: Boolean get() = isThreat || isCaution
 
     /** 화면·알림의 근거 한 줄(LinkSanitizer 참고 근거 포함). 판정 자체는 type·reason 그대로다. */
@@ -280,18 +288,26 @@ object LinkGuard {
      * 2단 판정.
      * ① 화이트리스트 → 정상 도메인(경고·AI 대상 아님)
      * ② 피싱 도메인 목록 일치 → 확인된 위협(목록 일치)
-     * ③ AI 추정이 있으면 주의(AI 추정)
-     * ④ 아무 결론 없으면 확인 안 됨
+     * ③ V6.9 링크 평판 조회(도메인 등록 나이 · Safe Browsing · URLhaus) 단서가 있으면 주의(링크 평판)
+     * ④ AI 추정이 있으면 주의(AI 추정)
+     * ⑤ 아무 결론 없으면 확인 안 됨
      *
      * LinkSanitizer 휴리스틱(단축URL·IP 직접호출·유사도메인·APK 경로)은 [LinkVerdict.reference]에
      * 참고 근거로만 붙이며, 단축URL만으로 AI_CAUTION이나 위협으로 올리지 않는다.
      */
-    fun evaluate(link: ExtractedLink, phishing: PhishingSet?, aiCaution: String?): LinkVerdict {
+    fun evaluate(
+        link: ExtractedLink,
+        phishing: PhishingSet?,
+        aiCaution: String?,
+        reputation: ReputationCaution? = null
+    ): LinkVerdict {
         val base = when {
             isWhitelisted(link.host) ->
                 LinkVerdict(LinkVerdictType.WHITELISTED, "정상 도메인 목록에 있는 주소입니다.", "정상 도메인 목록")
             phishing != null && phishing.containsHost(link.host) ->
                 LinkVerdict(LinkVerdictType.LISTED, "알려진 피싱 도메인 목록에 있습니다.", "도메인 목록 일치")
+            reputation != null && reputation.reason.isNotBlank() ->
+                LinkVerdict(LinkVerdictType.REPUTATION_CAUTION, reputation.reason.trim(), reputation.basis)
             !aiCaution.isNullOrBlank() ->
                 LinkVerdict(LinkVerdictType.AI_CAUTION, "AI 추정: ${aiCaution.trim()}", "AI 추정")
             else ->
@@ -319,4 +335,8 @@ object LinkGuard {
     /** AI에 보낼 후보인지(화이트리스트·목록 일치가 아닌 링크만). */
     fun needsAiCheck(link: ExtractedLink, phishing: PhishingSet?): Boolean =
         !isWhitelisted(link.host) && !(phishing != null && phishing.containsHost(link.host))
+
+    /** V6.9 온라인 링크 평판 조회 대상인지(화이트리스트·목록 일치가 아닌 링크만). */
+    fun needsReputationCheck(link: ExtractedLink, phishing: PhishingSet?): Boolean =
+        needsAiCheck(link, phishing)
 }

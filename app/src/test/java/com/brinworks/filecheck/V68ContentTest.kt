@@ -55,32 +55,7 @@ class V68ContentTest {
     }
 
     // ---------- 버전 · 배포 ----------
-
-    @Test
-    fun versionIs68_andDocsUpdated() {
-        assertEquals("6.8.0", stringValue("app_version"))
-        assertTrue(gradle.contains("versionCode = 15"))
-        assertTrue(gradle.contains("versionName = \"6.8.0\""))
-        assertFalse("6.7.0이 남으면 안 됩니다", gradle.contains("\"6.7.0\""))
-        assertTrue("설치 페이지 V6.8", html.contains("V6.8"))
-        assertTrue("설치 페이지 버전 표기", html.contains("6.8.0 (versionCode 15)"))
-        assertTrue("푸터 버전", html.contains("v6.8.0 (versionCode 15)"))
-        assertTrue("캐시버스트 ?v=68 배너", html.contains("bringuard_banner.jpg?v=68"))
-        assertTrue("캐시버스트 ?v=68 키리니", html.contains("kirin_badge.png?v=68"))
-        assertTrue("캐시버스트 ?v=68 베이비", html.contains("kirin_baby.png?v=68"))
-        assertTrue("캐시버스트 ?v=68 청년기", html.contains("kirin_youth.png?v=68"))
-        assertFalse("옛 ?v=67 캐시버스트가 남으면 안 됩니다", html.contains("?v=67"))
-        assertTrue("설치 페이지 V6.8 변경 카드", html.contains("V6.8에서 바뀐 점"))
-        assertTrue("설치 페이지 V6.8 인트로 소개", html.contains("브린가드 — AI 바이러스 체크"))
-        assertTrue("설치 페이지 피싱 차단 소개", html.contains("피싱 차단 경고"))
-        assertTrue("설치 페이지 가족 알림 소개", html.contains("가족 위험 알림 번호"))
-        assertTrue("설치 페이지 V6.7 변경 카드 유지", html.contains("V6.7에서 바뀐 점"))
-        assertFalse("테스트 개수 자리표시자가 남으면 안 됩니다", html.contains("__TEST_COUNT__"))
-        assertFalse("README 테스트 개수 자리표시자가 남으면 안 됩니다", readme.contains("__TEST_COUNT__"))
-        assertTrue("README 버전", readme.contains("V6.8 (versionCode 15, versionName 6.8.0)"))
-        assertTrue("README V6.8 절", readme.contains("## V6.8에서 바뀐 점"))
-        assertTrue("README 피싱 차단 절", readme.contains("피싱 차단"))
-    }
+    // V6.8 버전·설치 페이지 검사는 V6.9에서 V69ContentTest로 옮겼습니다(현재 버전 검사는 최신 버전 테스트·GuardianKirinAssetTest가 담당).
 
     // ---------- 1단계: 인트로 ----------
 
