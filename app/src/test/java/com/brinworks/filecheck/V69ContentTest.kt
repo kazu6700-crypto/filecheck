@@ -64,18 +64,39 @@ class V69ContentTest {
         val assets = File("src/main/assets/signatures.json")
         assertTrue("docs 목록 존재", f.exists())
         assertTrue("assets 목록 존재", assets.exists())
-        assertTrue("앱 assets 목록은 20MB 미만", assets.length() < 20L * 1024 * 1024)
+        assertTrue("앱 assets 목록은 다운로드 상한 32MB 미만", assets.length() < 32L * 1024 * 1024)
         assertEquals("assets와 docs는 같은 파일", f.readText(), assets.readText())
-        val s = SignatureSet.parse(f.readText(Charsets.UTF_8))
-        assertTrue("시그니처 20만 건 이상(실제 ${s.count})", s.count >= 200000)
-        assertTrue("시그니처 40만 건 이하(앱 다운로드 상한 32MB)", s.count <= 400000)
-        assertTrue("출처 3곳", s.sources.size >= 3)
-        assertTrue("blackpot 출처 포함", s.sources.any { it.name.contains("blackpot.io") })
-        assertTrue("malicious-hash 출처 포함", s.sources.any { it.name.contains("malicious-hash") })
-        assertTrue("TweetFeed 출처 포함", s.sources.any { it.name.contains("TweetFeed") })
-        assertTrue("CC0 라이선스 표기", s.sources.any { it.license == "CC0-1.0" })
-        assertTrue("MIT 라이선스 표기", s.sources.any { it.license == "MIT" })
+        // 건수 범위는 생성기(update_signatures.py) 기본값과 같은 계약을 쓴다.
+        // 라이브 피드가 하루하루 달라져도(예: blackpot.io 503으로 2곳만 살아 있을 때) 이 불변조건은 지켜진다.
+        val minCount = Regex("--min-count\"[^\\n]*default=(\\d+)").find(updateSignatures)?.groupValues?.get(1)?.toInt()
+            ?: fail("update_signatures.py --min-count 기본값을 찾지 못했습니다")
+        val maxCount = Regex("--max-count\"[^\\n]*default=(\\d+)").find(updateSignatures)?.groupValues?.get(1)?.toInt()
+            ?: fail("update_signatures.py --max-count 기본값을 찾지 못했습니다")
+        assertTrue("최소 건수 기본값이 합리적 범위", minCount in 50000..150000)
+        assertTrue("상한 기본값이 합리적 범위", maxCount in 200000..500000)
+        val text = f.readText(Charsets.UTF_8)
+        val s = SignatureSet.parse(text)
+        val root = JSONObject(text)
+        assertTrue("시그니처 ${minCount}건 이상(실제 ${s.count})", s.count >= minCount)
+        assertTrue("시그니처 상한 ${maxCount}건 이하(실제 ${s.count})", s.count <= maxCount)
         assertEquals("count와 실제 항목 수", s.count, s.hashes.size)
+        assertTrue("모든 해시가 소문자 SHA-256 64자", s.hashes.all { Regex("^[0-9a-f]{64}$").matches(it) })
+        assertTrue("version 형식(YYYY.MM.DD)", Regex("^\\d{4}\\.\\d{2}\\.\\d{2}$").matches(s.version))
+        assertTrue("generated_at 형식(ISO UTC)", Regex("^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$").matches(s.generatedAt))
+        assertEquals("schema", SignatureSet.SCHEMA, root.optString("schema"))
+        assertEquals("hash_algorithm", "sha256", root.optString("hash_algorithm"))
+        val truncated = root.optBoolean("truncated", false)
+        if (truncated) assertEquals("truncated면 상한에서 잘림", maxCount, s.count)
+        // 출처는 그날 살아 있던 무료 공개 피드(최대 3곳)만 쓰고, 필수 필드를 채운다.
+        assertTrue("출처 1곳 이상(실제 ${s.sources.size}곳)", s.sources.size in 1..3)
+        assertTrue("출처 필수 필드", s.sources.all { it.name.isNotBlank() && it.url.startsWith("https://") && it.license.isNotBlank() })
+        assertTrue("알려진 무료 출처만", s.sources.all { src ->
+            (src.name.contains("malicious-hash") && src.license == "MIT") ||
+                (src.name.contains("blackpot.io") && src.license == "CC0-1.0") ||
+                (src.name.contains("TweetFeed") && src.license == "CC0-1.0")
+        })
+        assertTrue("생성기에 세 피드가 모두 설정돼 있다",
+            updateSignatures.contains("malicious-hash") && updateSignatures.contains("blackpot.io") && updateSignatures.contains("TweetFeed"))
     }
 
     // ---------- 피싱 도메인 목록 확대 ----------

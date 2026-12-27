@@ -18,6 +18,7 @@ import json
 import os
 import re
 import sys
+import time
 import urllib.error
 import urllib.request
 
@@ -52,15 +53,29 @@ class PartNotFound(Exception):
     """다음 부품 파일이 없다(404). 다부품 피드의 끝."""
 
 
-def fetch(url, timeout=90):
-    req = urllib.request.Request(url, headers={"User-Agent": UA})
-    try:
-        with urllib.request.urlopen(req, timeout=timeout) as r:
-            return r.read().decode("utf-8", errors="replace")
-    except urllib.error.HTTPError as e:
-        if e.code == 404:
-            raise PartNotFound(url)
-        raise
+def fetch(url, timeout=90, attempts=3):
+    """일시적인 5xx·429·네트워크 오류는 짧게 쉬었다 다시 시도한다.
+
+    404는 다부품 피드의 끝(PartNotFound)이라 재시도하지 않는다.
+    3번 모두 실패하면 마지막 오류를 올려, 상위에서 그 피드만 건너뛰게 한다.
+    """
+    last = None
+    for i in range(attempts):
+        req = urllib.request.Request(url, headers={"User-Agent": UA})
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as r:
+                return r.read().decode("utf-8", errors="replace")
+        except urllib.error.HTTPError as e:
+            if e.code == 404:
+                raise PartNotFound(url)
+            if e.code < 500 and e.code != 429:
+                raise
+            last = e
+        except Exception as e:  # 타임아웃·연결 오류
+            last = e
+        if i + 1 < attempts:
+            time.sleep(1.5 * (i + 1))
+    raise last
 
 
 def part_suffixes():
@@ -84,7 +99,9 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default="docs/signatures.json")
     ap.add_argument("--assets", default="", help="앱 assets로 복사할 경로(선택)")
-    ap.add_argument("--min-count", type=int, default=1000)
+    # 최소 건수는 테스트(V69ContentTest)와 같은 계약이다. 단일 피드가 일시 장애(503)여도
+    # malicious-hash 같은 주 피드 하나만으로는 넘어가지만, 절반 이하로 무너진 목록은 쓰지 않는다.
+    ap.add_argument("--min-count", type=int, default=100000)
     ap.add_argument("--max-count", type=int, default=400000)
     args = ap.parse_args()
 
