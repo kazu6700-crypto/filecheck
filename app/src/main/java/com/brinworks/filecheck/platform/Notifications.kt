@@ -8,14 +8,12 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.net.Uri
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.brinworks.filecheck.MainActivity
 import com.brinworks.filecheck.R
-import com.brinworks.filecheck.engine.PhishingBlockText
 
 /** 브린가드 알림(실시간 감시 상태 1줄, 새 앱 확인, 문자 링크 확인). */
 object Notifications {
@@ -156,8 +154,7 @@ object Notifications {
      * V6.8: 문자 속 링크가 위험할 수 있거나 알림을 가렸을 때. 탭하면 앱에서 그 링크의 판정 근거를 보여 준다.
      * hidden = true 이면 원래 문자 알림을 cancelNotification()으로 가렸다는 뜻이고 제목이 「피싱 차단 경고」가 됩니다.
      * 원본 링크를 자동으로 열지 않고 도메인·위험 근거만 보여 줍니다.
-     * 가족 위험 알림 번호가 저장돼 있으면 「가족에게 알리기」 동작(ACTION_SENDTO 문자 초안)을 붙입니다.
-     * 자동 발송이 아니며 사용자가 문자 앱에서 보내기를 눌러야 발송됩니다(SEND_SMS 권한 없음).
+     * V7.0: 이 알림은 그 폰 사용자 본인에게만 띄웁니다. 다른 번호로 보내는 동작은 없습니다.
      */
     fun postPhishingAlert(
         context: Context,
@@ -166,8 +163,7 @@ object Notifications {
         verdictType: String,
         basis: String,
         reason: String,
-        hidden: Boolean = false,
-        familyNumber: String = ""
+        hidden: Boolean = false
     ) {
         if (!canPost(context)) return
         ensureChannels(context)
@@ -194,20 +190,6 @@ object Notifications {
             .setContentIntent(openAppIntent(context, extras))
             .setAutoCancel(true)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
-        if (familyNumber.isNotBlank()) {
-            try {
-                val digits = familyNumber.trim().replace("-", "").replace(" ", "")
-                val sms = Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:$digits")).apply {
-                    putExtra("sms_body", PhishingBlockText.familySmsDraft(host, path, verdictType))
-                }
-                val send = PendingIntent.getActivity(
-                    context, 12, sms,
-                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-                )
-                builder.addAction(0, context.getString(R.string.phishing_family_action), send)
-            } catch (_: Exception) {
-            }
-        }
         try {
             NotificationManagerCompat.from(context).notify(NOTIF_ID_LINK_ALERT, builder.build())
         } catch (_: SecurityException) {

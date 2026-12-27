@@ -4,7 +4,7 @@
     <string name="app_name">브린가드</string>
     <string name="app_name_en">BRINGUARD</string>
     <string name="app_subtitle">모바일 시큐리티</string>
-    <string name="app_version">6.9.0</string>
+    <string name="app_version">7.0.0</string>
 
     <!-- 첫 화면 -->
     <string name="start_headline">폰을 한 번에 확인합니다.</string>
@@ -376,22 +376,35 @@
     <string name="intro_btn_start">시작하기</string>
     <string name="intro_btn_look_around">나중에 둘러보기</string>
 
-    <!-- V6.8: 피싱 문자 차단(알림 가리기 · 가족 알림 · 차단 기록) -->
+    <!-- V7.0: 자사 포지셔닝 — 광고 없는 모바일 백신 (사실만) -->
+    <string name="intro_positioning_title">광고 없는 모바일 백신</string>
+    <string name="intro_positioning_body">광고가 없습니다. 남의 앱을 멋대로 지우지 않습니다. 왜 의심되는지 근거를 보여 드립니다.</string>
+    <string name="home_positioning">광고 없는 모바일 백신 · 자동 삭제 없음 · 근거를 보여 드립니다</string>
+
+    <!-- V6.8: 피싱 문자 차단(알림 가리기 · 차단 기록) -->
     <string name="phishing_block_title">피싱 알림 자동 가리기</string>
     <string name="phishing_block_on">켜짐 · 위험한 문자 알림을 가리고 피싱 차단 경고를 띄웁니다.</string>
     <string name="phishing_block_off">꺼짐</string>
     <string name="phishing_block_need_access">알림 접근을 허용하시면 위험한 문자 알림을 자동으로 가립니다.</string>
     <string name="phishing_block_need_watch">문자 감시를 켜시면 위험한 문자 알림을 가립니다.</string>
     <string name="phishing_block_scope_note">안드로이드 정책상 문자 원본은 삭제할 수 없어(기본 문자 앱만 가능) 알림만 가리고 경고를 띄웁니다. 문자는 문자 앱에서 확인하실 수 있습니다.</string>
-    <string name="phishing_family_action">가족에게 알리기</string>
     <string name="phishing_block_log_title">피싱 차단 기록</string>
     <string name="phishing_block_log_empty">아직 가린 피싱 문자가 없습니다. 문자 감시와 알림 접근을 켜 두시면 위험한 문자 알림을 가리고 여기에 기록합니다.</string>
     <string name="phishing_block_log_note">기기에만 저장하며 문자 본문·발신번호는 남기지 않습니다. 최근 10건까지 보여 드립니다.</string>
-    <string name="settings_btn_family_alert">가족 위험 알림 번호</string>
-    <string name="family_alert_title">가족 위험 알림 번호</string>
-    <string name="family_alert_info">위험한 문자를 발견하면 이 번호로 알릴 수 있게 경고 알림에 「가족에게 알리기」 버튼을 띄웁니다. 버튼을 누르시면 문자 앱이 열리고 보내기를 누르시면 발송됩니다. 자동으로 보내지 않으며, 설정한 번호는 이 기기에만 저장됩니다. 비워 두시면 이 버튼이 나타나지 않습니다.</string>
-    <string name="family_alert_hint">휴대폰 번호 (비워 두면 사용 안 함)</string>
-    <string name="family_alert_save">저장</string>
-    <string name="family_alert_saved">가족 위험 알림 번호를 %1$s로 저장했습니다.</string>
-    <string name="family_alert_saved_off">가족 위험 알림 번호를 비웠습니다. 가족 알림 버튼이 나타나지 않습니다.</string>
+
+    <!-- V7.0: '이 앱은 안전해요(다시 안 띄우기)' 예외 목록 -->
+    <string name="exemption_action_app">이 앱은 안전해요(다시 안 띄우기)</string>
+    <string name="exemption_action_link">이 주소는 안전해요(다시 안 띄우기)</string>
+    <string name="exemption_undo">무시 해제</string>
+    <string name="exemption_saved">%1$s을(를) 안전 예외로 두었습니다. 다시 띄우지 않습니다.</string>
+    <string name="exemption_removed">안전 예외를 해제했습니다. 다시 주의로 보여 드립니다.</string>
+    <string name="settings_btn_exemptions">안전 예외 목록 (다시 안 띄우기)</string>
+    <string name="exemption_list_title">안전 예외 목록</string>
+    <string name="exemption_list_empty">아직 ‘이 앱은 안전해요’로 무시한 항목이 없습니다. 검사 결과의 주의 항목에서 「이 앱은 안전해요(다시 안 띄우기)」를 누르시면 여기에 모입니다.</string>
+    <string name="exemption_list_note">이 기기에만 저장합니다. 해시 목록에 일치하는 ‘확인된 위협’은 예외로 둘 수 없습니다. 항목을 누르시면 해제하실 수 있습니다.</string>
+    <string name="exemption_remove_title">안전 예외 해제</string>
+    <string name="exemption_remove_msg">「%1$s」을(를) 예외 목록에서 해제하시겠습니까? 해제하시면 다시 주의로 보여 드립니다.</string>
+    <string name="exemption_remove_confirm">해제</string>
+    <string name="exemption_clear_all">전체 해제</string>
+    <string name="exemption_clear_all_msg">안전 예외 목록을 모두 비우시겠습니까? 비우시면 모든 항목을 다시 주의로 보여 드립니다.</string>
 </resources>

@@ -222,6 +222,18 @@
                         android:textStyle="bold" />
                 </LinearLayout>
 
+                <!-- V7.0: 자사 포지셔닝 한 줄 — 광고 없는 모바일 백신 -->
+                <TextView
+                    android:id="@+id/tvHomePositioning"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:gravity="center_horizontal"
+                    android:text="@string/home_positioning"
+                    android:textColor="?attr/g_accent_deep"
+                    android:textSize="11sp"
+                    android:textStyle="bold" />
+
                 <!-- 히어로: 가디언 키리니 (누르면 키리니 방 · 지금 성장 단계 그림) -->
                 <FrameLayout
                     android:id="@+id/heroCard"

@@ -44,32 +44,7 @@ class V69ContentTest {
     }
 
     // ---------- 버전 · 배포 ----------
-
-    @Test
-    fun versionIs69_andDocsUpdated() {
-        assertEquals("6.9.0", stringValue("app_version"))
-        assertTrue(gradle.contains("versionCode = 16"))
-        assertTrue(gradle.contains("versionName = \"6.9.0\""))
-        assertFalse("6.8.0이 남으면 안 됩니다", gradle.contains("\"6.8.0\""))
-        assertTrue("설치 페이지 V6.9", html.contains("V6.9"))
-        assertTrue("설치 페이지 버전 표기", html.contains("6.9.0 (versionCode 16)"))
-        assertTrue("푸터 버전", html.contains("v6.9.0 (versionCode 16)"))
-        assertTrue("캐시버스트 ?v=69 배너", html.contains("bringuard_banner.jpg?v=69"))
-        assertTrue("캐시버스트 ?v=69 키리니", html.contains("kirin_badge.png?v=69"))
-        assertTrue("캐시버스트 ?v=69 베이비", html.contains("kirin_baby.png?v=69"))
-        assertTrue("캐시버스트 ?v=69 청년기", html.contains("kirin_youth.png?v=69"))
-        assertFalse("옛 ?v=68 캐시버스트가 남으면 안 됩니다", html.contains("?v=68"))
-        assertTrue("설치 페이지 V6.9 변경 카드", html.contains("V6.9에서 바뀐 점"))
-        assertTrue("설치 페이지 V6.8 변경 카드 유지", html.contains("V6.8에서 바뀐 점"))
-        assertTrue("설치 페이지 링크 평판 소개", html.contains("링크 평판"))
-        assertTrue("설치 페이지 시그니처 수", html.contains("206,041건"))
-        assertTrue("설치 페이지 피싱 목록 수", html.contains("17,594개"))
-        assertFalse("테스트 개수 자리표시자가 남으면 안 됩니다", html.contains("__TEST_COUNT__"))
-        assertFalse("README 테스트 개수 자리표시자가 남으면 안 됩니다", readme.contains("__TEST_COUNT__"))
-        assertTrue("README 버전", readme.contains("V6.9 (versionCode 16, versionName 6.9.0)"))
-        assertTrue("README V6.9 절", readme.contains("## V6.9에서 바뀐 점"))
-        assertTrue("README 링크 평판 절", readme.contains("## 링크 평판"))
-    }
+    // V6.9 버전·설치 페이지 검사는 V7.0에서 V70ContentTest로 옮겼습니다(현재 버전 검사는 최신 버전 테스트·GuardianKirinAssetTest가 담당).
 
     // ---------- 해시 목록 확대 ----------
 

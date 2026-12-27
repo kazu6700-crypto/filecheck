@@ -32,15 +32,31 @@ data class ResultItem(
     val caution: Boolean,
     val info: Boolean,
     /** 펼쳤을 때 보여 주는 근거 전문. 내보내기에도 이 내용이 들어간다(파일 경로 제외). */
-    val details: List<ResultLine>
+    val details: List<ResultLine>,
+    /** V7.0: '이 앱은 안전해요(다시 안 띄우기)'로 무시할 수 있는 항목이면 그 종류. 확인된 위협·참고·일반 항목은 null. */
+    val exemptionKind: ExemptionKind? = null,
+    /** V7.0: 예외 키(어플은 패키지명, 링크는 호스트). */
+    val exemptionKey: String? = null,
+    /** V7.0: 예외 목록에 있어 주의에서 참고로 내려온 항목. */
+    val exempted: Boolean = false
 ) {
+    /** 예외는 '주의'만 참고로 내린다. 확인된 위협(THREAT)은 예외가 있어도 절대 바뀌지 않는다. */
     val category: ResultCategory
-        get() = when {
-            threat -> ResultCategory.THREAT
-            caution -> ResultCategory.CAUTION
-            info -> ResultCategory.INFO
-            else -> ResultCategory.NORMAL
-        }
+        get() = SafeExemption.applyExemption(
+            when {
+                threat -> ResultCategory.THREAT
+                caution -> ResultCategory.CAUTION
+                info -> ResultCategory.INFO
+                else -> ResultCategory.NORMAL
+            },
+            exempted && exemptionKind != null
+        )
+
+    /** 카드에 보여 주는 한 줄 판정. 무시된 항목은 '무시됨(다시 안 띄우기)' 표시를 붙인다. */
+    val displayVerdict: String
+        get() = if (exempted && exemptionKind != null && category == ResultCategory.INFO) {
+            "${SafeExemption.EXEMPTED_MARK} · $verdictShort"
+        } else verdictShort
 }
 
 /** 단계 하나의 결과 묶음. */

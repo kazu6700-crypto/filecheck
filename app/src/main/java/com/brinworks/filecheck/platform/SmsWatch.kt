@@ -8,6 +8,7 @@ import com.brinworks.filecheck.engine.ActivityKind
 import com.brinworks.filecheck.engine.LinkGuard
 import com.brinworks.filecheck.engine.LinkVerdictType
 import com.brinworks.filecheck.engine.PhishingBlockRecord
+import com.brinworks.filecheck.engine.SafeExemption
 
 /** 문자 감시가 위험하다고 판정한 링크 하나(메모리에서만 씀 — 문자 본문·발신번호는 담지 않음). */
 data class PhishingHit(
@@ -96,13 +97,21 @@ object SmsWatch {
         return true
     }
 
-    /** 문자 본문(메모리)에서 링크를 뽑아 판정하고, 위험 대상 중 가장 위험한 하나를 돌려줍니다. 없으면 null. */
+    /** 문자 본문(메모리)에서 링크를 뽑아 판정하고, 위험 대상 중 가장 위험한 하나를 돌려줍니다. 없으면 null.
+     *  V7.0: '이 주소는 안전해요(다시 안 띄우기)' 예외 목록에 있는 호스트의 '주의' 판정은 경고·가림·차단 기록에서
+     *  뺀다. 피싱 도메인 목록 일치(LISTED — 확인된 위협)는 예외가 있어도 그대로 경고한다. */
     fun findThreat(context: Context, body: String): PhishingHit? {
         val links = LinkGuard.extractLinks(body)
         if (links.isEmpty()) return null
         val results = LinkCheckService(context).checkAll(links)
+        val exemptions = try {
+            SafeExemptionStore.load(context)
+        } catch (_: Exception) {
+            emptyList()
+        }
         val warn = results
             .filter { it.verdict.shouldWarn }
+            .filterNot { SafeExemption.isExemptedLink(exemptions, it.link.host, it.verdict.type) }
             .sortedBy {
                 when (it.verdict.type) {
                     LinkVerdictType.LISTED -> 0
@@ -160,8 +169,7 @@ object SmsWatch {
             verdictType = hit.type.name,
             basis = hit.basis,
             reason = hit.reason,
-            hidden = hidden,
-            familyNumber = WatchPrefs.familyAlertNumber(context)
+            hidden = hidden
         )
     }
 

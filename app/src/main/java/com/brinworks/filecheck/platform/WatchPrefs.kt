@@ -15,7 +15,6 @@ object WatchPrefs {
     private const val KEY_PERIODIC = "periodic_scan_enabled"
     private const val KEY_PERIODIC_LAST_RUN = "periodic_last_run_at"
     private const val KEY_PHISHING_BLOCK = "phishing_notif_block_enabled"
-    private const val KEY_FAMILY_ALERT_NUMBER = "family_alert_number"
 
     private fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
@@ -76,12 +75,5 @@ object WatchPrefs {
 
     fun setPhishingBlockEnabled(context: Context, enabled: Boolean) {
         prefs(context).edit().putBoolean(KEY_PHISHING_BLOCK, enabled).apply()
-    }
-
-    /** V6.8 가족 위험 알림 번호(선택). 비어 있으면 가족 알림 동작이 나타나지 않습니다. */
-    fun familyAlertNumber(context: Context): String = prefs(context).getString(KEY_FAMILY_ALERT_NUMBER, "").orEmpty()
-
-    fun setFamilyAlertNumber(context: Context, number: String) {
-        prefs(context).edit().putString(KEY_FAMILY_ALERT_NUMBER, number.trim()).apply()
     }
 }

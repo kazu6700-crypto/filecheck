@@ -39,8 +39,9 @@ data class LastScanSummary(
             items: List<ResultItem>,
             cancelled: Boolean
         ): LastScanSummary {
+            // V7.0: '이 앱은 안전해요'로 무시한 항목은 마지막 검사 요약에서도 주의에서 뺀다.
             val flaggedItems = items
-                .filter { it.threat || it.caution }
+                .filter { it.threat || it.category == ResultCategory.CAUTION }
                 .sortedWith(compareBy<ResultItem> { !it.threat }.thenBy { it.title.lowercase() })
                 .take(MAX_FLAGGED)
                 .map { FlaggedItem(it.title, it.verdictShort, it.threat, it.caution) }

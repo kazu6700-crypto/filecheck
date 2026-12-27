@@ -72,8 +72,14 @@ class PeriodicScanWorker(
             }
             val findings = enriched.filter { !it.isSystem }.map { AppJudge.judge(it, now) }
             val threats = findings.count { it.confirmedThreat }
-            val cautions = findings.count { it.category == com.brinworks.filecheck.engine.ResultCategory.CAUTION }
-            val items = AppJudge.toResultItems(findings)
+            // V7.0: '이 앱은 안전해요' 예외 목록에 있는 앱의 '주의'는 건수와 목록에서 뺀다. 확인된 위협은 그대로다.
+            val exemptPackages = try {
+                SafeExemptionStore.appKeys(ctx)
+            } catch (_: Exception) {
+                emptySet<String>()
+            }
+            val items = AppJudge.toResultItems(findings, exemptPackages = exemptPackages)
+            val cautions = items.count { it.category == com.brinworks.filecheck.engine.ResultCategory.CAUTION }
 
             WatchPrefs.setLastScan(ctx, now, threats, cautions)
             WatchPrefs.setPeriodicLastRunAt(ctx, now)

@@ -67,7 +67,10 @@ import com.brinworks.filecheck.engine.AppUsageEntry
 import com.brinworks.filecheck.engine.AppReport
 import com.brinworks.filecheck.engine.ApkJudgement
 import com.brinworks.filecheck.engine.AtomicCancellation
+import com.brinworks.filecheck.engine.ExemptionEntry
+import com.brinworks.filecheck.engine.ExemptionKind
 import com.brinworks.filecheck.engine.Ev
+import com.brinworks.filecheck.engine.SafeExemption
 import com.brinworks.filecheck.engine.ExtractedLink
 import com.brinworks.filecheck.engine.FileResult
 import com.brinworks.filecheck.engine.GuardianHomeState
@@ -127,6 +130,7 @@ import com.brinworks.filecheck.platform.PermissionStore
 import com.brinworks.filecheck.platform.PhishingBlockStore
 import com.brinworks.filecheck.platform.PhishingRepository
 import com.brinworks.filecheck.platform.RealtimeWatchService
+import com.brinworks.filecheck.platform.SafeExemptionStore
 import com.brinworks.filecheck.platform.SafSource
 import com.brinworks.filecheck.platform.SignatureRepository
 import com.brinworks.filecheck.platform.SmsLinkListenerService
@@ -371,6 +375,12 @@ class MainActivity : AppCompatActivity() {
     private var pendingSmsWarning: SmsWarning? = null
     private var healFound = false
     private var pendingCelebrate = false
+    /** V7.0: '이 앱은 안전해요(다시 안 띄우기)' 예외 목록(기기 안 저장). */
+    private var exemptionEntries: List<ExemptionEntry> = emptyList()
+    /** V7.0: 예외 토글 뒤 결과 요약 문구를 다시 계산할 때 쓰는 값. */
+    private var resultIncomplete = false
+    private var resultSkippedAny = false
+    private var resultSummaryKind: StepKind? = null
 
     /** V6.5: 권한 행 하나의 배지 · 보조 안내 · 「앱 정보 열기」 버튼 뷰 묶음. */
     private data class PermRowViews(
@@ -578,8 +588,10 @@ class MainActivity : AppCompatActivity() {
         Notifications.ensureChannels(this)
 
         resultAdapter = ResultAdapter()
+        resultAdapter.onExemptToggle = { item -> onResultExemptToggled(item) }
         rvResults.layoutManager = LinearLayoutManager(this)
         rvResults.adapter = resultAdapter
+        exemptionEntries = SafeExemptionStore.load(this)
 
         btnSettings.setOnClickListener { showSettingsDialog() }
         btnLog.setOnClickListener { showScreen(Screen.LOG) }
@@ -1311,10 +1323,19 @@ class MainActivity : AppCompatActivity() {
             if (w.type == LinkVerdictType.REPUTATION_CAUTION.name) append("\n").append(getString(R.string.link_reputation_scope))
         }
         view.findViewById<TextView>(R.id.tvWarningDetail).text = detail
-        AlertDialog.Builder(this)
+        val builder = AlertDialog.Builder(this)
             .setView(view)
             .setPositiveButton(R.string.dialog_confirm, null)
-            .show()
+        // V7.0: '주의'(AI 추정 · 링크 평판)만 '이 주소는 안전해요(다시 안 띄우기)'로 무시할 수 있습니다.
+        //       피싱 도메인 목록 일치(LISTED — 확인된 위협)에는 이 버튼을 보여 주지 않습니다.
+        val verdictType = LinkVerdictType.entries.firstOrNull { it.name == w.type }
+        if (verdictType != null && SafeExemption.isExemptibleLinkType(verdictType)) {
+            builder.setNeutralButton(R.string.exemption_action_link) { _, _ ->
+                SafeExemptionStore.add(this, ExemptionKind.LINK, SafeExemption.linkKey(w.host), w.host)
+                toast(getString(R.string.exemption_saved, w.host))
+            }
+        }
+        builder.show()
     }
 
     // ---------- 시그니처 목록 ----------
@@ -3361,7 +3382,11 @@ class MainActivity : AppCompatActivity() {
                     threat = threat,
                     caution = caution,
                     info = info,
-                    details = lines
+                    details = lines,
+                    // V7.0: 링크 '주의'(AI 추정 · 링크 평판)만 '이 주소는 안전해요' 예외 대상입니다.
+                    // 피싱 도메인 목록 일치(LISTED — 확인된 위협)는 예외로 둘 수 없습니다.
+                    exemptionKind = if (caution && SafeExemption.isExemptibleLinkType(v.type)) ExemptionKind.LINK else null,
+                    exemptionKey = if (caution && SafeExemption.isExemptibleLinkType(v.type)) SafeExemption.linkKey(l.host) else null
                 )
             )
         }
@@ -3451,9 +3476,11 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun renderResult(list: List<StepOutcome>, inc: List<PermissionIncrease>, cancelled: Boolean) {
-        outcomes = list
+        // V7.0: 예외 목록('이 앱은 안전해요')을 불러와 주의 항목에 적용합니다(확인된 위협은 그대로).
+        exemptionEntries = SafeExemptionStore.load(this)
+        outcomes = list.map { o -> o.copy(items = o.items.map { withExemption(it) }) }
         increases = inc
-        allItems = list.flatMap { it.items }
+        allItems = outcomes.flatMap { it.items }
         resultFilter = ResultFilter.ALL
         suppressFilter = true
         filterGroup.check(R.id.chipAll)
@@ -3474,6 +3501,9 @@ class MainActivity : AppCompatActivity() {
         WatchPrefs.setLastScan(this, lastScanAt, totalThreats, totalCautions)
         resultHeadline = ResultSummary.headline(totalThreats, incompleteAny)
         val summaryKind = if (list.count { it.executed } > 1) StepKind.APK else dominantKind
+        resultIncomplete = incompleteAny
+        resultSkippedAny = skippedAny
+        resultSummaryKind = summaryKind
         resultSecondary = if (incompleteAny) {
             "검사가 끝까지 이어지지 않아 일부만 확인했습니다." +
                 if (totalCautions > 0) " 주의 ${totalCautions}개." else ""
@@ -3496,7 +3526,7 @@ class MainActivity : AppCompatActivity() {
         // V6.3: 마지막 검사 요약을 기기에 저장해 ‘로그 보기’에서 다시 보여 줍니다(건수 + 어떤 항목이었는지).
         OnboardingPrefs.setLastResultJson(
             this,
-            LastScanCodec.encode(LastScanSummary.from(lastScanAt, list, allItems, cancelled))
+            LastScanCodec.encode(LastScanSummary.from(lastScanAt, outcomes, allItems, cancelled))
         )
         // V6.3: 키리니 먹이 지급(전체 3개 · 부분 1개, 각 하루 1회) + 깨끗한 검사 가챠(약 10% 황금 먹이)
         applyFoodReward(list, totalThreats, cancelled)
@@ -3540,6 +3570,59 @@ class MainActivity : AppCompatActivity() {
 
     private fun stepItems(kind: StepKind?): List<ResultItem> =
         outcomes.firstOrNull { it.kind == kind }?.items ?: emptyList()
+
+    // ---------- V7.0 '이 앱은 안전해요(다시 안 띄우기)' 예외 ----------
+
+    /**
+     * V7.0: 예외 목록을 결과 항목 하나에 적용합니다.
+     * - 예외 대상(주의)이고 예외 목록에 같은 키가 있으면 주의에서 참고로 내립니다(무시됨 표시).
+     * - 확인된 위협(해시 일치 등)과 예외 대상이 아닌 항목은 절대 바꾸지 않습니다.
+     */
+    private fun withExemption(item: ResultItem): ResultItem {
+        val kind = item.exemptionKind
+        val key = item.exemptionKey
+        if (kind == null || key.isNullOrEmpty()) return item.copy(exempted = false)
+        val exempt = !item.threat && SafeExemption.isExemptible(ResultCategory.CAUTION) &&
+            SafeExemption.isExempt(exemptionEntries, kind, key)
+        return item.copy(exempted = exempt)
+    }
+
+    /** 결과 카드의 「이 앱은 안전해요(다시 안 띄우기)」 / 「무시 해제」를 누르셨을 때. */
+    private fun onResultExemptToggled(item: ResultItem) {
+        val kind = item.exemptionKind ?: return
+        val key = item.exemptionKey ?: return
+        if (item.exempted) {
+            SafeExemptionStore.remove(this, kind, key)
+            toast(getString(R.string.exemption_removed))
+        } else {
+            SafeExemptionStore.add(this, kind, key, item.title)
+            toast(getString(R.string.exemption_saved, item.title))
+        }
+        refreshResultAfterExemption()
+    }
+
+    /** 예외 목록이 바뀌면 결과 화면의 분류·건수·칩·목록을 다시 그립니다. */
+    private fun refreshResultAfterExemption() {
+        exemptionEntries = SafeExemptionStore.load(this)
+        outcomes = outcomes.map { o -> o.copy(items = o.items.map { withExemption(it) }) }
+        allItems = outcomes.flatMap { it.items }
+        val totalThreats = allItems.count { it.threat }
+        val totalCautions = allItems.count { it.category == ResultCategory.CAUTION }
+        val infoCount = allItems.count { it.category == ResultCategory.INFO }
+        resultHeadline = ResultSummary.headline(totalThreats, resultIncomplete)
+        resultSecondary = if (resultIncomplete) {
+            "검사가 끝까지 이어지지 않아 일부만 확인했습니다." +
+                if (totalCautions > 0) " 주의 ${totalCautions}개." else ""
+        } else {
+            ResultSummary.secondary(totalCautions, resultSummaryKind ?: StepKind.APP, resultSkippedAny)
+        }
+        tvVerdict.text = resultHeadline
+        tvVerdictNote.text = resultSecondary
+        tvSummaryNums.text = "확인된 위협 $totalThreats\n주의 $totalCautions\n참고 $infoCount\n전체 ${allItems.size}개"
+        buildStepChips()
+        updateFilterChips()
+        applyResultFilter()
+    }
 
     /** V6.3: 검사 완료 먹이 지급과 가챠. 결과 화면 아래 한 줄로만 보여 줍니다(확률·수치 비노출). */
     private fun applyFoodReward(list: List<StepOutcome>, threats: Int, cancelled: Boolean) {
@@ -3883,8 +3966,8 @@ class MainActivity : AppCompatActivity() {
             onboardingFromSettings = true
             showScreen(Screen.ONBOARDING)
         })
-        // V6.8: 가족 위험 알림 번호(선택 입력 · 비어 있으면 동작 안 함)
-        ll.addView(settingsButton(getString(R.string.settings_btn_family_alert)) { showFamilyAlertDialog() })
+        // V7.0: 안전 예외 목록(다시 안 띄우기) — 목록 보기 · 해제
+        ll.addView(settingsButton(getString(R.string.settings_btn_exemptions)) { showExemptionListDialog() })
         ll.addView(settingsButton(getString(R.string.settings_btn_ai)) { showAiSettingsDialog() })
         ll.addView(settingsButton(getString(R.string.settings_btn_link_reputation)) { showLinkReputationSettingsDialog() })
         ll.addView(settingsButton(getString(R.string.settings_btn_sig_refresh)) { refreshSignature(auto = false) })
@@ -3898,34 +3981,54 @@ class MainActivity : AppCompatActivity() {
             .show()
     }
 
-    /** V6.8: 가족 위험 알림 번호(선택 입력). 비어 있으면 동작하지 않습니다.
-     *  SEND_SMS 권한 없이, 경고 알림의 「가족에게 알리기」 버튼(ACTION_SENDTO 문자 초안)에만 씁니다. 자동 발송하지 않습니다. */
-    private fun showFamilyAlertDialog() {
-        val ll = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(20), dp(8), dp(20), 0)
+    /** V7.0: '이 앱은 안전해요(다시 안 띄우기)' 예외 목록 — 목록 보기 · 해제.
+     *  해시 일치처럼 '확인된 위협'은 예외로 둘 수 없어 여기에도 오를 수 없습니다. */
+    private fun showExemptionListDialog() {
+        val entries = SafeExemptionStore.load(this)
+        if (entries.isEmpty()) {
+            AlertDialog.Builder(this)
+                .setTitle(R.string.exemption_list_title)
+                .setMessage(R.string.exemption_list_empty)
+                .setPositiveButton(R.string.dialog_close, null)
+                .show()
+            return
         }
-        val info = TextView(this).apply {
-            text = getString(R.string.family_alert_info)
-            textSize = 12f
-            setLineSpacing(0f, 1.2f)
-            setTextColor(pal().muted)
-        }
-        val et = EditText(this).apply {
-            hint = getString(R.string.family_alert_hint)
-            inputType = InputType.TYPE_CLASS_PHONE
-            setText(WatchPrefs.familyAlertNumber(this@MainActivity))
-        }
-        ll.addView(info)
-        ll.addView(et)
+        val labels = entries.map { e ->
+            "${SafeExemption.rowLabel(e)}\n${formatDateTime(e.addedAtMillis)} 저장"
+        }.toTypedArray()
         AlertDialog.Builder(this)
-            .setTitle(R.string.family_alert_title)
-            .setView(ll)
-            .setPositiveButton(R.string.family_alert_save) { _, _ ->
-                val number = et.text?.toString().orEmpty().trim()
-                WatchPrefs.setFamilyAlertNumber(this, number)
-                if (number.isEmpty()) toast(getString(R.string.family_alert_saved_off))
-                else toast(getString(R.string.family_alert_saved, number))
+            .setTitle(R.string.exemption_list_title)
+            .setMessage(R.string.exemption_list_note)
+            .setItems(labels) { _, index ->
+                val e = entries.getOrNull(index) ?: return@setItems
+                confirmRemoveExemption(e)
+            }
+            .setNeutralButton(R.string.exemption_clear_all) { _, _ -> confirmClearAllExemptions() }
+            .setPositiveButton(R.string.dialog_close, null)
+            .show()
+    }
+
+    private fun confirmRemoveExemption(e: ExemptionEntry) {
+        AlertDialog.Builder(this)
+            .setTitle(R.string.exemption_remove_title)
+            .setMessage(getString(R.string.exemption_remove_msg, SafeExemption.rowLabel(e)))
+            .setPositiveButton(R.string.exemption_remove_confirm) { _, _ ->
+                SafeExemptionStore.remove(this, e.kind, e.key)
+                toast(getString(R.string.exemption_removed))
+                showExemptionListDialog()
+            }
+            .setNegativeButton(R.string.dialog_close, null)
+            .show()
+    }
+
+    private fun confirmClearAllExemptions() {
+        AlertDialog.Builder(this)
+            .setTitle(R.string.exemption_clear_all)
+            .setMessage(R.string.exemption_clear_all_msg)
+            .setPositiveButton(R.string.exemption_clear_all) { _, _ ->
+                SafeExemptionStore.clear(this)
+                toast(getString(R.string.exemption_removed))
+                showExemptionListDialog()
             }
             .setNegativeButton(R.string.dialog_close, null)
             .show()
@@ -4551,6 +4654,30 @@ class MainActivity : AppCompatActivity() {
         box.addView(label(getString(R.string.intro_badge), 11f, c.accentDeep, bold = true, top = 4).apply { gravity = Gravity.CENTER_HORIZONTAL })
         box.addView(label(getString(R.string.intro_headline), 24f, c.navy, bold = true, top = 4).apply { gravity = Gravity.CENTER_HORIZONTAL })
         box.addView(label(getString(R.string.intro_lead), 13f, c.muted, top = 6).apply { gravity = Gravity.CENTER_HORIZONTAL })
+
+        // V7.0: 자사 포지셔닝 — 광고 없는 모바일 백신 (사실만)
+        val positioning = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = ContextCompat.getDrawable(this@MainActivity, R.drawable.bg_accent_card)
+            setPadding(dp(14), dp(10), dp(14), dp(10))
+        }
+        positioning.addView(TextView(this).apply {
+            text = getString(R.string.intro_positioning_title)
+            textSize = 14f
+            setTextColor(c.accentDeep)
+            setTypeface(typeface, android.graphics.Typeface.BOLD)
+        })
+        positioning.addView(TextView(this).apply {
+            text = getString(R.string.intro_positioning_body)
+            textSize = 12f
+            setTextColor(c.navy)
+            setLineSpacing(0f, 1.25f)
+            setPadding(0, dp(3), 0, 0)
+        })
+        box.addView(
+            positioning,
+            LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(10) }
+        )
 
         // 브린가드의 기술(실제 구현 범위)
         box.addView(label(getString(R.string.intro_tech_title), 12f, c.accentDeep, bold = true, top = 16))

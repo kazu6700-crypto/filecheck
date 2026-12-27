@@ -78,7 +78,7 @@ object PhishingBlockCodec {
         (listOf(record) + existing).take(MAX_RECORDS)
 }
 
-/** 피싱 차단 기록 · 가족 알림 문구 도우미. */
+/** 피싱 차단 기록 문구 도우미. */
 object PhishingBlockText {
 
     fun typeLabel(verdictType: String): String = when (verdictType) {
@@ -98,17 +98,5 @@ object PhishingBlockText {
             .append(" · ").append(actionLabel(r.hidden))
         if (r.reason.isNotBlank()) sb.append("\n   ").append(r.reason)
         return sb.toString()
-    }
-
-    /**
-     * 가족에게 보내는 문자 초안. 도메인과 판정 근거만 담고, 원래 문자 본문·발신번호는 담지 않습니다.
-     * 자동 발송하지 않고, 가족 알림 동작(PendingIntent · ACTION_SENDTO)으로 문자 앱에 미리 채워 넣기만 합니다.
-     */
-    fun familySmsDraft(host: String, path: String, verdictType: String): String {
-        val address = if (path.isEmpty()) host else "$host$path"
-        return "브린가드: 위험한 문자(피싱 의심)가 감지되었습니다.\n" +
-            "주소: $address\n" +
-            "판정: ${typeLabel(verdictType)}\n" +
-            "링크를 누르지 마시고 발신처를 확인해 주세요."
     }
 }

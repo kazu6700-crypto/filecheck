@@ -11,8 +11,10 @@ import android.os.IBinder
 import androidx.core.content.ContextCompat
 import com.brinworks.filecheck.engine.AppJudge
 import com.brinworks.filecheck.engine.AppRecord
+import com.brinworks.filecheck.engine.ExemptionKind
 import com.brinworks.filecheck.engine.PermissionIncrease
 import com.brinworks.filecheck.engine.PermissionWatch
+import com.brinworks.filecheck.engine.SafeExemption
 import com.brinworks.filecheck.engine.SignatureSet
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -144,11 +146,18 @@ class RealtimeWatchService : Service() {
             store.save(snapshot)
         }
 
+        // V7.0: '이 앱은 안전해요(다시 안 띄우기)'로 무시한 앱은 '주의' 알림을 다시 띄우지 않는다.
+        //       해시 일치(확인된 위협)는 예외가 있어도 그대로 알린다.
+        val exempted = try {
+            SafeExemption.isExempt(SafeExemptionStore.load(this), ExemptionKind.APP, pkg)
+        } catch (_: Exception) {
+            false
+        }
         when {
             hashMatch -> Notifications.postAppAlert(
                 this, finding.label, "알려진 악성코드 목록의 해시와 일치합니다."
             )
-            finding.flagged -> Notifications.postAppAlert(
+            finding.flagged && !exempted -> Notifications.postAppAlert(
                 this, finding.label,
                 finding.reasonSentence.ifBlank { "접근성 서비스가 켜져 있습니다." }
             )

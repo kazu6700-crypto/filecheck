@@ -86,7 +86,8 @@ class LastScanTest {
         val main = File("src/main/java/com/brinworks/filecheck/MainActivity.kt").readText()
         val layout = File("src/main/res/layout/activity_main.xml").readText()
         assertTrue(main.contains("OnboardingPrefs.setLastResultJson("))
-        assertTrue(main.contains("LastScanCodec.encode(LastScanSummary.from(lastScanAt, list, allItems, cancelled))"))
+        // V7.0: 예외 적용 후의 결과(outcomes) 기준으로 요약을 저장합니다.
+        assertTrue(main.contains("LastScanCodec.encode(LastScanSummary.from(lastScanAt, outcomes, allItems, cancelled))"))
         assertTrue(main.contains("updateLastScanCard()"))
         assertTrue(layout.contains("android:id=\"@+id/tvLastScanBody\""))
         // 말풍선 안내가 실제 동선(‘로그 보기’의 ‘마지막 검사’)과 맞아야 합니다.

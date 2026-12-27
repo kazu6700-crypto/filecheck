@@ -23,7 +23,7 @@ import java.io.File
  *
  * 1단계 인트로(처음 실행에만) → 2단계 권한 안내 리스트 5행(‘왜 필요한지’ 기본 노출).
  * 피싱 문자 차단: 알림 접근 단계에서 cancelNotification()으로 가리기 + 「피싱 차단 경고」 알림 +
- * 차단 기록(로그 보기) · 「피싱 알림 자동 가리기」 토글(기본 ON) · 가족 위험 알림 번호(ACTION_SENDTO 초안 · SEND_SMS 없음).
+ * 차단 기록(로그 보기) · 「피싱 알림 자동 가리기」 토글(기본 ON). V6.8에 있던 가족 위험 알림 번호는 V7.0에서 뺐습니다.
  * 버전 6.8.0 (versionCode 15) · ?v=68 · ‘치료’ 문구 3곳 유지.
  */
 class V68ContentTest {
@@ -222,40 +222,30 @@ class V68ContentTest {
         assertTrue("차단 기록 저장", smsWatch.contains("PhishingBlockStore.add("))
         assertTrue("오늘의 활동에도 기록", smsWatch.contains("ActivityKind.LINK, \"피싱 문자 알림 가림\""))
         assertTrue("경고 알림 호출", smsWatch.contains("Notifications.postPhishingAlert("))
-        assertTrue("가족 번호 전달", smsWatch.contains("familyNumber = WatchPrefs.familyAlertNumber(context)"))
         assertTrue("기존 LinkCheckService(피싱 도메인 목록 · LinkSanitizer 경유 AI) 재사용", smsWatch.contains("LinkCheckService(context).checkAll(links)"))
         assertTrue("기존 LinkGuard.extractLinks 재사용", smsWatch.contains("LinkGuard.extractLinks(body)"))
         assertTrue("위험 판정만 경고 대상", smsWatch.contains(".filter { it.verdict.shouldWarn }"))
     }
 
     @Test
-    fun phishingBlock_warningNotification_honestAndFamilyDraft() {
+    fun phishingBlock_warningNotification_honestOwnOnly() {
         assertTrue(notifications.contains("fun postPhishingAlert("))
         assertTrue("가렸을 때 제목은 「피싱 차단 경고」", notifications.contains("val title = if (hidden) \"피싱 차단 경고\" else \"위험한 문자 링크 감지\""))
         assertTrue("도메인·근거만 표시(원본 링크 자동 열기 없음)", notifications.contains("주소: \$display"))
         assertTrue("가렸다는 안내 한 줄", notifications.contains("위험한 문자 알림을 가렸습니다"))
         assertTrue("탭하면 앱의 판정 근거 대화상자로", notifications.contains("putExtra(EXTRA_OPEN_LINK_VERDICT, true)"))
         assertFalse("원본 링크를 자동으로 여는 인텐트가 없어야 합니다", notifications.contains("ACTION_VIEW"))
-        // 가족 알림: ACTION_SENDTO 초안 — 자동 발송 없음(SEND_SMS 권한 없음)
-        assertTrue("가족 알림 동작은 ACTION_SENDTO", notifications.contains("Intent.ACTION_SENDTO"))
-        assertTrue("미리 채워진 문자 초안", notifications.contains("PhishingBlockText.familySmsDraft(host, path, verdictType)"))
-        assertTrue("sms_body로 초안 전달", notifications.contains("putExtra(\"sms_body\""))
-        assertTrue("번호가 있을 때만 동작", notifications.contains("if (familyNumber.isNotBlank())"))
+        // V7.0: 다른 번호로 보내는 동작(ACTION_SENDTO 문자 초안)은 뺐습니다 — 이 폰 사용자 본인에게만 알립니다.
+        assertFalse("타인 번호로 보내는 문자 초안(ACTION_SENDTO) 없음", notifications.contains("ACTION_SENDTO"))
         assertFalse("문자 자동 발송(SmsManager)은 하지 않습니다", notifications.contains("SmsManager"))
         assertFalse("매니페스트에 SEND_SMS 권한을 추가하지 않습니다", manifest.contains("SEND_SMS"))
         assertFalse("매니페스트에 CALL_PHONE 권한을 추가하지 않습니다", manifest.contains("CALL_PHONE"))
-        // 가족 초안에는 도메인과 판정만, 원문·발신번호 없음
-        val draft = PhishingBlockText.familySmsDraft("scam.example", "/pay", LinkVerdictType.LISTED.name)
-        assertTrue(draft.contains("scam.example/pay"))
-        assertTrue(draft.contains("알려진 피싱 도메인 목록 일치"))
-        assertTrue(draft.contains("브린가드"))
     }
 
     @Test
     fun phishingBlock_toggleDefaultOn_andNeedsNotificationAccess() {
         assertTrue("토글 기본값은 켜짐(ON)", watchPrefs.contains("fun phishingBlockEnabled(context: Context): Boolean = prefs(context).getBoolean(KEY_PHISHING_BLOCK, true)"))
         assertTrue(watchPrefs.contains("fun setPhishingBlockEnabled(context: Context, enabled: Boolean)"))
-        assertTrue(watchPrefs.contains("fun familyAlertNumber(context: Context): String = prefs(context).getString(KEY_FAMILY_ALERT_NUMBER, \"\").orEmpty()"))
         assertEquals("피싱 알림 자동 가리기", stringValue("phishing_block_title"))
         val dialog = block("private fun showSmsWatchDialog()", "private fun showSmsDialog()")
         assertTrue("문자 감시 안내에 토글 스위치", dialog.contains("MaterialSwitch(this).apply"))
@@ -312,26 +302,18 @@ class V68ContentTest {
         assertTrue(line.contains("알림 가림"))
     }
 
-    // ---------- 가족 위험 알림 번호(선택 설정) ----------
+    // ---------- V7.0: 가족 위험 알림 번호 제거 ----------
 
     @Test
-    fun familyAlertNumber_isOptionalSettingWithoutSmsPermission() {
-        assertEquals("가족 위험 알림 번호", stringValue("settings_btn_family_alert"))
-        val settings = block("private fun showSettingsDialog()", "private fun showFamilyAlertDialog()")
-        assertTrue("설정에 가족 위험 알림 번호 버튼", settings.contains("R.string.settings_btn_family_alert"))
-        assertTrue(settings.contains("showFamilyAlertDialog()"))
-        val dlg = block("private fun showFamilyAlertDialog()", "/** V6 테마 설정")
-        assertTrue(dlg.contains("R.string.family_alert_info"))
-        assertTrue(dlg.contains("R.string.family_alert_hint"))
-        assertTrue("숫자 입력은 전화 키패드", dlg.contains("InputType.TYPE_CLASS_PHONE"))
-        assertTrue("현재 저장값을 보여 줍니다", dlg.contains("WatchPrefs.familyAlertNumber(this@MainActivity)"))
-        assertTrue("비우면 해제", dlg.contains("WatchPrefs.setFamilyAlertNumber(this, number)"))
-        assertTrue(dlg.contains("R.string.family_alert_saved"))
-        assertTrue(dlg.contains("R.string.family_alert_saved_off"))
-        assertTrue("안내: 자동으로 보내지 않습니다", stringValue("family_alert_info")!!.contains("자동으로 보내지 않으며"))
-        assertTrue("안내: 비워 두면 동작 안 함", stringValue("family_alert_info")!!.contains("비워 두시면"))
-        assertTrue("저장 문구는 %1\$s", stringValue("family_alert_saved")!!.contains("%1\$s"))
-        assertTrue("가족 알림 동작 이름", stringValue("phishing_family_action") == "가족에게 알리기")
+    fun familyAlertNumber_removedInV70() {
+        // V7.0: 타인 번호로 알리는 기능을 뺐습니다 — 피싱 의심 문자는 그 폰 사용자 본인에게만 알립니다.
+        assertFalse("가족 알림 문자열이 남으면 안 됩니다", strings.contains("가족"))
+        assertFalse("가족 알림 문구 도우미가 남으면 안 됩니다", File("src/main/java/com/brinworks/filecheck/engine/PhishingBlockRecord.kt").readText().contains("familySmsDraft"))
+        assertFalse("가족 번호 설정이 남으면 안 됩니다", watchPrefs.contains("familyAlert"))
+        assertFalse("가족 번호 전달이 남으면 안 됩니다", smsWatch.contains("familyAlert"))
+        assertFalse("가족 알림 동작이 남으면 안 됩니다", notifications.contains("family"))
+        assertFalse("설정 대화상자에 가족 항목이 남으면 안 됩니다", main.contains("showFamilyAlertDialog"))
+        assertFalse("가족 알림 번호 문자열이 남으면 안 됩니다", main.contains("settings_btn_family_alert"))
     }
 
     // ---------- 유지 ----------

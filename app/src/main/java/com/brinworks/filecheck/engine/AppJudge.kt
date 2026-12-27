@@ -337,7 +337,9 @@ object AppJudge {
     /** 결과 목록 항목으로 바꾼다. 파일 경로는 넣지 않는다. */
     fun toResultItems(
         findings: List<AppFinding>,
-        increases: List<PermissionIncrease> = emptyList()
+        increases: List<PermissionIncrease> = emptyList(),
+        /** V7.0: '이 앱은 안전해요' 예외 목록에 있는 패키지명(소문자). 주의 항목만 참고로 내린다. */
+        exemptPackages: Set<String> = emptySet()
     ): List<ResultItem> {
         val incByPkg = increases.associateBy { it.packageName }
         return findings.filter { !it.isSystem }.map { f ->
@@ -397,6 +399,9 @@ object AppJudge {
                 f.evidence.isNotEmpty() -> "참고 · ${f.evidence.first().text}"
                 else -> "확인된 주의 신호 없음"
             }
+            // V7.0: 예외는 주의(접근성 사용 중 · AI 추정)에만 준다. 확인된 위협(해시 일치)은 예외 대상이 아니다.
+            val exemptionKey = if (caution) SafeExemption.appKey(f.packageName) else null
+            val exempted = exemptionKey != null && exemptPackages.contains(exemptionKey)
             ResultItem(
                 id = "app:" + f.packageName,
                 kind = StepKind.APP,
@@ -406,7 +411,10 @@ object AppJudge {
                 threat = threat,
                 caution = caution,
                 info = info,
-                details = lines
+                details = lines,
+                exemptionKind = if (exemptionKey != null) ExemptionKind.APP else null,
+                exemptionKey = exemptionKey,
+                exempted = exempted
             )
         }
     }

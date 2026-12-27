@@ -37,6 +37,15 @@ object GuardianIntro {
     const val PROMISE_NO_ADS = "광고 · 계정 · 유료 구독이 없습니다."
     const val PROMISE_NO_UPLOAD = "민감한 파일 내용 · 문자 본문은 외부로 보내지 않습니다."
 
+    /**
+     * V7.0 자사 포지셔닝 — “광고 없는 모바일 백신”.
+     * 사실에 근거한 범위로만 쓴다: 광고 0(광고를 넣지 않음) · 자동 삭제 0(읽기 전용, 사용자가 고른 항목만 삭제) ·
+     * 3단 판정과 근거 표시. 과장·‘자체 연구소’ 같은 허풍 금지.
+     */
+    const val POSITIONING_TITLE = "광고 없는 모바일 백신"
+    const val POSITIONING_BODY = "광고가 없습니다. 남의 앱을 멋대로 지우지 않습니다. 왜 의심되는지 근거를 보여 드립니다."
+    const val HOME_POSITIONING = "광고 없는 모바일 백신 · 자동 삭제 없음 · 근거를 보여 드립니다"
+
     const val HONEST_NOTE = "해시 목록에 없는 어플은 ‘위험’으로 단정하지 않습니다. 확정은 알려진 악성코드 해시와 일치할 때만입니다. AI 추정은 무료 API 키를 직접 넣으셨을 때만 동작하며, 링크의 호스트·경로와 앱 메타데이터만 보냅니다."
 
     const val START = "시작하기"
