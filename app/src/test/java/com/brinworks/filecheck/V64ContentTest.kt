@@ -16,7 +16,7 @@ import java.io.File
  * - P2-5 ‘문자 감시’ 대화상자 중립 버튼 라벨 중복 → “문자 감시 화면 보기”
  * - P3-1 온보딩 허용 뒤 버튼 문구 → `GuardianOnboardingTest`
  * - P3-2 클리너 탭 폴더 고르기 버튼도 홈 ‘정리’ 카드처럼 설명 대화상자를 거침
- * - ‘치료’→‘보호’ 3곳은 대표님 확인 대기라 이번에도 그대로 둡니다
+ * - ‘치료’→‘보호’ 3곳은 V8.1에서 대표님 승인으로 반영했습니다
  */
 class V64ContentTest {
 
@@ -122,12 +122,12 @@ class V64ContentTest {
         assertTrue(main.contains("btnCleanerShortcut.setOnClickListener { showCleanerPickIntro(viewCleaner = true) }"))
     }
 
-    @Test fun treatmentWording_stillUntouchedPendingDecision() {
+    @Test fun protectionWording_appliedInV81() {
         // 대표님 확정 전이라 V6.4에서도 임의로 바꾸지 않았습니다(대표님 확인 대기).
-        assertTrue(strings.contains("name=\"dash_heal_note\">버튼 하나로 어플·APK·문자 링크를 한 번에 살펴보고 치료합니다.<"))
-        assertTrue(strings.contains("name=\"heal_scanning\">가디언 키리니가 기기를 꼼꼼히 살피고 치료하는 중입니다.<"))
-        assertTrue(messages.contains("const val HEAL_FINISHING = \"기기 치료를 마무리하는 중입니다.\""))
-        assertEquals("문자열 리소스의 ‘치료’ 문구는 dash_heal_note · heal_scanning 두 곳 그대로", 2, Regex("치료").findAll(strings).count())
+        assertTrue(strings.contains("name=\"dash_heal_note\">버튼 하나로 어플·APK·문자 링크를 한 번에 살펴보고 보호합니다.<"))
+        assertTrue(strings.contains("name=\"heal_scanning\">가디언 키리니가 기기를 꼼꼼히 살피고 보호하는 중입니다.<"))
+        assertTrue(messages.contains("const val HEAL_FINISHING = \"기기 보호를 마무리하는 중입니다.\""))
+        assertEquals("문자열 리소스에 ‘치료’ 문구가 남지 않습니다(V8.1 보호로 변경)", 0, Regex("치료").findAll(strings).count())
     }
 
 }

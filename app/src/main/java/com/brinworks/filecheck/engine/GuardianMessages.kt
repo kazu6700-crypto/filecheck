@@ -31,9 +31,9 @@ object GuardianMessages {
     /** 가디언을 부르는 이름입니다. V6.2부터 가디언 키리니 하나로 단순화했습니다. */
     const val GUARDIAN_NAME = "가디언 키리니"
 
-    const val HEAL_SCANNING = "가디언 키리니가 기기를 꼼꼼히 살피고 치료하는 중입니다."
+    const val HEAL_SCANNING = "가디언 키리니가 기기를 꼼꼼히 살피고 보호하는 중입니다."
     const val HEAL_FOUND = "의심 항목을 발견했습니다. 바로 정리하실 수 있습니다."
-    const val HEAL_FINISHING = "기기 치료를 마무리하는 중입니다."
+    const val HEAL_FINISHING = "기기 보호를 마무리하는 중입니다."
     const val HEAL_CLEAN = "위험 요소 없이 깨끗하게 보호 중입니다."
     const val HEAL_CANCELLING = "점검을 멈추고 있습니다."
 
@@ -96,7 +96,7 @@ object GuardianMessages {
         if (lastScanLabel == "-" || safeDays <= 0) "아직 검사 기록이 없습니다. 전체 검사로 가디언 키리니와 함께 시작해 보시면 됩니다."
         else "마지막 검사 ${lastScanLabel} · 안전하게 지킨 기간 ${safeDays}일"
 
-    /** 검사 중 치료 문구: 의심 항목을 찾았는지에 따라 달라집니다. */
+    /** 검사 중 보호 문구: 의심 항목을 찾았는지에 따라 달라집니다. */
     fun healingLine(foundSomething: Boolean, finishing: Boolean = false, cancelled: Boolean = false): String = when {
         cancelled -> HEAL_CANCELLING
         finishing -> HEAL_FINISHING

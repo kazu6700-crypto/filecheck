@@ -128,7 +128,7 @@ class V63ContentTest {
     @Test fun threeDeeLoopAsset_isBundledInAppAssets() {
         val loop = File(assets, "guardian3d/idle/loop.webp")
         assertTrue("3D 루프가 assets/guardian3d/idle/loop.webp에 있어야 합니다", loop.isFile)
-        assertEquals(1_984_574L, loop.length())
+        assertEquals(1_952_644L, loop.length())
         val b = loop.readBytes()
         assertEquals("RIFF", String(b, 0, 4, Charsets.US_ASCII))
         assertEquals("WEBP", String(b, 8, 4, Charsets.US_ASCII))
@@ -173,12 +173,14 @@ class V63ContentTest {
         assertTrue(main.contains("if (isNotificationListenerEnabled()) {\n                WatchPrefs.setSmsWatchEnabled(this, true)"))
     }
 
-    @Test fun treatmentWordingIsLeftUntouchedPendingDecision() {
-        // 대표님 확정 전이라 V6.3에서 임의로 바꾸지 않았습니다(대표님 확인 대기).
-        assertTrue(strings.contains("치료합니다"))
-        assertTrue(strings.contains("heal_scanning\">가디언 키리니가 기기를 꼼꼼히 살피고 치료하는 중입니다."))
+    @Test fun protectionWordingIsAppliedInV81() {
+        // V8.1: 대표님 승인("통합+보호 진행")으로 치료 → 보호로 바꿨습니다.
+        assertTrue(strings.contains("보호합니다"))
+        assertTrue(strings.contains("heal_scanning\">가디언 키리니가 기기를 꼼꼼히 살피고 보호하는 중입니다."))
         val messages = File("src/main/java/com/brinworks/filecheck/engine/GuardianMessages.kt").readText()
-        assertTrue(messages.contains("기기 치료를 마무리하는 중입니다."))
+        assertTrue(messages.contains("기기 보호를 마무리하는 중입니다."))
+        assertFalse("strings.xml에 ‘치료’가 남으면 안 됩니다", strings.contains("치료"))
+        assertFalse("GuardianMessages.kt에 ‘치료’가 남으면 안 됩니다", messages.contains("치료"))
     }
 
     @Test fun strings_allUserFacingPoliteEndings() {

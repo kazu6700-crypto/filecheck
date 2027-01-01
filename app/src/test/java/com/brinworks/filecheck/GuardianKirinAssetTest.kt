@@ -181,7 +181,7 @@ class GuardianKirinAssetTest {
         }
         assertTrue("hero_kirin_desc가 있어야 합니다", text.contains("name=\"hero_kirin_desc\""))
         assertFalse("hero_dog_desc는 없어야 합니다", text.contains("hero_dog_desc"))
-        assertTrue("APK 버전은 8.0.0이어야 합니다", text.contains("<string name=\"app_version\">8.0.0</string>"))
+        assertTrue("APK 버전은 8.0.1이어야 합니다", text.contains("<string name=\"app_version\">8.0.1</string>"))
     }
 
     @Test fun mainSourcesAndResources_haveNoOldMascotWords() {
@@ -211,23 +211,24 @@ class GuardianKirinAssetTest {
         assertEquals("가디언 키리니", GuardianMessages.GUARDIAN_NAME)
         assertEquals("가디언 키리니 보호 중", GuardianMessages.heroBadge(ProtectionState.PROTECTED))
         assertTrue(GuardianMessages.HEAL_SCANNING.startsWith("가디언 키리니"))
-        // 키린 V3.1의 '치료'→'보호' 문구 복원은 대표님 확인 전이라 이번 버전에서 건드리지 않았습니다.
-        assertTrue(GuardianMessages.HEAL_SCANNING.contains("치료"))
+        // V8.1: 대표님 승인("통합+보호 진행")으로 '치료'→'보호' 문구를 반영했습니다.
+        assertTrue(GuardianMessages.HEAL_SCANNING.contains("보호"))
+        assertFalse(GuardianMessages.HEAL_SCANNING.contains("치료"))
     }
 
-    @Test fun versionIs80() {
+    @Test fun versionIs801() {
         val gradle = File("build.gradle.kts").readText()
-        assertTrue("versionCode 18이어야 합니다", gradle.contains("versionCode = 18"))
-        assertTrue("versionName 8.0.0이어야 합니다", gradle.contains("versionName = \"8.0.0\""))
-        assertFalse("7.0.0이 남으면 안 됩니다", gradle.contains("\"7.0.0\""))
+        assertTrue("versionCode 19이어야 합니다", gradle.contains("versionCode = 19"))
+        assertTrue("versionName 8.0.1이어야 합니다", gradle.contains("versionName = \"8.0.1\""))
+        assertFalse("8.0.0이 남으면 안 됩니다", gradle.contains("\"8.0.0\""))
     }
 
-    @Test fun docsPage_usesKiriniAnd80CacheBust() {
+    @Test fun docsPage_usesKiriniAnd81CacheBust() {
         val html = File("../docs/index.html").readText()
-        assertTrue("설치 페이지에 V8.0이 있어야 합니다", html.contains("V8.0"))
-        assertTrue("설치 페이지 버전 표기", html.contains("8.0.0 (versionCode 18)"))
-        assertTrue("캐시버스트 ?v=80", html.contains("bringuard_banner.jpg?v=80"))
-        assertTrue("캐시버스트 ?v=80", html.contains("kirin_badge.png?v=80"))
+        assertTrue("설치 페이지에 V8.1이 있어야 합니다", html.contains("V8.1"))
+        assertTrue("설치 페이지 버전 표기", html.contains("8.0.1 (versionCode 19)"))
+        assertTrue("캐시버스트 ?v=81", html.contains("bringuard_banner.jpg?v=81"))
+        assertTrue("캐시버스트 ?v=81", html.contains("kirin_badge.png?v=81"))
         assertTrue("가디언 키리니 소개", html.contains("가디언 키리니"))
         assertFalse("옛 강아지 문구가 남으면 안 됩니다", html.contains("강아지"))
         assertFalse("옛 로봇 가디언 문구가 남으면 안 됩니다", html.contains("로봇 가디언"))

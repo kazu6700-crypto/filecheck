@@ -4,7 +4,7 @@
     <string name="app_name">브린가드</string>
     <string name="app_name_en">BRINGUARD</string>
     <string name="app_subtitle">모바일 시큐리티</string>
-    <string name="app_version">8.0.0</string>
+    <string name="app_version">8.0.1</string>
 
     <!-- 첫 화면 -->
     <string name="start_headline">폰을 한 번에 확인합니다.</string>
@@ -239,7 +239,7 @@
     <string name="speech_default">안녕하세요, 가디언 키리니입니다. 가운데 ‘전체 검사’ 버튼으로 기기를 살펴보시면 됩니다.</string>
     <string name="hero_badge_waiting">검사 대기 중</string>
     <string name="dash_scan_circle">전체\n검사</string>
-    <string name="dash_heal_note">버튼 하나로 어플·APK·문자 링크를 한 번에 살펴보고 치료합니다.</string>
+    <string name="dash_heal_note">버튼 하나로 어플·APK·문자 링크를 한 번에 살펴보고 보호합니다.</string>
     <string name="home_btn_cleaner">정리</string>
     <string name="home_btn_cleaner_sub">폴더를 골라 임시·중복 파일을 찾습니다.</string>
     <string name="home_btn_sms">문자 감시</string>
@@ -276,7 +276,7 @@
     <string name="timeline_title">오늘의 활동</string>
     <string name="timeline_more">오늘 활동이 %1$d건 더 있습니다.</string>
     <string name="heal_badge_desc">가디언 키리니 배지</string>
-    <string name="heal_scanning">가디언 키리니가 기기를 꼼꼼히 살피고 치료하는 중입니다.</string>
+    <string name="heal_scanning">가디언 키리니가 기기를 꼼꼼히 살피고 보호하는 중입니다.</string>
     <string name="wifi_check_toast">%1$s · %2$s</string>
     <string name="sms_warning_title">위험한 문자 링크 감지</string>
     <string name="sms_warning_sub">열기 전에 확인하시면 됩니다.</string>

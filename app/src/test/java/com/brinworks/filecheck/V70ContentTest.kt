@@ -27,7 +27,7 @@ import java.io.File
  * 2) '이 앱은 안전해요(다시 안 띄우기)' 예외 버튼 — 경쟁사 V3가 못 채운 칸.
  *    확인된 위협(해시 일치 · 피싱 목록 일치)은 무시해도 경고를 약화하지 않는다.
  * 3) 자사 포지셔닝 “광고 없는 모바일 백신” — 사실에 근거한 범위로만.
- * 버전 7.0.0 (versionCode 17) · ?v=70 · ‘치료’ 문구 3곳 유지.
+ * 버전 7.0.0 (versionCode 17) · ?v=70 · ‘치료’ 문구 3곳은 V8.1에서 ‘보호’로 변경.
  */
 class V70ContentTest {
 
@@ -414,10 +414,10 @@ class V70ContentTest {
     // ---------- 유지 ----------
 
     @Test
-    fun treatmentWording_stillUntouchedPendingDecision() {
-        assertTrue(strings.contains("name=\"dash_heal_note\">버튼 하나로 어플·APK·문자 링크를 한 번에 살펴보고 치료합니다.<"))
-        assertTrue(strings.contains("name=\"heal_scanning\">가디언 키리니가 기기를 꼼꼼히 살피고 치료하는 중입니다.<"))
-        assertTrue(messages.contains("const val HEAL_FINISHING = \"기기 치료를 마무리하는 중입니다.\""))
-        assertEquals("문자열 리소스의 ‘치료’ 문구는 dash_heal_note · heal_scanning 두 곳 그대로", 2, Regex("치료").findAll(strings).count())
+    fun protectionWording_appliedInV81() {
+        assertTrue(strings.contains("name=\"dash_heal_note\">버튼 하나로 어플·APK·문자 링크를 한 번에 살펴보고 보호합니다.<"))
+        assertTrue(strings.contains("name=\"heal_scanning\">가디언 키리니가 기기를 꼼꼼히 살피고 보호하는 중입니다.<"))
+        assertTrue(messages.contains("const val HEAL_FINISHING = \"기기 보호를 마무리하는 중입니다.\""))
+        assertEquals("문자열 리소스에 ‘치료’ 문구가 남지 않습니다(V8.1 보호로 변경)", 0, Regex("치료").findAll(strings).count())
     }
 }

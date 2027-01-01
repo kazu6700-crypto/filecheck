@@ -14,7 +14,7 @@ import java.io.File
  * - P1-2/P1-3 상태 머신 · 제한된 설정 안내(GuardianOnboardingTest)
  * - P2 홈 백그라운드 감시 카드의 알림 권한 칩 · 문자 감시 안내 1단계화
  * - P2 클리너 탭 안내 대화상자 좌측 버튼 중복(닫기 / 닫기) 제거
- * - ‘치료’→‘보호’ 3곳은 대표님 확인 대기라 이번에도 그대로 둡니다
+ * - ‘치료’→‘보호’ 3곳은 V8.1에서 대표님 승인으로 반영했습니다
  */
 class V65ContentTest {
 
@@ -98,11 +98,11 @@ class V65ContentTest {
         assertTrue(main.contains("R.string.perm_info_desc"))
     }
 
-    @Test fun treatmentWording_stillUntouchedPendingDecision() {
-        assertTrue(strings.contains("name=\"dash_heal_note\">버튼 하나로 어플·APK·문자 링크를 한 번에 살펴보고 치료합니다.<"))
-        assertTrue(strings.contains("name=\"heal_scanning\">가디언 키리니가 기기를 꼼꼼히 살피고 치료하는 중입니다.<"))
-        assertTrue(messages.contains("const val HEAL_FINISHING = \"기기 치료를 마무리하는 중입니다.\""))
-        assertEquals("문자열 리소스의 ‘치료’ 문구는 dash_heal_note · heal_scanning 두 곳 그대로", 2, Regex("치료").findAll(strings).count())
+    @Test fun protectionWording_appliedInV81() {
+        assertTrue(strings.contains("name=\"dash_heal_note\">버튼 하나로 어플·APK·문자 링크를 한 번에 살펴보고 보호합니다.<"))
+        assertTrue(strings.contains("name=\"heal_scanning\">가디언 키리니가 기기를 꼼꼼히 살피고 보호하는 중입니다.<"))
+        assertTrue(messages.contains("const val HEAL_FINISHING = \"기기 보호를 마무리하는 중입니다.\""))
+        assertEquals("문자열 리소스에 ‘치료’ 문구가 남지 않습니다(V8.1 보호로 변경)", 0, Regex("치료").findAll(strings).count())
     }
 
     @Test fun smsDeniedFromResultAndRecent_guidesToSettings() {

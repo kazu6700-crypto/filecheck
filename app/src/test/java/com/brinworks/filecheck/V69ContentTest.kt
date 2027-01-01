@@ -22,7 +22,7 @@ import java.io.File
  * - 악성코드 해시 69,386 → 206,041건 (무료 피드 3곳 · malicious-hash 다부품 · blackpot.io · TweetFeed)
  * - 피싱 도메인 270 → 17,594개 (OpenPhish · URLhaus 도메인 · Phishing Domains Blocklist)
  * - 링크 평판: 도메인 등록 나이(RDAP, 키 불필요) · Google Safe Browsing(무료 키) · abuse.ch URLhaus(무료 Auth-Key)
- * - 버전 6.9.0 (versionCode 16) · ?v=69 · ‘치료’ 문구 3곳 유지.
+ * - 버전 6.9.0 (versionCode 16) · ?v=69 · ‘치료’ 문구 3곳은 V8.1에서 ‘보호’로 변경.
  */
 class V69ContentTest {
 
@@ -274,6 +274,6 @@ class V69ContentTest {
         assertTrue("문자 감시 정렬 평판 포함", smsWatch.contains("LinkVerdictType.REPUTATION_CAUTION -> 1"))
         assertEquals("링크 평판 주의", PhishingBlockText.typeLabel(LinkVerdictType.REPUTATION_CAUTION.name))
         assertTrue("판정 문구 존댓말", main.contains("링크 평판에서 위험 단서가 나왔습니다."))
-        assertTrue("치료 문구 3곳 유지", strings.contains("치료"))
+        assertTrue("V8.1 보호 문구 반영", strings.contains("보호") && !strings.contains("치료"))
     }
 }

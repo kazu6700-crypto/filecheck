@@ -238,10 +238,10 @@ class V66ContentTest {
     }
 
     @Test
-    fun treatmentWording_stillUntouchedPendingDecision() {
-        assertTrue(strings.contains("name=\"dash_heal_note\">버튼 하나로 어플·APK·문자 링크를 한 번에 살펴보고 치료합니다.<"))
-        assertTrue(strings.contains("name=\"heal_scanning\">가디언 키리니가 기기를 꼼꼼히 살피고 치료하는 중입니다.<"))
-        assertTrue(messages.contains("const val HEAL_FINISHING = \"기기 치료를 마무리하는 중입니다.\""))
-        assertEquals("문자열 리소스의 ‘치료’ 문구는 dash_heal_note · heal_scanning 두 곳 그대로", 2, Regex("치료").findAll(strings).count())
+    fun protectionWording_appliedInV81() {
+        assertTrue(strings.contains("name=\"dash_heal_note\">버튼 하나로 어플·APK·문자 링크를 한 번에 살펴보고 보호합니다.<"))
+        assertTrue(strings.contains("name=\"heal_scanning\">가디언 키리니가 기기를 꼼꼼히 살피고 보호하는 중입니다.<"))
+        assertTrue(messages.contains("const val HEAL_FINISHING = \"기기 보호를 마무리하는 중입니다.\""))
+        assertEquals("문자열 리소스에 ‘치료’ 문구가 남지 않습니다(V8.1 보호로 변경)", 0, Regex("치료").findAll(strings).count())
     }
 }
